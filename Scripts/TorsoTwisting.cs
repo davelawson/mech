@@ -169,6 +169,17 @@ public sealed partial class CombatSimulation
     /// <summary>A friendly weapon held by the heat limit. Enemy readouts never give heat as the reason.</summary>
     public const string TooHot = "Too Hot!";
 
+    /// <summary>Why this weapon has no possible shot at the target, whatever its cooldown or orders; null when it has one.</summary>
+    private string? ShotObstacle(CombatUnit unit, CombatUnit target, CombatWeapon weapon) =>
+        !unit.WeaponIntact(weapon) ? "Unavailable" : !unit.WeaponUsable(weapon) ? "Out of ammunition" : AimObstacle(unit, target, weapon);
+    private string? AimObstacle(CombatUnit unit, CombatUnit target, CombatWeapon weapon)
+    {
+        if (unit.Position.DistanceTo(target.Position) > weapon.LongRange) return "Out of range";
+        if (!LineOfFire(unit, target, weapon)) return "Line of fire blocked";
+        if (!CombatRules.InFiringArc(unit, target, weapon))
+            return CombatRules.ReachableByTwist(unit, target, weapon) ? "Turning to target" : "Outside firing arc";
+        return null;
+    }
     // A null result means only the shared heat-budget decision remains.
     private string? WeaponRestriction(CombatUnit unit, CombatWeapon weapon, CombatUnit? target)
     {
@@ -180,10 +191,7 @@ public sealed partial class CombatSimulation
         if (target is null) return unit.Firing == FiringMode.HoldFire ? "Hold fire" : "No target";
         if (!FirePermitted(unit, target)) return "Hold fire";
         if (!ValidEnemy(unit, target)) return "No contact";
-        if (unit.Position.DistanceTo(target.Position) > weapon.LongRange) return "Out of range";
-        if (!LineOfFire(unit, target, weapon)) return "Line of fire blocked";
-        if (!CombatRules.InFiringArc(unit, target, weapon))
-            return CombatRules.ReachableByTwist(unit, target, weapon) ? "Turning to target" : "Outside firing arc";
+        if (AimObstacle(unit, target, weapon) is { } obstacle) return obstacle;
         if (weapon.Remaining > .000001) return $"Ready in {weapon.Remaining:0.0}s";
         if (TerrainHitChance(unit, target, weapon) == 0) return "Cannot hit";
         if (SavingAmmo(unit, target, weapon))

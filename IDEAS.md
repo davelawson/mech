@@ -123,4 +123,5 @@ Right clicking shouldn't go back
 
 ## Testing
 - The missions check `a patrol whose opposition is not grouped by leg is rejected` sometimes passes by chance, since it builds the patrol from a randomly generated offer; seed it
-- The multiplayer check `a fast-forwarding battle's button stops flashing and names the other player` failed once under the full suite's parallel load; make it robust to timing
+- The multiplayer check `a fast-forwarding battle's button stops flashing and names the other player` fails about one run in four, even run alone; make it robust to timing
+- The combat-ui check `claiming settles the mission and the whole mech joins the reserves` failed once in several runs; find out why and make it robust

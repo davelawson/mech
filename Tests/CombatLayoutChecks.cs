@@ -10,6 +10,7 @@ public partial class SmokeTests
         await TestContactPreviewLayout();
         await TestHeatControls();
         await TestMixedAmmoGauge();
+        await TestWeaponTooltip();
         await TestTacticalEnhancements();
     }
 

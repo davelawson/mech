@@ -45,6 +45,61 @@ public partial class SmokeTests
         }
     }
 
+    /// <summary>Hovering a weapon in the details panel opens its to-hit calculation, which follows the battle while it is open.</summary>
+    private async Task TestWeaponTooltip()
+    {
+        var roster = ForceRoster.Create("Weapon tooltip", [DraftCatalog.Mech("thunderbolt")], TestPilots.Warriors.Take(1));
+        roster.Assign(roster.Mechs[0].Id, roster.Warriors[0].Id);
+        var tactical = new CombatScreen { Theme = Ui.CreateTheme(), Size = new Vector2(1440, 900) };
+        AddChild(tactical);
+        try
+        {
+            tactical.Open(roster, roster.Mechs[0].Id);
+            tactical.MirrorMatchButton.EmitSignal(BaseButton.SignalName.Pressed);
+            foreach (var choice in tactical.ForceChoices) choice.ButtonPressed = true;
+            tactical.ChooseBiome(Biome.Valley);
+            tactical.LaunchButton.EmitSignal(BaseButton.SignalName.Pressed); await Land(tactical);
+            var sim = tactical.Simulation!; sim.Paused = true;
+            var unit = sim.Units.First(item => item.Side == CombatSide.Friendly); var enemy = sim.Units.First(item => item.Side == CombatSide.Enemy);
+            unit.Facing = Vector2.Right; enemy.Position = unit.Position + new Vector2(400, 0); sim.RefreshDetection();
+            tactical.SelectUnits([unit.Id], false); await Frames(); await Frames();
+            var rows = tactical.FindChildren("*", "CheckButton", true, false).OfType<WeaponToggle>().ToArray();
+            Check(rows.Length == unit.Weapons.Count && rows.Select(row => row.TooltipText).Distinct().Count() == rows.Length,
+                "every weapon row has a tooltip of its own");
+            var index = unit.Weapons.ToList().FindIndex(weapon => weapon.Spec.Kind == WeaponKind.LRM15);
+            for (Node? node = rows[index]; node is not null; node = node.GetParent())
+                if (node is ScrollContainer scroll) scroll.EnsureControlVisible(rows[index]);
+            await Frames();
+            var at = rows[index].GetGlobalRect().GetCenter();
+            if (DisplayServer.GetName() != "headless") GetViewport().WarpMouse(at);
+            MouseMotion(at - Vector2.One, Vector2.Zero); await Frames(); MouseMotion(at, Vector2.One);
+            ToHitTooltip? tooltip = null;
+            for (var i = 0; i < 120 && tooltip is null; i++)
+            {
+                await Frames();
+                tooltip = GetTree().Root.FindChildren("*", "PanelContainer", true, false).OfType<ToHitTooltip>().FirstOrDefault(item => item.IsVisibleInTree());
+            }
+            Check(tooltip is not null, $"hovering a weapon opens its to-hit tooltip: {at} over {GetViewport().GuiGetHoveredControl()?.GetType().Name}");
+            string[] Shown() => tooltip!.FindChildren("*", "Label", true, false).OfType<Label>().Select(label => label.Text).ToArray();
+            void Matches(string message)
+            {
+                var readout = sim.ReadToHit(unit, unit.Weapons[index]);
+                string[] expected = [readout.Title, .. readout.Note is { } note ? [note] : Array.Empty<string>(),
+                    .. readout.Lines.SelectMany(line => new[] { line.Label, line.Value }), readout.Result];
+                Check(Shown().SequenceEqual(expected), $"{message}: {string.Join(" | ", Shown())}");
+            }
+            Matches("the tooltip shows the weapon's calculation");
+            await Capture("weapon-to-hit-tooltip");
+            enemy.Position = unit.Position + new Vector2(5000, 0); sim.RefreshDetection(); await Frames(); await Frames();
+            Matches("an open tooltip follows the battle");
+            Check(Shown().Length == 2 || Shown().Length == 3, "with no shot the tooltip gives only the reason");
+        }
+        finally
+        {
+            RemoveChild(tactical); tactical.QueueFree(); await Frames();
+        }
+    }
+
     private async Task TestHeatControls()
     {
         var roster = ForceRoster.Create("Heat controls", Enumerable.Repeat(DraftCatalog.Mech("thunderbolt"), 4), TestPilots.Warriors.Take(4));

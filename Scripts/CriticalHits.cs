@@ -104,16 +104,16 @@ public sealed partial class CombatUnit
         }
     }
     /// <summary>The weapon's target-number penalty from critical damage: its own damage, sensors, and its arm's actuators.</summary>
-    public int CriticalAimModifier(CombatWeapon weapon)
-    {
-        var modifier = (Equipment[weapon.Spec.Id] == ComponentCondition.Damaged ? CombatRules.DamagedWeaponModifier : 0)
-            + Levels(ComponentKind.Sensors) * CombatRules.SensorsModifierPerLevel;
-        if (weapon.Spec.Location is MechLocation.LeftArm or MechLocation.RightArm)
-            modifier += Levels(ComponentKind.Shoulder, weapon.Spec.Location) * CombatRules.ShoulderModifier
-                + (Levels(ComponentKind.UpperArmActuator, weapon.Spec.Location) + Levels(ComponentKind.LowerArmActuator, weapon.Spec.Location))
-                * CombatRules.ArmActuatorModifier;
-        return modifier;
-    }
+    public int CriticalAimModifier(CombatWeapon weapon) =>
+        WeaponDamageAimModifier(weapon) + SensorsAimModifier + ShoulderAimModifier(weapon) + ArmActuatorAimModifier(weapon);
+    internal int WeaponDamageAimModifier(CombatWeapon weapon) =>
+        Equipment[weapon.Spec.Id] == ComponentCondition.Damaged ? CombatRules.DamagedWeaponModifier : 0;
+    internal int SensorsAimModifier => Levels(ComponentKind.Sensors) * CombatRules.SensorsModifierPerLevel;
+    internal int ShoulderAimModifier(CombatWeapon weapon) => weapon.Spec.Location is MechLocation.LeftArm or MechLocation.RightArm
+        ? Levels(ComponentKind.Shoulder, weapon.Spec.Location) * CombatRules.ShoulderModifier : 0;
+    internal int ArmActuatorAimModifier(CombatWeapon weapon) => weapon.Spec.Location is MechLocation.LeftArm or MechLocation.RightArm
+        ? (Levels(ComponentKind.UpperArmActuator, weapon.Spec.Location) + Levels(ComponentKind.LowerArmActuator, weapon.Spec.Location))
+            * CombatRules.ArmActuatorModifier : 0;
 
     internal void CheckLifeSupport()
     {

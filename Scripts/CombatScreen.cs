@@ -1316,9 +1316,9 @@ public partial class CombatScreen : Control
             if (unit is not null)
                 foreach (var weapon in unit.Weapons)
                 {
-                    var toggle = new CheckButton { ButtonPressed = weapon.Enabled, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    var index = _weaponControls.Count; var battle = Simulation;
+                    var toggle = new WeaponToggle(weapon, index, () => battle.ReadToHit(unit, weapon));
                     _weapons.AddChild(toggle); _weaponControls.Add((weapon, toggle));
-                    var index = _weaponControls.Count - 1;
                     toggle.Toggled += value => Simulation!.Execute(new WeaponCommand(primary!, index, value), Slot);
                 }
         }
@@ -1366,8 +1366,7 @@ public partial class CombatScreen : Control
             _refreshing = false;
         }
         var firingTarget = Simulation.SelectAimTarget(unit);
-        var target = firingTarget ?? Simulation.Units.Where(item => item.Side != unit.Side && !item.Defeated && Simulation.Detected(unit.Side, item.Id))
-            .OrderBy(item => item.Position.DistanceSquaredTo(unit.Position)).FirstOrDefault();
+        var target = firingTarget ?? Simulation.AimPreview(unit);
         _targetInfo.Text = (target is null ? (Simulation.Patrol is not null ? "No contact · continue the patrol"
             : Simulation.TakeAndHold is not null ? $"No contact · {Simulation.TakeAndHoldObjectiveText()!.ToLowerInvariant()}" : "No contact · move toward arena center") : $"{(firingTarget is null ? "Aim preview" : "Target")}: {target.Spec.Chassis} · {unit.Position.DistanceTo(target.Position):0} m");
         if (target is not null)
