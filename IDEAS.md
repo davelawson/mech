@@ -16,10 +16,9 @@ Right clicking shouldn't go back
 - While in the briefing, give access to view the battlefield in the actual 3d view, so the player can explore it and come up with ideas and strategies.  Some missions might prohibit this, and sometimes the map could be wrong.
 
 ### Hangar Interface
-- Horizontally center the location names within their component panels.
 - Add control for selling systems from inventory
 - swapping pilot from the mech hangar view shouldn't require a confirmation
-- mouse over on weapons should give weapon specifics (ie. tonnage, heat, damage, range) both in components and in storage
+- mouse over on ammo stacks should specify how many shots are contained within that slot/system
 - buying and selling mechs
 - Add a per-mech history, like the MechWarriors' service history (pilots, kills, damage taken, battles fought)
 - repair at the same time as refitting.  Maybe clicking on repair armour sets armour to be repaired, but still requires 'Apply'
@@ -51,13 +50,14 @@ Right clicking shouldn't go back
 - if mission refreshes while someone is looking at it, it should tell them
 
 ## Tactical Layer
-- damage to the terrain should accumulate for a while, resulting in the battlefield looking scarred after long fights
-- jumping over rocks makes weird
-- enemy pilots should tend to be better in bigger mechs
 
 ### Map Generation
 - It seems like roads going over bridges make for problems.  Don't have the road itself go over the bridge, but just meat it at either end, and give the bridge a speed boost equivalent to the road.
+- roads in t-junctions are off.  the top of the T is great, but the stem doesn't seem to completely connect to the other road, leaving a small gap.
 - Make the roads look more like asphalt than dirt.
+- hills and slopes should be more visible, cliff-faces (impassable slopes) should be clearly indicated with a sharper contrast along the edges of the area.
+- trees should be more spread out
+- cover should be determined by # of tress in a corridor between the shooter and target, with trees closer to the target counting for more, this may require we ditch the battletech shooting odds
 
 ### Take and Hold
 - Dropship drops off reinforcements
@@ -77,6 +77,10 @@ Right clicking shouldn't go back
 
 ### Mech Cards
 
+### Balance
+- We should consider increasing the heat capacity for mechs.   Not the heat dissipation, but the amount that can be accrued before suffering for it.  This would hopefully lead to reducing the need to fully balance heat, and instead make it justifiable to overheat, even significantly to achieve a quick result.
+- Get away from weapon range brackets, and use smooth curves instead, with some weapons suffering long range penalties much less than others (ie. lasers, LRMS)
+
 ### Main Tactical View
 - improved the mech details panel for selections
   - abbreviated systems list
@@ -87,6 +91,12 @@ Right clicking shouldn't go back
 - animate flowing water: moving river surfaces, ripples and foam
 - rivers that rise inside the map, from springs or lakes
 - make it more visible while capturing objectives
+- damage to the terrain should accumulate for a while, resulting in the battlefield looking scarred after long fights
+- jumping over rocks makes weird
+- enemy pilots should tend to be better in bigger mechs
+- holding shift should allow Qing movement orders
+- enhanced cooling while in water
+- when a mech leaves the battlefield, they should become unselected, and their name and heat guage shouldn't be drawn
 
 ### Mech Details Panel
 
@@ -100,6 +110,9 @@ Right clicking shouldn't go back
 ### Debriefing Screen
 - Get rid of a ton of noise
 - Spacebar shouldn't press buttons
+
+### Tactical UI
+- on pale terrain types (ie. desert) indicators aren't visible enough.  That means, selection circles, movement targets, box selection, etc.
 
 ## Video
 
