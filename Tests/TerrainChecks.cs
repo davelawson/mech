@@ -448,6 +448,11 @@ internal static class TerrainChecks
                 var target = sim.Units.Where(target => target.Side != unit.Side && target.Active && sim.Detected(unit.Side, target.Id))
                     .OrderBy(target => unit.Position.DistanceSquaredTo(target.Position)).FirstOrDefault();
                 if (target is not null) sim.Attack([unit.Id], target.Id);
+                // With nothing in sight, the company goes looking where the nearest enemy was last seen, as a player would.
+                else if (unit.Order != CombatOrder.Move && sim.Contacts(unit.Side).Values.Where(contact => !sim.Unit(contact.UnitId).Defeated)
+                    .Select(contact => contact.LastKnownPosition).OrderBy(position => unit.Position.DistanceSquaredTo(position)).Cast<Vector2?>().FirstOrDefault() is { } last
+                    && unit.Position.DistanceTo(last) > 30)
+                    sim.Move([unit.Id], last);
             }
             // Jumping mechs may pass over rocks and steep ground; they must still land on passable terrain.
             sim.Advance(1); passable &= sim.Units.All(unit => unit.Airborne || terrain.Passable(unit.Position));

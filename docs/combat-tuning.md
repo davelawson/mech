@@ -335,6 +335,7 @@ The [enemy tactics](combat-design.md#enemy-tactics-confirmed-november-27-2026) u
 | Decisions | Every 0.5 s in contact, and at once on first contact; movement goals, kept range included, are worked out only then |
 | Target score | 100 base, +60 in reach, +40 × rank factor for the focus, +10 per mate in reach, +40 × visible damage share, +20 down or shut down, +0.1 per ton, −4 per 100 m; never below 1 |
 | Target switching | Kept at least 8 s; replaced only by a target scoring 1.25 times as much |
+| Covering a mate | +60 to whoever hit a mate pulling back in the last 5 s; a switch onto it needs only a higher score, with no hold |
 | In range | Within 150 m of the preferred distance |
 | Strafing | Aims 80 m ahead along the circle at the preferred distance; reverses after 10–20 s, or when the goal it can reach lies more than 40 m off |
 | Standing still | Beyond every visible enemy's longest stock weapon range plus 60 m |
@@ -346,6 +347,11 @@ The [enemy tactics](combat-design.md#enemy-tactics-confirmed-november-27-2026) u
 | Pull-back | 200 m behind the group's front; damage window 15 s; return after 20 s back without a hit |
 | Routing | Lost a location, or armor plus structure at half stock or less; Panicked pilots rout at 1.5 |
 | Route searches | A unit that found no route searches again after 1 s |
+| Fire support | LRMs give at least 50% of a full forward volley's damage; in contact its goals stay 100 m farther from the focus than the anchor; trails 100 m behind the anchor in the advance |
+| Scout | 35 t or less with a stock run of at least 97 km/h; heads 600 m ahead of the anchor in the advance, at its own walk |
+| Advance goals | A scout's or fire support's goal follows the anchor and is moved once it is 50 m out |
+| Heat limit | 6 pulling back or fleeing; 14 as the last of a group of several, or with the focus seen in detail showing a location stripped of armor; otherwise 10. Walks when hot at its limit or 10, whichever is higher |
+| Ammo economy | 0; 4 once the most-spent ammunition kind feeding a usable weapon is below half its full load; 8 below a fifth |
 
 | Rank | Focus factor | Pull-back damage share | Pulls back when | Strafes | Rout ratio |
 |---|---|---|---|---|---|
@@ -354,7 +360,6 @@ The [enemy tactics](combat-design.md#enemy-tactics-confirmed-november-27-2026) u
 | Lieutenant | 1 | 25% | Stressed | Yes | 3.0 |
 | Captain | 1.25 | 20% | Stressed | Yes | 3.5 |
 
-Enemies keep the default heat limit of 10 and an ammo economy of 0.
 
 ## Skill gain lottery
 

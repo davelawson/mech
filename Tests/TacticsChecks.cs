@@ -3,7 +3,7 @@ using Godot;
 namespace Mech.Tests;
 
 /// <summary>The enemy AI's group tactics: lances, route-search throttling, what the AI may know, focus fire and target switching,
-/// movement, cohesion, pulling back and routing. Engine-free; flat ground unless a check needs terrain.</summary>
+/// movement, cohesion, pulling back and routing, roles, adaptive heat and ammo, and covering a mate. Engine-free; flat ground unless a check needs terrain.</summary>
 internal static class TacticsChecks
 {
     private static WarriorSpec Pilot(EnemyPilotRank rank = EnemyPilotRank.Lieutenant, int number = 1) => MissionTuning.EnemyPilot(rank, number);
@@ -22,17 +22,16 @@ internal static class TacticsChecks
     private static CombatUnit Friend(string chassis, Vector2 position, int number = 1) =>
         Mech($"mech-{number}", chassis, CombatSide.Friendly, position, TestPilots.Warriors[number - 1]);
 
-    /// <summary>A running battle on flat ground with steady pilots, the company holding its fire. Enemies get the highest heat limit,
-    /// so firing never makes them walk and each check sees only the rule it is about.</summary>
-    private static CombatSimulation Battle(params CombatUnit[] units)
+    /// <summary>A running battle on flat ground with steady pilots, the company holding its fire.</summary>
+    private static CombatSimulation Battle(params CombatUnit[] units) => BattleOn(null, units);
+    private static CombatSimulation BattleOn(BattlefieldTerrain? terrain, params CombatUnit[] units)
     {
         foreach (var unit in units)
         {
             unit.Facing = (units.Where(other => other.Side != unit.Side).Select(other => other.Position).DefaultIfEmpty(Vector2.Zero).First() - unit.Position).Normalized();
             if (unit.Side == CombatSide.Friendly) unit.Firing = FiringMode.HoldFire;
-            else unit.HeatLimit = CombatRules.MaxHeatLimit;
         }
-        var sim = new CombatSimulation(units, 41) { NerveChecksEnabled = false, Paused = false };
+        var sim = new CombatSimulation(units, 41, terrain) { NerveChecksEnabled = false, Paused = false };
         sim.RefreshDetection();
         return sim;
     }
@@ -49,6 +48,12 @@ internal static class TacticsChecks
         CheckPullBack(check);
         CheckRout(check);
         CheckRanks(check);
+        CheckRoles(check);
+        CheckFireSupport(check);
+        CheckScouts(check);
+        CheckHeatLimit(check);
+        CheckAmmoEconomy(check);
+        CheckProtection(check);
     }
 
     private static void CheckGroups(Action<bool, string> check)
@@ -183,18 +188,18 @@ internal static class TacticsChecks
 
     private static void CheckCohesion(Action<bool, string> check)
     {
-        // The Awesome anchors the lance; the Griffin has strayed 800 m from it. Their target is in sight but beyond their weapons.
-        var anchor = Enemy("awesome", Vector2.Zero, number: 1); var stray = Enemy("griffin", new(800, 0), number: 2);
+        // The Awesome anchors the lance; a Wolverine has strayed 800 m from it. Their target is in sight but beyond their weapons.
+        var anchor = Enemy("awesome", Vector2.Zero, number: 1); var stray = Enemy("wolverine", new(800, 0), number: 2);
         var sim = Battle(anchor, stray, Friend("awesome", new(0, -2100)));
         sim.Advance(.05);
         check(stray.Order == CombatOrder.Move && stray.Destination.DistanceTo(anchor.Position) <= CombatRules.CohesionRadius / 2 && stray.Movement == MovementMode.Run
             && anchor.Order == CombatOrder.Attack, "a member separated from its group runs back to it rather than starting a fight of its own");
-        sim.Advance(40);
+        sim.Advance(60);
         check(stray.Order == CombatOrder.Attack && stray.Position.DistanceTo(anchor.Position) <= CombatRules.CohesionRadius,
             "back with its group, it engages again");
 
-        // Out of contact, a lance of an Awesome and a Jenner advances at the Awesome's walking speed.
-        var slow = Enemy("awesome", new(0, 1500), number: 1); var fast = Enemy("jenner", new(200, 1500), number: 2);
+        // Out of contact, a lance of an Awesome and a Phoenix Hawk advances at the Awesome's walking speed.
+        var slow = Enemy("awesome", new(0, 1500), number: 1); var fast = Enemy("phoenix-hawk", new(200, 1500), number: 2);
         var advance = Battle(slow, fast, Friend("locust", new(0, -1500)));
         advance.Advance(1);
         check(!advance.Detected(CombatSide.Enemy, "mech-1") && fast.Order == CombatOrder.Move && Math.Abs(fast.DesiredSpeed - slow.CurrentWalkingSpeed) < .01f
@@ -221,7 +226,7 @@ internal static class TacticsChecks
     {
         CombatSimulation Pair(EnemyPilotRank rank, out CombatUnit hurt, out CombatUnit mate, out CombatUnit foe)
         {
-            hurt = Enemy("griffin", new(-60, 0), rank, 1); mate = Enemy("griffin", new(60, 0), rank, 2); foe = Friend("awesome", new(0, -600));
+            hurt = Enemy("wolverine", new(-60, 0), rank, 1); mate = Enemy("wolverine", new(60, 0), rank, 2); foe = Friend("awesome", new(0, -600));
             return Battle(hurt, mate, foe);
         }
         var sim = Pair(EnemyPilotRank.Lieutenant, out var hurt, out var mate, out var foe);
@@ -315,5 +320,164 @@ internal static class TacticsChecks
             && ranks.Select(CombatRules.RoutRatio).SequenceEqual([2f, 2.5f, 3, 3.5f]), "the rank table: focus, pull-back share and rout ratio");
         check(CombatRules.TacticalRank(TestPilots.Warriors[0] with { Gunnery = 6, Piloting = 6, Sensors = 6, Grit = 6 }) == WarriorExperience.Corporal,
             "a pilot below Corporal fights as one");
+    }
+
+    private static void CheckRoles(Action<bool, string> check)
+    {
+        TacticalRole Role(string chassis) => CombatRules.Role(DraftCatalog.Mech(chassis));
+        check(Role("catapult") == TacticalRole.FireSupport && Role("archer") == TacticalRole.FireSupport,
+            "a mech whose LRMs give at least half its forward volley is fire support");
+        check(Role("locust") == TacticalRole.Scout && Role("jenner") == TacticalRole.Scout && Role("firestarter") == TacticalRole.Line,
+            "a mech of 35 t or less with a stock run of 97 km/h or more is a scout; a slower light mech is line");
+        check(Role("awesome") == TacticalRole.Line && Role("wolverine") == TacticalRole.Line, "every other mech is line");
+        var sim = Battle(Enemy("awesome", Vector2.Zero, number: 1), Enemy("catapult", new(150, 0), number: 2), Friend("awesome", new(0, -800)));
+        sim.Advance(.05);
+        check(sim.Units[1].AiRole == TacticalRole.FireSupport && sim.Units[2].AiRole == TacticalRole.Line, "roles go to AI mechs only");
+        check(sim.Events.Any(item => !item.Public && item.Text.Contains("takes the fire-support role")) && !sim.Events.Any(item => item.Public && item.Text.Contains("role")),
+            "roles are noted in the debug log only");
+    }
+
+    private static void CheckFireSupport(Action<bool, string> check)
+    {
+        // A rock stands between the Catapult, behind its anchor, and the company's Awesome; the anchor, off to the side, sees past it.
+        var screen = new BattlefieldTerrain(1, [new(TerrainKind.Rock, new Vector2(0, -150), 60, 120)], []);
+        var anchor = Enemy("awesome", new(200, 0), number: 1); var support = Enemy("catapult", new(0, 150), number: 2); var mark = Friend("awesome", new(0, -700));
+        var sim = BattleOn(screen, anchor, support, mark);
+        sim.Advance(.05);
+        var hidden = !sim.Sight(support, mark) && sim.Sight(anchor, mark);
+        sim.Advance(4);
+        var moved = support.Position.DistanceTo(new Vector2(0, 150));
+        check(hidden && support.AiMove == AiMovement.Still && moved < 5 && support.AttackTarget == mark.Id,
+            $"fire support a mate spots for stays put rather than seeking its own sight ({support.AiMove}, moved {moved:0} m)");
+        check(sim.History.Any(entry => entry.Shot.AttackerId == support.Id && entry.Shot.Indirect), "and fires its LRMs indirectly");
+
+        // Beyond its LRMs' reach of a target it cannot see, fire support looks for a firing position as any mech does.
+        var spotter = Enemy("awesome", new(200, 0), number: 1); var seeker = Enemy("catapult", new(0, 150), number: 2); var remote = Friend("awesome", new(0, -1900));
+        var far = BattleOn(screen, spotter, seeker, remote);
+        far.Advance(.05);
+        var outranged = seeker.Weapons.Where(weapon => CombatRules.IsLrm(weapon.Spec.Kind)).All(weapon => weapon.LongRange < seeker.Position.DistanceTo(remote.Position));
+        check(far.Detected(CombatSide.Enemy, remote.Id) && !far.Sight(seeker, remote) && outranged && seeker.AiMove == AiMovement.Keep && seeker.AiRangeGoal is not null,
+            $"fire support out of LRM reach of a hidden target seeks a firing position ({seeker.AiMove})");
+
+        // On open ground, the Catapult stands ahead of its anchor; its goals keep it 100 m farther from the target than the anchor.
+        var lead = Enemy("awesome", Vector2.Zero, number: 1); var forward = Enemy("catapult", new(100, -200), number: 2); var foe = Friend("awesome", new(0, -900));
+        var open = Battle(lead, forward, foe);
+        open.Advance(.05);
+        var goal = forward.AiMove switch { AiMovement.Point => forward.AiGoal, AiMovement.Keep => forward.AiRangeGoal ?? forward.Position, _ => forward.Position };
+        check(goal.DistanceTo(foe.Position) >= lead.Position.DistanceTo(foe.Position) + CombatRules.FireSupportStandoff - 1,
+            $"fire support keeps its goals 100 m farther from the focus target than its anchor ({goal.DistanceTo(foe.Position):0} m against {lead.Position.DistanceTo(foe.Position):0} m)");
+        open.Advance(20);
+        check(forward.Position.DistanceTo(foe.Position) > lead.Position.DistanceTo(foe.Position) + 50, "and drops back behind it");
+
+        // Out of contact in a standard battle, fire support trails its anchor along the lane.
+        var heavy = Enemy("awesome", new(0, 1500), number: 1); var trailing = Enemy("catapult", new(200, 1500), number: 2);
+        var advance = Battle(heavy, trailing, Friend("locust", new(0, -1500)));
+        advance.Advance(1);
+        check(!advance.Detected(CombatSide.Enemy, "mech-1") && trailing.Order == CombatOrder.Move
+            && Math.Abs(trailing.Destination.Y - heavy.Position.Y - CombatRules.FireSupportTrail) <= CombatRules.AdvanceRetarget,
+            $"out of contact, fire support trails 100 m behind its anchor ({trailing.Destination.Y - heavy.Position.Y:0} m)");
+    }
+
+    private static void CheckScouts(Action<bool, string> check)
+    {
+        var heavy = Enemy("awesome", new(0, 1500), number: 1); var scout = Enemy("jenner", new(200, 1500), number: 2);
+        var advance = Battle(heavy, scout, Friend("locust", new(0, -1500)));
+        advance.Advance(1);
+        check(!advance.Detected(CombatSide.Enemy, "mech-1") && scout.Order == CombatOrder.Move
+            && Math.Abs(heavy.Position.Y - scout.Destination.Y - CombatRules.ScoutLead) <= CombatRules.AdvanceRetarget
+            && Math.Abs(scout.DesiredSpeed - scout.CurrentWalkingSpeed) < .01f,
+            $"out of contact, a scout heads 600 m ahead of its anchor at its own walk ({heavy.Position.Y - scout.Destination.Y:0} m)");
+
+        var ahead = Enemy("jenner", new(0, 900), number: 2); var anchor = Enemy("awesome", new(0, 1500), number: 1);
+        var contact = Battle(anchor, ahead, Friend("awesome", new(0, 0)));
+        contact.Advance(.05);
+        check(contact.Detected(CombatSide.Enemy, "mech-1") && ahead.Regrouping, "once its group makes contact, a scout far ahead falls back to it");
+
+    }
+
+    private static void CheckHeatLimit(Action<bool, string> check)
+    {
+        CombatSimulation Pair(Vector2 foeAt, out CombatUnit first, out CombatUnit second, out CombatUnit foe)
+        {
+            first = Enemy("wolverine", new(-60, 0), number: 1); second = Enemy("wolverine", new(60, 0), number: 2); foe = Friend("awesome", foeAt);
+            first.HeatLimit = second.HeatLimit = CombatRules.MaxHeatLimit; foe.HeatLimit = 25;
+            return Battle(first, second, foe);
+        }
+        var steady = Pair(new(0, -600), out var one, out var two, out var mark);
+        steady.Advance(.05);
+        check(one.HeatLimit == CombatRules.DefaultHeatLimit && two.HeatLimit == CombatRules.DefaultHeatLimit && mark.HeatLimit == 25,
+            "an AI mech's heat limit is 10 in an even fight, and a company mech's own setting is left alone");
+
+        one.Stress = StressLevel.Stressed; steady.Advance(.5);
+        one.AddHeat(8 - one.Heat); steady.Advance(.1);
+        check(one.PullingBack && one.HeatLimit == CombatRules.RecoveryHeatLimit && one.Movement == MovementMode.Run,
+            "pulling back, it drops its heat limit to 6 and still runs while cooler than 10");
+
+        var finishing = Pair(new(0, -600), out var hunter, out _, out var wounded);
+        wounded.Locations[MechLocation.LeftArm].Armor = 0;
+        finishing.Advance(.05);
+        var close = finishing.DetailsVisible(CombatSide.Enemy, wounded.Id) && hunter.HeatLimit == CombatRules.FinishingHeatLimit;
+        var far = Pair(new(0, -1700), out var distant, out _, out var stripped);
+        stripped.Locations[MechLocation.LeftArm].Armor = 0;
+        far.Advance(.05);
+        check(close && far.Detected(CombatSide.Enemy, stripped.Id) && !far.DetailsVisible(CombatSide.Enemy, stripped.Id) && distant.HeatLimit == CombatRules.DefaultHeatLimit,
+            "a focus target seen in detail with a location stripped of armor raises the limit to 14; one only identified does not");
+
+        var last = Pair(new(0, -600), out var survivor, out var lost, out _);
+        Destroy(lost, MechLocation.CenterTorso); last.Advance(.05);
+        check(survivor.HeatLimit == CombatRules.FinishingHeatLimit, "the last of its group runs hot at 14");
+
+        var odds = Battle([Enemy("griffin", new(0, 600)), .. Enumerable.Range(1, 4).Select(i => Friend("awesome", new(i * 100 - 250, -400), i))]);
+        var runner = odds.Units[0]; Destroy(runner, MechLocation.LeftArm); odds.NerveRollOverride = () => 2; odds.NerveCheck(runner); odds.Advance(.05);
+        check(runner.Fleeing && runner.HeatLimit == CombatRules.RecoveryHeatLimit, "fleeing, it keeps its heat limit at 6");
+        check(steady.Events.Any(item => !item.Public && item.Text.Contains("sets its heat limit to 6")) && !steady.Events.Any(item => item.Public && item.Text.Contains("heat limit")),
+            "heat limit changes are noted in the debug log only");
+    }
+
+    private static void CheckAmmoEconomy(Action<bool, string> check)
+    {
+        // A Catapult carries 16 LRM 15 shots in two bins of 8, one in each side torso.
+        var catapult = Enemy("catapult", Vector2.Zero); var player = Friend("catapult", new(0, -2600)); player.AmmoEconomy = 3;
+        var sim = Battle(catapult, player);
+        sim.Advance(.05);
+        var full = catapult.AmmoEconomy == 0;
+        var kind = catapult.Spec.Ammo[0].AmmoKind;
+        Destroy(catapult, MechLocation.RightTorso); sim.Advance(.05);
+        var half = catapult.AmmoRemaining(kind) == 8 && catapult.AmmoEconomy == 0;
+        catapult.ConsumeAmmo(kind); sim.Advance(.05);
+        var low = catapult.AmmoEconomy == CombatRules.LowAmmoEconomy;
+        while (catapult.AmmoRemaining(kind) > 3) catapult.ConsumeAmmo(kind);
+        sim.Advance(.05);
+        check(full && half && low && catapult.AmmoEconomy == CombatRules.ScarceAmmoEconomy && player.AmmoEconomy == 3,
+            "an AI mech's ammo economy is 0 with a full load, 4 below half (a lost bin's shots count as spent) and 8 below a fifth; a company mech's is left alone");
+
+        // A Wolverine's most-spent kind decides: its SRM 6 ammunition, at a third, outweighs a full AC/5 bin.
+        var wolverine = Enemy("wolverine", Vector2.Zero); var other = Battle(wolverine, Friend("awesome", new(0, -2600)));
+        var srm = wolverine.Spec.Ammo.Single(bin => bin.Name.StartsWith("SRM", StringComparison.Ordinal)).AmmoKind;
+        while (wolverine.AmmoRemaining(srm) > 5) wolverine.ConsumeAmmo(srm);
+        other.Advance(.05);
+        check(wolverine.AmmoEconomy == CombatRules.LowAmmoEconomy && other.Events.Any(item => !item.Public && item.Text.Contains("sets its ammo economy to 4")),
+            "the ammunition kind with the least left decides, noted in the debug log");
+    }
+
+    private static void CheckProtection(Action<bool, string> check)
+    {
+        // The Wolverine on the right is fighting the nearer Awesome; the farther one is hitting its mate as the mate pulls back.
+        CombatSimulation Cover(bool hurt, out CombatUnit guard, out CombatUnit near, out CombatUnit attacker)
+        {
+            var wounded = Enemy("wolverine", new(-100, 0), number: 1); guard = Enemy("wolverine", new(100, 0), number: 2);
+            near = Friend("awesome", new(100, -500), 1); attacker = Friend("awesome", new(-400, -700), 2);
+            var sim = Battle(wounded, guard, near, attacker);
+            sim.Advance(.05);
+            guard.TacticalTarget = near.Id; guard.TargetSince = sim.Elapsed;
+            if (hurt) { wounded.Stress = StressLevel.Stressed; wounded.LastAttackerId = attacker.Id; wounded.LastHitAt = sim.Elapsed; }
+            sim.Advance(.5);
+            return sim;
+        }
+        var covered = Cover(true, out var guard, out _, out var attacker);
+        check(guard.TacticalTarget == attacker.Id && covered.Events.Any(item => !item.Public && item.Text.Contains("to cover")),
+            "a mate turns on whoever is hitting a mate that pulled back, waiting out neither its hold nor the switching margin, noted in the debug log");
+        Cover(false, out var steady, out var near, out _);
+        check(steady.TacticalTarget == near.Id, "with no mate to cover, it keeps its target");
     }
 }

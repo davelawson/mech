@@ -938,7 +938,7 @@ public sealed partial class CombatSimulation
             target.NerveDamage += taken;
             if (taken > 0)
             {
-                target.LastHitAt = Elapsed; target.LastAttackFrom = shot.From;
+                target.LastHitAt = Elapsed; target.LastAttackFrom = shot.From; target.LastAttackerId = shot.AttackerId;
                 target.RecentDamage.RemoveAll(item => Elapsed - item.Time > CombatRules.PullBackWindowSeconds + 1e-9); target.RecentDamage.Add((Elapsed, taken));
             }
             if (damage.Any(part => part.Location == MechLocation.Head)) target.HeadDamagedSinceCheck = true;
@@ -1027,12 +1027,32 @@ public sealed partial class CombatSimulation
             var targets = Units.Where(item => item.Side != group.Side && !item.Defeated && Detected(group.Side, item.Id)).ToArray();
             if (targets.Length > 0) { group.Lane = null; foreach (var unit in members) Engage(unit, targets); continue; }
             // The lane is fixed as the advance begins, so the group's routes are planned once rather than as its anchor drifts.
-            var lane = group.Lane ??= new Vector2(Anchor(members).Position.X * .1f, 0);
+            var anchor = Anchor(members);
+            if (group.Lane is null)
+            {
+                group.Lane = new Vector2(anchor.Position.X * .1f, 0);
+                var heading = group.Lane.Value - anchor.Position;
+                group.Heading = heading.LengthSquared() > 1 ? heading.Normalized() : group.Side == CombatSide.Enemy ? Vector2.Down : Vector2.Up;
+            }
+            var lane = group.Lane.Value;
+            Vector2 Slot(int i) => lane + new Vector2((i - (members.Length - 1) / 2f) * CombatRules.AdvanceSpacing, 0);
+            // How far the anchor still has to go along the heading to its own place in the lane.
+            var remaining = Math.Max(0, (Slot(Array.IndexOf(members, anchor)) - anchor.Position).Dot(group.Heading));
             for (var i = 0; i < members.Length; i++)
             {
                 var unit = members[i];
-                var goal = lane + new Vector2((i - (members.Length - 1) / 2f) * CombatRules.AdvanceSpacing, 0);
-                if (unit.Order != CombatOrder.Attack && unit.Position.DistanceTo(goal) > 6) { unit.Order = CombatOrder.Move; unit.Destination = goal; }
+                if (unit.Order == CombatOrder.Attack) continue;
+                var role = unit == anchor ? TacticalRole.Line : unit.AiRole;
+                if (role == TacticalRole.Line)
+                {
+                    if (unit.Position.DistanceTo(Slot(i)) > 6) { unit.Order = CombatOrder.Move; unit.Destination = Slot(i); }
+                    continue;
+                }
+                // A scout ranges ahead of the anchor and fire support trails it, each in its own place across the lane.
+                var goal = Slot(i) - group.Heading * (remaining + (role == TacticalRole.Scout ? -CombatRules.ScoutLead : CombatRules.FireSupportTrail));
+                if (unit.Position.DistanceTo(goal) <= 6) continue;
+                if (unit.Order != CombatOrder.Move || unit.Destination.DistanceTo(goal) > CombatRules.AdvanceRetarget)
+                { unit.Order = CombatOrder.Move; unit.Destination = goal; }
             }
         }
     }
