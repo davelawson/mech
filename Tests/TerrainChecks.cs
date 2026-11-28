@@ -139,8 +139,25 @@ internal static class TerrainChecks
         CheckEngagement(standard[Biome.Volcanic], new[] { "jenner" }, check);
     }
     /// <summary>A four-on-four battle on the seed-183 valley, the longest single simulation.</summary>
-    public static void RunLanceEngagement(Action<bool, string> check) =>
-        CheckEngagement(BattlefieldTerrain.Generate(183), new[] { "firestarter", "griffin", "catapult", "awesome" }, check, 184);
+    public static void RunLanceEngagement(Action<bool, string> check)
+    {
+        var valley = BattlefieldTerrain.Generate(183);
+        CheckSliver(valley, check);
+        CheckEngagement(valley, new[] { "firestarter", "griffin", "catapult", "awesome" }, check, 184);
+    }
+    /// <summary>On the seed-183 valley, a mech standing still at this spot and facing this way has steep footing within 0.05 m
+    /// ahead, with clear footing beyond it.</summary>
+    private static void CheckSliver(BattlefieldTerrain terrain, Action<bool, string> check)
+    {
+        var sim = Battle(terrain); var unit = sim.Units[0];
+        var start = new Vector2(-602.14087f, 1124.9998f); unit.Position = start; unit.Facing = Vector2.Right.Rotated(Mathf.DegToRad(-128));
+        var sliver = terrain.Passable(start) && !terrain.Passable(start + unit.Facing * .02f) && terrain.Passable(start + unit.Facing * .1f);
+        sim.Move([unit.Id], new Vector2(-420, 675)); sim.Paused = false;
+        var clear = true;
+        for (var step = 0; step < 200; step++) { sim.Advance(.05); clear &= terrain.Passable(unit.Position); }
+        check(sliver && clear && unit.Position.DistanceTo(start) > 20,
+            $"a mech starting beside a sliver of steep footing steps across it rather than standing wedged ({unit.Position.DistanceTo(start):0} m in 10 s)");
+    }
     private static bool SameRelief(BattlefieldTerrain a, BattlefieldTerrain b)
     {
         for (var z = -2880f; z <= 2880; z += 90) for (var x = -2880f; x <= 2880; x += 90)

@@ -1165,6 +1165,12 @@ public sealed partial class CombatSimulation
         var candidate = unit.Position + unit.Facing * travel;
         if (Math.Abs(travel) > 1e-8f)
         {
+            // A slow step can land in a sliver of steep footing narrower than the shortest step steering checks. When footing a
+            // short step on is clear, the mech steps across the sliver rather than stopping against it for ever.
+            var across = unit.Position + unit.Facing * Math.Sign(travel) * ShortSteps[0];
+            if (Math.Abs(travel) < ShortSteps[0] && Blocked(unit, candidate) && CombatRules.Clamp(across).DistanceSquaredTo(across) < 1e-10f
+                && Terrain.Passable(across) && !Blocked(unit, across))
+                candidate = across;
             if (CombatRules.Clamp(candidate).DistanceSquaredTo(candidate) > 1e-10f || Blocked(unit, candidate))
             {
                 nextSpeed = 0; // Contact with terrain, solid mechs or arena edges is a hard constraint.
