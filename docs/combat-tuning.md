@@ -347,9 +347,8 @@ The [enemy tactics](combat-design.md#enemy-tactics-confirmed-november-27-2026) u
 | Pull-back | 200 m behind the group's front; damage window 15 s; return after 20 s back without a hit |
 | Routing | Lost a location, or armor plus structure at half stock or less; Panicked pilots rout at 1.5 |
 | Route searches | A unit that found no route searches again after 1 s |
-| Fire support | LRMs give at least 50% of a full forward volley's damage; in contact its goals stay 100 m farther from the focus than the anchor; trails 100 m behind the anchor in the advance |
-| Scout | 35 t or less with a stock run of at least 97 km/h; heads 600 m ahead of the anchor in the advance, at its own walk |
-| Advance goals | A scout's or fire support's goal follows the anchor and is moved once it is 50 m out |
+| Fire support | LRMs give at least 50% of a full forward volley's damage; in contact its goals stay 100 m farther from the focus than the anchor; in the advance it heads 100 m short of the lane and crawls at 10 km/h until 100 m behind the anchor |
+| Scout | 35 t or less with a stock run of at least 97 km/h; in the advance it heads 600 m beyond the lane at its own walk, crawling at 10 km/h while 600 m or more ahead of the anchor |
 | Heat limit | 6 pulling back or fleeing; 14 as the last of a group of several, or with the focus seen in detail showing a location stripped of armor; otherwise 10. Walks when hot at its limit or 10, whichever is higher |
 | Ammo economy | 0; 4 once the most-spent ammunition kind feeding a usable weapon is below half its full load; 8 below a fifth |
 

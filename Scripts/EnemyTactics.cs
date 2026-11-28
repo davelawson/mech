@@ -54,8 +54,6 @@ public static partial class CombatRules
     public const int ScoutMaxTonnage = 35, ScoutMinRunKmh = 97;
     /// <summary>Out of contact in a standard battle, a scout heads this far ahead of its anchor and fire support trails this far behind.</summary>
     public const float ScoutLead = 600, FireSupportTrail = 100;
-    /// <summary>An advance goal that follows the anchor is moved only once it is this far out, so routes are not planned every step.</summary>
-    public const float AdvanceRetarget = 50;
     /// <summary>In contact, fire support keeps its movement goals at least this much farther from the focus target than the anchor.</summary>
     public const float FireSupportStandoff = 100;
     /// <summary>An AI mech's heat limit: normally the default, higher when finishing a target or fighting alone, lower while it pulls
@@ -266,17 +264,24 @@ public sealed partial class CombatSimulation
         && target.Locations.Values.Any(part => part.Structure > 0 && (part.Armor == 0 || CombatRules.IsTorso(part.Location) && part.RearArmor == 0));
 
     /// <summary>Members outside the fight's tactics move at the group's slowest walking speed, so it advances together, and run
-    /// while under fire.</summary>
+    /// while under fire. In a standard battle's advance a scout walks at its own speed until 600 m ahead of the anchor and fire
+    /// support creeps until 100 m behind it.</summary>
     private void Pace(TacticalGroupState group, List<CombatUnit> engaging)
     {
         var members = Fighters(group).ToArray();
         if (members.Length == 0) return;
         var pace = Math.Max(CombatRules.MinimumDesiredSpeed, members.Min(unit => unit.CurrentWalkingSpeed));
+        var anchor = Anchor(members);
         foreach (var unit in members.Where(unit => !engaging.Contains(unit) && unit.Order is CombatOrder.Move or CombatOrder.Attack))
         {
+            // In a standard battle's advance, how far ahead of the anchor the mech stands along the heading.
+            var lead = (unit.Position - anchor.Position).Dot(group.Heading);
+            var role = group.Lane is null || unit == anchor ? TacticalRole.Line : unit.AiRole;
             if (UnderFire(unit) && MayRun(unit)) unit.Movement = MovementMode.Run;
-            // A scout ranging ahead of a standard battle's advance keeps its own walk.
-            else if (group.Lane is not null && unit.AiRole == TacticalRole.Scout) unit.Movement = MovementMode.Walk;
+            // A scout keeps its own walk until 600 m ahead of the anchor; fire support creeps until 100 m behind it.
+            else if (role == TacticalRole.Scout && lead < CombatRules.ScoutLead) unit.Movement = MovementMode.Walk;
+            else if (role == TacticalRole.Scout || role == TacticalRole.FireSupport && lead > -CombatRules.FireSupportTrail)
+                unit.DesiredSpeed = CombatRules.MinimumDesiredSpeed;
             else unit.DesiredSpeed = pace;
         }
     }

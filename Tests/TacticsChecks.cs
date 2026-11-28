@@ -369,24 +369,27 @@ internal static class TacticsChecks
         open.Advance(20);
         check(forward.Position.DistanceTo(foe.Position) > lead.Position.DistanceTo(foe.Position) + 50, "and drops back behind it");
 
-        // Out of contact in a standard battle, fire support trails its anchor along the lane.
-        var heavy = Enemy("awesome", new(0, 1500), number: 1); var trailing = Enemy("catapult", new(200, 1500), number: 2);
-        var advance = Battle(heavy, trailing, Friend("locust", new(0, -1500)));
+        // Out of contact in a standard battle, fire support trails its anchor along the lane, which runs along y = 0 here.
+        var heavy = Enemy("awesome", new(0, 2000), number: 1); var trailing = Enemy("catapult", new(200, 2000), number: 2);
+        var advance = Battle(heavy, trailing, Friend("locust", new(0, -2700)));
         advance.Advance(1);
-        check(!advance.Detected(CombatSide.Enemy, "mech-1") && trailing.Order == CombatOrder.Move
-            && Math.Abs(trailing.Destination.Y - heavy.Position.Y - CombatRules.FireSupportTrail) <= CombatRules.AdvanceRetarget,
-            $"out of contact, fire support trails 100 m behind its anchor ({trailing.Destination.Y - heavy.Position.Y:0} m)");
+        var place = trailing.Order == CombatOrder.Move && Math.Abs(trailing.Destination.Y - CombatRules.FireSupportTrail) < 1;
+        advance.Advance(40);
+        check(!advance.Detected(CombatSide.Enemy, "mech-1") && place && trailing.Position.Y - heavy.Position.Y >= CombatRules.FireSupportTrail - 20,
+            $"out of contact, fire support heads for a place 100 m short of the lane and keeps 100 m behind its anchor ({trailing.Position.Y - heavy.Position.Y:0} m)");
     }
 
     private static void CheckScouts(Action<bool, string> check)
     {
-        var heavy = Enemy("awesome", new(0, 1500), number: 1); var scout = Enemy("jenner", new(200, 1500), number: 2);
-        var advance = Battle(heavy, scout, Friend("locust", new(0, -1500)));
+        var heavy = Enemy("awesome", new(0, 2000), number: 1); var scout = Enemy("jenner", new(200, 2000), number: 2);
+        var advance = Battle(heavy, scout, Friend("locust", new(0, -2700)));
         advance.Advance(1);
-        check(!advance.Detected(CombatSide.Enemy, "mech-1") && scout.Order == CombatOrder.Move
-            && Math.Abs(heavy.Position.Y - scout.Destination.Y - CombatRules.ScoutLead) <= CombatRules.AdvanceRetarget
-            && Math.Abs(scout.DesiredSpeed - scout.CurrentWalkingSpeed) < .01f,
-            $"out of contact, a scout heads 600 m ahead of its anchor at its own walk ({heavy.Position.Y - scout.Destination.Y:0} m)");
+        var place = scout.Order == CombatOrder.Move && Math.Abs(scout.Destination.Y + CombatRules.ScoutLead) < 1
+            && Math.Abs(scout.DesiredSpeed - scout.CurrentWalkingSpeed) < .01f;
+        advance.Advance(80);
+        var lead = heavy.Position.Y - scout.Position.Y;
+        check(!advance.Detected(CombatSide.Enemy, "mech-1") && place && lead is > CombatRules.ScoutLead - 60 and < CombatRules.ScoutLead + 60,
+            $"out of contact, a scout heads for a place 600 m beyond the lane at its own walk, keeping about 600 m ahead of its anchor ({lead:0} m)");
 
         var ahead = Enemy("jenner", new(0, 900), number: 2); var anchor = Enemy("awesome", new(0, 1500), number: 1);
         var contact = Battle(anchor, ahead, Friend("awesome", new(0, 0)));

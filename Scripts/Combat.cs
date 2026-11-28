@@ -1035,24 +1035,14 @@ public sealed partial class CombatSimulation
                 group.Heading = heading.LengthSquared() > 1 ? heading.Normalized() : group.Side == CombatSide.Enemy ? Vector2.Down : Vector2.Up;
             }
             var lane = group.Lane.Value;
-            Vector2 Slot(int i) => lane + new Vector2((i - (members.Length - 1) / 2f) * CombatRules.AdvanceSpacing, 0);
-            // How far the anchor still has to go along the heading to its own place in the lane.
-            var remaining = Math.Max(0, (Slot(Array.IndexOf(members, anchor)) - anchor.Position).Dot(group.Heading));
             for (var i = 0; i < members.Length; i++)
             {
                 var unit = members[i];
-                if (unit.Order == CombatOrder.Attack) continue;
-                var role = unit == anchor ? TacticalRole.Line : unit.AiRole;
-                if (role == TacticalRole.Line)
-                {
-                    if (unit.Position.DistanceTo(Slot(i)) > 6) { unit.Order = CombatOrder.Move; unit.Destination = Slot(i); }
-                    continue;
-                }
-                // A scout ranges ahead of the anchor and fire support trails it, each in its own place across the lane.
-                var goal = Slot(i) - group.Heading * (remaining + (role == TacticalRole.Scout ? -CombatRules.ScoutLead : CombatRules.FireSupportTrail));
-                if (unit.Position.DistanceTo(goal) <= 6) continue;
-                if (unit.Order != CombatOrder.Move || unit.Destination.DistanceTo(goal) > CombatRules.AdvanceRetarget)
-                { unit.Order = CombatOrder.Move; unit.Destination = goal; }
+                // A scout's place lies 600 m beyond the lane and fire support's 100 m short of it; their pace keeps them ahead of and
+                // behind the anchor on the way, so every goal stays fixed and each route is planned once.
+                var goal = lane + new Vector2((i - (members.Length - 1) / 2f) * CombatRules.AdvanceSpacing, 0) + group.Heading * (unit == anchor ? 0
+                    : unit.AiRole == TacticalRole.Scout ? CombatRules.ScoutLead : unit.AiRole == TacticalRole.FireSupport ? -CombatRules.FireSupportTrail : 0);
+                if (unit.Order != CombatOrder.Attack && unit.Position.DistanceTo(goal) > 6) { unit.Order = CombatOrder.Move; unit.Destination = goal; }
             }
         }
     }
