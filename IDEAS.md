@@ -67,7 +67,12 @@ Right clicking shouldn't go back
 
 ### Unit AI
 - Firing-position searches take about 20 ms each when a mech's target is hidden, and repeat every second for each mech that can't see its target. On hilly maps this dominates long battles: in one probe, 80 s of a 94 s run. Cache the result while neither mech has moved far, or cap the candidates checked.
-- Enemy tactics to tune later: twisting the torso to show healthy armour, jump jets to break line of sight or cross obstacles, cover-seeking, and searching a lost contact's last position in standard battles.
+- Enemy tactics to tune later: twisting the torso to show healthy armour, jump jets to break line of sight or cross obstacles, and cover-seeking.
+- Enemies in a standard battle that lose contact settle in their lane and wait, so a battle can stall if the company doesn't come to them (seen in the 4-v-4 terrain engagement). Have them search the last known positions.
+- A mech that pulled back keeps pulling back once its group loses contact, because pull-backs are only reconsidered in contact. A Panicked pilot can stand at its pull-back spot, heat limit 6, for the rest of the battle.
+- The scout threshold of 97 km/h only admits lights that walk 7 or 8 (Jenner, Locust, Spider). The Firestarter and Flea run at 90 km/h and count as line. Consider 90 km/h.
+- Scout ranging and fire-support trailing apply only to a standard battle's advance. Patrols and Take and Hold waves could use them too.
+- Fire support's push-back can move a firing position out of the sight it was chosen for, and the pushed goal isn't snapped to reachable ground.
 - Supporting forces fighting alongside the company could use the enemy tactics layer, which is written for any AI-controlled side.
 
 ### Mech Cards

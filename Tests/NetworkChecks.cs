@@ -308,7 +308,7 @@ internal static class NetworkChecks
         "AbsorbedArmor", "AbsorbedStructure", "ShutdownHighlighted", "PanicHighlighted", "CountedPosition",
         // Route-search throttling and the enemy tactics' working state stay with the leader, which alone runs the AI.
         "PathPlans", "PathFailed", "NextPathAt", "TacticalTarget", "TargetSince", "AiMove", "AiGoal", "AiRangeGoal", "AiReverse", "StrafeSign", "NextStrafeFlip", "PullingBack",
-        "PulledBackAt", "Regrouping", "BreachesSeen", "LastShotAt", "LastHitAt", "LastAttackFrom", "RecentDamage", "Routed",
+        "PulledBackAt", "Regrouping", "BreachesSeen", "LastShotAt", "LastHitAt", "LastAttackFrom", "LastAttackerId", "AiRole", "RecentDamage", "Routed",
         // Service-history notes go only into the leader's mission report.
         "AutoEjected", "KillLog", "Death", "InjuryCauses"];
     private static IEnumerable<string> Differences(CombatSimulation a, CombatSimulation b)

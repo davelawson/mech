@@ -938,7 +938,7 @@ public sealed partial class CombatSimulation
             target.NerveDamage += taken;
             if (taken > 0)
             {
-                target.LastHitAt = Elapsed; target.LastAttackFrom = shot.From;
+                target.LastHitAt = Elapsed; target.LastAttackFrom = shot.From; target.LastAttackerId = shot.AttackerId;
                 target.RecentDamage.RemoveAll(item => Elapsed - item.Time > CombatRules.PullBackWindowSeconds + 1e-9); target.RecentDamage.Add((Elapsed, taken));
             }
             if (damage.Any(part => part.Location == MechLocation.Head)) target.HeadDamagedSinceCheck = true;
@@ -1027,11 +1027,21 @@ public sealed partial class CombatSimulation
             var targets = Units.Where(item => item.Side != group.Side && !item.Defeated && Detected(group.Side, item.Id)).ToArray();
             if (targets.Length > 0) { group.Lane = null; foreach (var unit in members) Engage(unit, targets); continue; }
             // The lane is fixed as the advance begins, so the group's routes are planned once rather than as its anchor drifts.
-            var lane = group.Lane ??= new Vector2(Anchor(members).Position.X * .1f, 0);
+            var anchor = Anchor(members);
+            if (group.Lane is null)
+            {
+                group.Lane = new Vector2(anchor.Position.X * .1f, 0);
+                var heading = group.Lane.Value - anchor.Position;
+                group.Heading = heading.LengthSquared() > 1 ? heading.Normalized() : group.Side == CombatSide.Enemy ? Vector2.Down : Vector2.Up;
+            }
+            var lane = group.Lane.Value;
             for (var i = 0; i < members.Length; i++)
             {
                 var unit = members[i];
-                var goal = lane + new Vector2((i - (members.Length - 1) / 2f) * CombatRules.AdvanceSpacing, 0);
+                // A scout's place lies 600 m beyond the lane and fire support's 100 m short of it; their pace keeps them ahead of and
+                // behind the anchor on the way, so every goal stays fixed and each route is planned once.
+                var goal = lane + new Vector2((i - (members.Length - 1) / 2f) * CombatRules.AdvanceSpacing, 0) + group.Heading * (unit == anchor ? 0
+                    : unit.AiRole == TacticalRole.Scout ? CombatRules.ScoutLead : unit.AiRole == TacticalRole.FireSupport ? -CombatRules.FireSupportTrail : 0);
                 if (unit.Order != CombatOrder.Attack && unit.Position.DistanceTo(goal) > 6) { unit.Order = CombatOrder.Move; unit.Destination = goal; }
             }
         }
@@ -1155,6 +1165,12 @@ public sealed partial class CombatSimulation
         var candidate = unit.Position + unit.Facing * travel;
         if (Math.Abs(travel) > 1e-8f)
         {
+            // A slow step can land in a sliver of steep footing narrower than the shortest step steering checks. When footing a
+            // short step on is clear, the mech steps across the sliver rather than stopping against it for ever.
+            var across = unit.Position + unit.Facing * Math.Sign(travel) * ShortSteps[0];
+            if (Math.Abs(travel) < ShortSteps[0] && Blocked(unit, candidate) && CombatRules.Clamp(across).DistanceSquaredTo(across) < 1e-10f
+                && Terrain.Passable(across) && !Blocked(unit, across))
+                candidate = across;
             if (CombatRules.Clamp(candidate).DistanceSquaredTo(candidate) > 1e-10f || Blocked(unit, candidate))
             {
                 nextSpeed = 0; // Contact with terrain, solid mechs or arena edges is a hard constraint.

@@ -7,6 +7,10 @@ namespace Mech;
 /// or standing still.</summary>
 internal enum AiMovement { Range, Keep, Point, Still }
 
+/// <summary>What an AI mech does for its group, from its own loadout and chassis: fire support stays back and fires its LRMs
+/// indirectly, a scout runs ahead to spot before contact, and the line leads the push.</summary>
+internal enum TacticalRole { Line, FireSupport, Scout }
+
 /// <summary>Tactical values for AI-controlled groups. Distances are metres, time is seconds.</summary>
 public static partial class CombatRules
 {
@@ -44,10 +48,26 @@ public static partial class CombatRules
     public const float PanicRoutRatio = 1.5f;
     /// <summary>A unit whose last route search found no path searches again at most this often.</summary>
     public const double PathRetrySeconds = 1;
+    /// <summary>A mech whose LRMs give at least this share of a full volley from its forward weapons is fire support.</summary>
+    public const float FireSupportShare = .5f;
+    /// <summary>A mech this light with at least this stock run is a scout.</summary>
+    public const int ScoutMaxTonnage = 35, ScoutMinRunKmh = 97;
+    /// <summary>Out of contact in a standard battle, a scout heads this far ahead of its anchor and fire support trails this far behind.</summary>
+    public const float ScoutLead = 600, FireSupportTrail = 100;
+    /// <summary>In contact, fire support keeps its movement goals at least this much farther from the focus target than the anchor.</summary>
+    public const float FireSupportStandoff = 100;
+    /// <summary>An AI mech's heat limit: normally the default, higher when finishing a target or fighting alone, lower while it pulls
+    /// back or flees.</summary>
+    public const int FinishingHeatLimit = 14, RecoveryHeatLimit = 6;
+    /// <summary>An AI mech's ammo economy once its most-spent ammunition kind falls below half, then a fifth, of its full load.</summary>
+    public const int LowAmmoEconomy = 4, ScarceAmmoEconomy = 8;
+    public const float LowAmmoShare = .5f, ScarceAmmoShare = .2f;
+    /// <summary>A mate pulling back that was hit this recently by a target marks that target for its group's protection.</summary>
+    public const double ProtectSeconds = 5;
 
     // Target scores: every term is added to the base, and the total is never below 1, so the switching margin stays meaningful.
     public const float ScoreBase = 100, ScoreEngageable = 60, ScoreFocus = 40, ScorePerMate = 10, ScoreDamage = 40, ScoreHelpless = 20,
-        ScorePerHundredMetres = 4, ScorePerTon = .1f;
+        ScorePerHundredMetres = 4, ScorePerTon = .1f, ScoreProtect = 60;
 
     /// <summary>The rank that sets an AI pilot's tactics: anyone below Corporal fights as a Corporal.</summary>
     public static WarriorExperience TacticalRank(WarriorSpec warrior) =>
@@ -63,6 +83,25 @@ public static partial class CombatRules
     public static bool IsCorporal(WarriorSpec warrior) => TacticalRank(warrior) == WarriorExperience.Corporal;
     /// <summary>A mech's fighting strength as its side judges it: tonnage × the share of its stock structure left.</summary>
     public static float Strength(CombatUnit unit) => unit.Spec.Tonnage * unit.Locations.Values.Sum(part => part.Structure) / (float)unit.Spec.StructureTotal;
+    /// <summary>A mech's role from its own loadout and chassis: fire support first, then scout, otherwise line.</summary>
+    internal static TacticalRole Role(MechSpec spec)
+    {
+        var forward = spec.Weapons.Where(weapon => !weapon.Rear).ToArray();
+        var total = forward.Sum(Damage);
+        if (total > 0 && forward.Where(weapon => IsLrm(weapon.Kind)).Sum(Damage) >= FireSupportShare * total)
+            return TacticalRole.FireSupport;
+        return spec.Tonnage <= ScoutMaxTonnage && KilometresPerHour(spec.Run) >= ScoutMinRunKmh ? TacticalRole.Scout : TacticalRole.Line;
+    }
+    /// <summary>The ammo economy a mech's MechWarrior keeps for what is left of its ammunition: the kind feeding a usable weapon with
+    /// the smallest share of its full load decides.</summary>
+    internal static int AdaptiveAmmoEconomy(CombatUnit unit)
+    {
+        var shares = unit.Weapons.Where(weapon => weapon.Spec.AmmoKind is not null && unit.WeaponUsable(weapon)).Select(weapon => weapon.Spec.AmmoKind!.Value)
+            .Distinct().Select(kind => (Left: unit.AmmoRemaining(kind), Full: unit.Spec.Ammo.Where(bin => bin.AmmoKind == kind).Sum(bin => bin.Shots)))
+            .Where(item => item.Full > 0).Select(item => item.Left / (float)item.Full).ToArray();
+        var least = shares.Length > 0 ? shares.Min() : 1;
+        return least < ScarceAmmoShare ? ScarceAmmoEconomy : least < LowAmmoShare ? LowAmmoEconomy : 0;
+    }
 }
 
 public sealed partial class CombatUnit
@@ -88,6 +127,9 @@ public sealed partial class CombatUnit
     internal double LastShotAt { get; set; } = double.NegativeInfinity;
     internal double LastHitAt { get; set; } = double.NegativeInfinity;
     internal Vector2? LastAttackFrom { get; set; }
+    /// <summary>Who last damaged this mech, as its own pilot knows.</summary>
+    internal string? LastAttackerId { get; set; }
+    internal TacticalRole AiRole { get; set; }
     /// <summary>Damage taken in the pull-back window, with when it landed.</summary>
     internal List<(double Time, int Damage)> RecentDamage { get; } = [];
     /// <summary>Fled the fight on a rout check while still armed: if the battle ends while it runs, it escapes.</summary>
@@ -114,8 +156,9 @@ internal sealed class TacticalGroupState(int index, CombatSide side, int size)
     public bool InContact { get; set; }
     public List<CombatUnit> Engaging { get; } = [];
     public HashSet<CombatUnit> Targets { get; } = [];
-    /// <summary>Where a standard battle's group advances out of contact, fixed as the advance begins.</summary>
+    /// <summary>Where a standard battle's group advances out of contact, fixed as the advance begins, and the way it faces.</summary>
     public Vector2? Lane { get; set; }
+    public Vector2 Heading { get; set; }
     /// <summary>A circle the group's movement goals stay inside while engaging, such as a garrison's leash.</summary>
     public (Vector2 Center, float Radius)? Leash { get; set; }
 }
@@ -126,6 +169,7 @@ public sealed partial class CombatSimulation
     private readonly List<TacticalGroupState> _tacticalGroups = [];
     private Random? _tacticsRandom;
     private Random TacticsRandom => _tacticsRandom ??= new Random(unchecked(_seed ^ TacticsSeedSalt));
+    private bool _rolesNoted;
     internal IReadOnlyList<TacticalGroupState> TacticalGroups => _tacticalGroups;
 
     /// <summary>Splits each AI side into groups: a patrol's own groups, otherwise lances of up to four dealt out heaviest first, the
@@ -139,7 +183,7 @@ public sealed partial class CombatSimulation
         foreach (var set in sets)
         {
             var group = new TacticalGroupState(_tacticalGroups.Count, CombatSide.Enemy, set.Length);
-            foreach (var unit in set) unit.TacticalGroup = group.Index;
+            foreach (var unit in set) { unit.TacticalGroup = group.Index; unit.AiRole = CombatRules.Role(unit.Spec); }
             _tacticalGroups.Add(group);
         }
     }
@@ -165,13 +209,22 @@ public sealed partial class CombatSimulation
     private IEnumerable<CombatUnit> Fighters(TacticalGroupState group) => Units.Where(unit => unit.TacticalGroup == group.Index && unit.Fighting && !Passive(unit));
     internal static CombatUnit Anchor(IEnumerable<CombatUnit> members) => members.Select((unit, i) => (unit, i))
         .OrderByDescending(item => CombatRules.Strength(item.unit)).ThenByDescending(item => item.unit.Spec.Tonnage).ThenBy(item => item.i).First().unit;
-    private static void SetGait(CombatUnit unit, bool run) => unit.Movement = run && unit.Heat < unit.HeatLimit ? MovementMode.Run : MovementMode.Walk;
+    private static void SetGait(CombatUnit unit, bool run) => unit.Movement = run && MayRun(unit) ? MovementMode.Run : MovementMode.Walk;
+    /// <summary>An AI mech walks while its heat is at or above its heat limit, or the default limit when its own is lower, so a mech
+    /// pulling back to cool still runs.</summary>
+    private static bool MayRun(CombatUnit unit) => unit.Heat < Math.Max(unit.HeatLimit, CombatRules.DefaultHeatLimit);
     private bool UnderFire(CombatUnit unit) => Elapsed - unit.LastShotAt <= CombatRules.UnderFireSeconds + 1e-9;
 
     /// <summary>Runs every AI group after the mission AIs: members engaging make their tactical choices, the rest keep the group's
     /// pace.</summary>
     private void UpdateTactics()
     {
+        if (!_rolesNoted)
+        {
+            _rolesNoted = true;
+            foreach (var unit in Units.Where(item => item.TacticalGroup is not null && item.AiRole != TacticalRole.Line))
+                Note(unit, unit.AiRole == TacticalRole.FireSupport ? "takes the fire-support role" : "takes the scout role", false);
+        }
         foreach (var group in _tacticalGroups)
         {
             var engaging = group.Engaging.Where(unit => unit.Active && unit.Fighting).Distinct().ToList();
@@ -187,18 +240,50 @@ public sealed partial class CombatSimulation
             group.InContact = contact;
             Pace(group, engaging);
         }
+        foreach (var group in _tacticalGroups) AdaptSettings(group);
     }
 
+    /// <summary>Each AI mech's MechWarrior sets its own heat limit and ammo economy as the fight goes.</summary>
+    private void AdaptSettings(TacticalGroupState group)
+    {
+        var fighters = Fighters(group).Count();
+        var finishing = Finishing(group);
+        // A patrol group not yet awake keeps its settings: it fights nobody, so none of these apply.
+        foreach (var unit in Units.Where(item => item.TacticalGroup == group.Index && !item.Defeated && !Passive(item)))
+        {
+            var (limit, why) = unit.Fleeing || unit.PullingBack ? (CombatRules.RecoveryHeatLimit, unit.Fleeing ? "fleeing" : "pulling back")
+                : fighters <= 1 && group.Size > 1 ? (CombatRules.FinishingHeatLimit, "last of its group")
+                : finishing ? (CombatRules.FinishingHeatLimit, "finishing a target") : (CombatRules.DefaultHeatLimit, "steady");
+            if (unit.HeatLimit != limit) { unit.HeatLimit = limit; Note(unit, $"sets its heat limit to {limit} ({why})", false); }
+            var economy = CombatRules.AdaptiveAmmoEconomy(unit);
+            if (unit.AmmoEconomy != economy) { unit.AmmoEconomy = economy; Note(unit, $"sets its ammo economy to {economy}", false); }
+        }
+    }
+    /// <summary>The group's focus target shows, to a detailed look, a location with no armor left on some face.</summary>
+    private bool Finishing(TacticalGroupState group) =>
+        group.InContact && group.Focus is { } id && Unit(id) is var target && !target.Defeated && DetailsVisible(group.Side, id)
+        && target.Locations.Values.Any(part => part.Structure > 0 && (part.Armor == 0 || CombatRules.IsTorso(part.Location) && part.RearArmor == 0));
+
     /// <summary>Members outside the fight's tactics move at the group's slowest walking speed, so it advances together, and run
-    /// while under fire.</summary>
+    /// while under fire. In a standard battle's advance a scout walks at its own speed until 600 m ahead of the anchor and fire
+    /// support creeps until 100 m behind it.</summary>
     private void Pace(TacticalGroupState group, List<CombatUnit> engaging)
     {
         var members = Fighters(group).ToArray();
         if (members.Length == 0) return;
         var pace = Math.Max(CombatRules.MinimumDesiredSpeed, members.Min(unit => unit.CurrentWalkingSpeed));
+        // The same anchor the standard battle's advance takes its lane from.
+        var anchor = Anchor(members.Where(unit => unit.Active).DefaultIfEmpty(members[0]));
         foreach (var unit in members.Where(unit => !engaging.Contains(unit) && unit.Order is CombatOrder.Move or CombatOrder.Attack))
         {
-            if (UnderFire(unit) && unit.Heat < unit.HeatLimit) unit.Movement = MovementMode.Run;
+            // In a standard battle's advance, how far ahead of the anchor the mech stands along the heading.
+            var lead = (unit.Position - anchor.Position).Dot(group.Heading);
+            var role = group.Lane is null || unit == anchor ? TacticalRole.Line : unit.AiRole;
+            if (UnderFire(unit) && MayRun(unit)) unit.Movement = MovementMode.Run;
+            // A scout keeps its own walk until 600 m ahead of the anchor; fire support creeps until 100 m behind it.
+            else if (role == TacticalRole.Scout && lead < CombatRules.ScoutLead) unit.Movement = MovementMode.Walk;
+            else if (role == TacticalRole.Scout || role == TacticalRole.FireSupport && lead > -CombatRules.FireSupportTrail)
+                unit.DesiredSpeed = CombatRules.MinimumDesiredSpeed;
             else unit.DesiredSpeed = pace;
         }
     }
@@ -239,8 +324,13 @@ public sealed partial class CombatSimulation
             if (view.Separated(unit)) { Regroup(unit, view.Anchor, members, leash); continue; }
             unit.Regrouping = false;
             var best = view.Choose(unit, focus.Id);
-            if (best.Id != unit.TacticalTarget) { unit.TacticalTarget = best.Id; unit.TargetSince = Elapsed; }
-            EngageTarget(unit, best, members, leash);
+            if (best.Id != unit.TacticalTarget)
+            {
+                if (unit.TacticalTarget is not null && view.Protecting(unit, best) is { } mate)
+                    Note(unit, $"turns on {SlotLabel(best)} {best.Spec.DisplayName} to cover {SlotLabel(mate)} {mate.Spec.DisplayName}", false);
+                unit.TacticalTarget = best.Id; unit.TargetSince = Elapsed;
+            }
+            EngageTarget(unit, best, members, leash, view, focus);
         }
     }
 
@@ -255,13 +345,21 @@ public sealed partial class CombatSimulation
 
     /// <summary>Attacks a target: closing or backing off to the preferred distance, strafing around it once in range, or standing
     /// still beyond every visible enemy's reach. Runs while closing, repositioning or under fire, and walks when hot.</summary>
-    private void EngageTarget(CombatUnit unit, CombatUnit target, CombatUnit[] members, (Vector2 Center, float Radius)? leash)
+    private void EngageTarget(CombatUnit unit, CombatUnit target, CombatUnit[] members, (Vector2 Center, float Radius)? leash,
+        TacticalView view, CombatUnit focus)
     {
         AttackWith(unit, target); unit.PriorityTarget = null;
         var distance = unit.Position.DistanceTo(target.Position);
         var run = false;
+        var support = unit.AiRole == TacticalRole.FireSupport && unit != view.Anchor;
         unit.AiMove = AiMovement.Keep;
-        if (!Sight(unit, target) || distance > unit.PreferredDistance + CombatRules.RangeBand) run = true;
+        // Fire support a mate spots for stays where it is, or strafes under fire, and fires its LRMs indirectly.
+        if (support && !Sight(unit, target) && view.CanEngage(unit, target))
+        {
+            if (UnderFire(unit)) { unit.AiMove = AiMovement.Point; unit.AiGoal = StrafeGoal(unit, target, members, leash); }
+            else unit.AiMove = AiMovement.Still;
+        }
+        else if (!Sight(unit, target) || distance > unit.PreferredDistance + CombatRules.RangeBand) run = true;
         else if (distance < unit.PreferredDistance - CombatRules.RangeBand || CombatRules.IsCorporal(unit.Warrior)) { }
         else if (Units.Where(enemy => enemy.Side != unit.Side && !enemy.Defeated && Detected(unit.Side, enemy.Id))
             .All(enemy => unit.Position.DistanceTo(enemy.Position) > StockReach(enemy) + CombatRules.SniperMargin))
@@ -274,7 +372,34 @@ public sealed partial class CombatSimulation
             if (goal is { } point && Sight(unit, target)) goal = Spaced(unit, point, members);
             unit.AiRangeGoal = goal is { } kept ? Leashed(kept, leash) : null; unit.AiReverse = reverse;
         }
+        if (support) KeepBehind(unit, focus, view.Anchor, leash);
         SetGait(unit, run || UnderFire(unit));
+    }
+    /// <summary>Moves fire support's goal, or the mech itself when it has none, out to at least 100 m farther from the focus target
+    /// than the anchor stands.</summary>
+    private static void KeepBehind(CombatUnit unit, CombatUnit focus, CombatUnit anchor, (Vector2 Center, float Radius)? leash)
+    {
+        var minimum = anchor.Position.DistanceTo(focus.Position) + CombatRules.FireSupportStandoff;
+        Vector2? Pushed(Vector2 goal)
+        {
+            if (goal.DistanceTo(focus.Position) >= minimum - 1e-3f) return null;
+            var away = goal - focus.Position;
+            if (away.LengthSquared() < 1) away = anchor.Position - focus.Position;
+            return Leashed(focus.Position + away.Normalized() * minimum, leash);
+        }
+        switch (unit.AiMove)
+        {
+            case AiMovement.Point:
+                if (Pushed(unit.AiGoal) is { } point) unit.AiGoal = point;
+                break;
+            case AiMovement.Keep:
+                if (Pushed(unit.AiRangeGoal ?? unit.Position) is { } kept)
+                { unit.AiRangeGoal = kept; unit.AiReverse = kept.DistanceTo(focus.Position) > unit.Position.DistanceTo(focus.Position); }
+                break;
+            case AiMovement.Still:
+                if (Pushed(unit.Position) is { } back) { unit.AiMove = AiMovement.Point; unit.AiGoal = back; }
+                break;
+        }
     }
     /// <summary>How far a mech's chassis can shoot: the longest weapon range of its stock loadout, which identifying it reveals.</summary>
     private static float StockReach(CombatUnit unit) =>
@@ -449,6 +574,10 @@ internal sealed class TacticalView
         can = weapons.Length > 0 && (Sees(unit, target) || (Spotted(target) && weapons.Any(weapon => CombatRules.IsLrm(weapon.Spec.Kind))));
         return _reach[(unit.Id, target.Id)] = can;
     }
+    /// <summary>The mate, pulling back, that <paramref name="target"/> hit within the last 5 s, if any, when the member can engage it.</summary>
+    public CombatUnit? Protecting(CombatUnit unit, CombatUnit target) => !CanEngage(unit, target) ? null
+        : Members.FirstOrDefault(mate => mate != unit && mate.PullingBack && mate.LastAttackerId == target.Id
+            && _now - mate.LastHitAt <= CombatRules.ProtectSeconds + 1e-9);
     private bool Spotted(CombatUnit target)
     {
         if (!_spotted.TryGetValue(target.Id, out var seen))
@@ -479,17 +608,22 @@ internal sealed class TacticalView
             score += CombatRules.ScoreDamage * (1 - target.Toughness / (float)target.Spec.Locations.Sum(part => part.Armor + part.RearArmor + part.Structure))
                 + (target.Prone || target.Shutdown ? CombatRules.ScoreHelpless : 0);
         score += CombatRules.ScorePerTon * target.Spec.Tonnage - CombatRules.ScorePerHundredMetres * unit.Position.DistanceTo(target.Position) / 100;
+        // Whoever is hitting a mate that pulled back draws the rest of the group.
+        if (Protecting(unit, target) is not null) score += CombatRules.ScoreProtect;
         return Math.Max(1, score);
     }
     public CombatUnit Best(CombatUnit unit, string? focus) => Targets.OrderByDescending(target => Score(unit, target, focus))
         .ThenBy(target => target.Position.DistanceSquaredTo(unit.Position)).ThenBy(target => target.Id, StringComparer.Ordinal).First();
     /// <summary>The target a member engages: its best, unless its current target still holds it. A target holds a mech for 8 s,
-    /// and after that until another scores a quarter more; a target out of reach while another is in reach no longer holds it.</summary>
+    /// and after that until another scores a quarter more; a target out of reach while another is in reach no longer holds it, and
+    /// one hitting a mate that pulled back takes over as soon as it scores higher.</summary>
     public CombatUnit Choose(CombatUnit unit, string? focus)
     {
         var best = Best(unit, focus);
         var current = unit.TacticalTarget is { } id ? Targets.FirstOrDefault(target => target.Id == id) : null;
         if (current is null || (!CanEngage(unit, current) && Targets.Any(target => CanEngage(unit, target)))) return best;
+        // A switch onto whoever is hitting a mate that pulled back waits out neither the hold nor the margin: it need only score higher.
+        if (Protecting(unit, best) is not null) return Score(unit, best, focus) > Score(unit, current, focus) ? best : current;
         return _now - unit.TargetSince < CombatRules.TargetHoldSeconds - 1e-9
             || Score(unit, best, focus) < Score(unit, current, focus) * CombatRules.TargetSwitchMargin ? current : best;
     }

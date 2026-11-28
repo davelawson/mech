@@ -139,8 +139,25 @@ internal static class TerrainChecks
         CheckEngagement(standard[Biome.Volcanic], new[] { "jenner" }, check);
     }
     /// <summary>A four-on-four battle on the seed-183 valley, the longest single simulation.</summary>
-    public static void RunLanceEngagement(Action<bool, string> check) =>
-        CheckEngagement(BattlefieldTerrain.Generate(183), new[] { "firestarter", "griffin", "catapult", "awesome" }, check, 184);
+    public static void RunLanceEngagement(Action<bool, string> check)
+    {
+        var valley = BattlefieldTerrain.Generate(183);
+        CheckSliver(valley, check);
+        CheckEngagement(valley, new[] { "firestarter", "griffin", "catapult", "awesome" }, check, 184);
+    }
+    /// <summary>On the seed-183 valley, a mech standing still at this spot and facing this way has steep footing within 0.05 m
+    /// ahead, with clear footing beyond it.</summary>
+    private static void CheckSliver(BattlefieldTerrain terrain, Action<bool, string> check)
+    {
+        var sim = Battle(terrain); var unit = sim.Units[0];
+        var start = new Vector2(-602.14087f, 1124.9998f); unit.Position = start; unit.Facing = Vector2.Right.Rotated(Mathf.DegToRad(-128));
+        var sliver = terrain.Passable(start) && !terrain.Passable(start + unit.Facing * .02f) && terrain.Passable(start + unit.Facing * .1f);
+        sim.Move([unit.Id], new Vector2(-420, 675)); sim.Paused = false;
+        var clear = true;
+        for (var step = 0; step < 200; step++) { sim.Advance(.05); clear &= terrain.Passable(unit.Position); }
+        check(sliver && clear && unit.Position.DistanceTo(start) > 20,
+            $"a mech starting beside a sliver of steep footing steps across it rather than standing wedged ({unit.Position.DistanceTo(start):0} m in 10 s)");
+    }
     private static bool SameRelief(BattlefieldTerrain a, BattlefieldTerrain b)
     {
         for (var z = -2880f; z <= 2880; z += 90) for (var x = -2880f; x <= 2880; x += 90)
@@ -448,6 +465,11 @@ internal static class TerrainChecks
                 var target = sim.Units.Where(target => target.Side != unit.Side && target.Active && sim.Detected(unit.Side, target.Id))
                     .OrderBy(target => unit.Position.DistanceSquaredTo(target.Position)).FirstOrDefault();
                 if (target is not null) sim.Attack([unit.Id], target.Id);
+                // With nothing in sight, the company goes looking where the nearest enemy was last seen, as a player would.
+                else if (unit.Order != CombatOrder.Move && sim.Contacts(unit.Side).Values.Where(contact => !sim.Unit(contact.UnitId).Defeated)
+                    .Select(contact => contact.LastKnownPosition).OrderBy(position => unit.Position.DistanceSquaredTo(position)).Cast<Vector2?>().FirstOrDefault() is { } last
+                    && unit.Position.DistanceTo(last) > 30)
+                    sim.Move([unit.Id], last);
             }
             // Jumping mechs may pass over rocks and steep ground; they must still land on passable terrain.
             sim.Advance(1); passable &= sim.Units.All(unit => unit.Airborne || terrain.Passable(unit.Position));

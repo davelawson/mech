@@ -134,6 +134,15 @@ An armed enemy MechWarrior, badly damaged and clearly outmatched, giving up the 
 **Enemy lance**:
 Up to four enemy BattleMechs that fight together under the enemy AI, dealt out heaviest first from a standard battle's opposition, a Take and Hold's garrison or one of its waves. A patrol's enemy groups fight together the same way.
 
+**Fire support**:
+An AI BattleMech whose LRMs give at least half its forward volley. It stays behind its lance's anchor and fires its LRMs indirectly when a mate spots for it.
+
+**Scout**:
+A light AI BattleMech (35 t or less) that runs at 97 km/h or more. Before contact in a standard battle it ranges ahead of its lance to spot.
+
+**Line**:
+Any AI BattleMech that is neither fire support nor a scout. Line mechs lead their lance's push. A lance's anchor fights as line whatever its role.
+
 **Unarmed**:
 A BattleMech that has lost every weapon. It is not disabled: it can still move, extract, flee or surrender.
 

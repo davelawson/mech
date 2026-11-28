@@ -8,7 +8,7 @@ public static partial class CombatRules
     public const double AmbientExchangeDifference = 5;
     /// <summary>Heat per second from travelling at walking speed, and above the unheated walking limit.</summary>
     public const double WalkingHeatRate = 1 / HeatClockSeconds, RunningHeatRate = 2 / HeatClockSeconds;
-    /// <summary>Every mech starts each battle with this heat limit; the enemy keeps it.</summary>
+    /// <summary>Every mech starts each battle with this heat limit, and an AI mech in an even fight keeps it.</summary>
     public const int DefaultHeatLimit = 10, MaxHeatLimit = 30;
     public static int ClampHeatLimit(int limit) => Math.Clamp(limit, 0, MaxHeatLimit);
     /// <summary>Ammo economy runs in whole steps from 0 (fire freely) to 10 (only shots with no penalty modifier at all).</summary>
