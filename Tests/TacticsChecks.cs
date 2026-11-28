@@ -477,7 +477,11 @@ internal static class TacticsChecks
             sim.Advance(.5);
             return sim;
         }
-        var covered = Cover(true, out var guard, out _, out var attacker);
+        var covered = Cover(true, out var guard, out var held, out var attacker);
+        // With the nearer Awesome as the focus, the attacker outscores it by less than the usual quarter.
+        var view = covered.ViewOf(guard);
+        var (protect, keep) = (view.Score(guard, attacker, held.Id), view.Score(guard, held, held.Id));
+        check(protect > keep && protect < keep * CombatRules.TargetSwitchMargin, $"the attacker scores higher, by less than a quarter ({protect:0} against {keep:0})");
         check(guard.TacticalTarget == attacker.Id && covered.Events.Any(item => !item.Public && item.Text.Contains("to cover")),
             "a mate turns on whoever is hitting a mate that pulled back, waiting out neither its hold nor the switching margin, noted in the debug log");
         Cover(false, out var steady, out var near, out _);

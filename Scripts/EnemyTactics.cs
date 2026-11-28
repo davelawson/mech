@@ -248,7 +248,8 @@ public sealed partial class CombatSimulation
     {
         var fighters = Fighters(group).Count();
         var finishing = Finishing(group);
-        foreach (var unit in Units.Where(item => item.TacticalGroup == group.Index && !item.Defeated))
+        // A patrol group not yet awake keeps its settings: it fights nobody, so none of these apply.
+        foreach (var unit in Units.Where(item => item.TacticalGroup == group.Index && !item.Defeated && !Passive(item)))
         {
             var (limit, why) = unit.Fleeing || unit.PullingBack ? (CombatRules.RecoveryHeatLimit, unit.Fleeing ? "fleeing" : "pulling back")
                 : fighters <= 1 && group.Size > 1 ? (CombatRules.FinishingHeatLimit, "last of its group")
@@ -260,7 +261,7 @@ public sealed partial class CombatSimulation
     }
     /// <summary>The group's focus target shows, to a detailed look, a location with no armor left on some face.</summary>
     private bool Finishing(TacticalGroupState group) =>
-        group.Focus is { } id && Unit(id) is var target && !target.Defeated && DetailsVisible(group.Side, id)
+        group.InContact && group.Focus is { } id && Unit(id) is var target && !target.Defeated && DetailsVisible(group.Side, id)
         && target.Locations.Values.Any(part => part.Structure > 0 && (part.Armor == 0 || CombatRules.IsTorso(part.Location) && part.RearArmor == 0));
 
     /// <summary>Members outside the fight's tactics move at the group's slowest walking speed, so it advances together, and run
@@ -271,7 +272,8 @@ public sealed partial class CombatSimulation
         var members = Fighters(group).ToArray();
         if (members.Length == 0) return;
         var pace = Math.Max(CombatRules.MinimumDesiredSpeed, members.Min(unit => unit.CurrentWalkingSpeed));
-        var anchor = Anchor(members);
+        // The same anchor the standard battle's advance takes its lane from.
+        var anchor = Anchor(members.Where(unit => unit.Active).DefaultIfEmpty(members[0]));
         foreach (var unit in members.Where(unit => !engaging.Contains(unit) && unit.Order is CombatOrder.Move or CombatOrder.Attack))
         {
             // In a standard battle's advance, how far ahead of the anchor the mech stands along the heading.
