@@ -84,9 +84,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -103,9 +101,7 @@
             "TargetHeat": 2
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "Flamer"
         },
@@ -122,9 +118,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -141,9 +135,7 @@
             "TargetHeat": 2
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "Flamer"
         },
@@ -160,9 +152,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -179,9 +169,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -198,9 +186,7 @@
             "TargetHeat": 2
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "Flamer"
         },
@@ -217,9 +203,7 @@
             "TargetHeat": 2
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "Flamer"
         }
@@ -499,9 +483,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -518,9 +500,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -537,9 +517,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -556,9 +534,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -575,9 +551,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM4",
           "Kind": "SRM4"
         }
@@ -841,9 +815,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -860,9 +832,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM4",
           "Kind": "SRM4"
         }
@@ -1158,9 +1128,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -1177,9 +1145,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM10",
           "Kind": "LRM10"
         }
@@ -1482,9 +1448,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -1501,9 +1465,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         },
@@ -1520,9 +1482,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM5",
           "Kind": "LRM5"
         },
@@ -1539,9 +1499,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM2",
           "Kind": "SRM2"
         }
@@ -1851,9 +1809,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         },
@@ -1870,9 +1826,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -1889,9 +1843,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -2194,9 +2146,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -2213,9 +2163,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -2232,9 +2180,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -2251,9 +2197,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -2270,9 +2214,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -2289,9 +2231,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -2570,9 +2510,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -2589,9 +2527,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -2608,9 +2544,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -2627,9 +2561,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -2646,9 +2578,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -2665,9 +2595,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -2684,9 +2612,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -2703,9 +2629,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         }
@@ -2990,9 +2914,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -3009,9 +2931,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -3028,9 +2948,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -3047,9 +2965,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -3066,9 +2982,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -3085,9 +2999,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -3104,9 +3016,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -3123,9 +3033,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM2",
           "Kind": "SRM2"
         }
@@ -3434,9 +3342,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -3453,9 +3359,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -3472,9 +3376,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -3491,9 +3393,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         }
@@ -3789,9 +3689,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -3808,9 +3706,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -3827,9 +3723,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "AC20",
           "Kind": "AC20"
         },
@@ -3846,9 +3740,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM4",
           "Kind": "SRM4"
         }
@@ -4165,9 +4057,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         },
@@ -4184,9 +4074,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -4203,9 +4091,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -4222,9 +4108,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -4241,9 +4125,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -4522,9 +4404,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -4541,9 +4421,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -4560,9 +4438,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM20",
           "Kind": "LRM20"
         },
@@ -4579,9 +4455,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -4598,9 +4472,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "AC20",
           "Kind": "AC20"
         },
@@ -4617,9 +4489,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -4636,9 +4506,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -4978,9 +4846,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": "AC10",
           "Kind": "AC10"
         },
@@ -4997,9 +4863,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -5016,9 +4880,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": "AC10",
           "Kind": "AC10"
         },
@@ -5035,9 +4897,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -5054,9 +4914,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": "AC10",
           "Kind": "AC10"
         },
@@ -5073,9 +4931,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": "AC10",
           "Kind": "AC10"
         },
@@ -5092,9 +4948,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -5111,9 +4965,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -5414,9 +5266,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -5433,9 +5283,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -5452,9 +5300,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM20",
           "Kind": "LRM20"
         },
@@ -5471,9 +5317,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM20",
           "Kind": "LRM20"
         },
@@ -5490,9 +5334,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -5509,9 +5351,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -5796,9 +5636,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -5815,9 +5653,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM2",
           "Kind": "SRM2"
         },
@@ -5834,9 +5670,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM5",
           "Kind": "LRM5"
         }
@@ -6123,9 +5957,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         },
@@ -6142,9 +5974,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -6161,9 +5991,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         }
@@ -6435,9 +6263,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -6454,9 +6280,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -6473,9 +6297,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -6492,9 +6314,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -6511,9 +6331,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -6530,9 +6348,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -6549,9 +6365,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -6568,9 +6382,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -6587,9 +6399,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -6606,9 +6416,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -6910,9 +6718,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -6929,9 +6735,7 @@
             "TargetHeat": 0
           },
           "Minimum": 4,
-          "Short": 8,
-          "Medium": 16,
-          "Long": 24,
+          "Maximum": 24,
           "AmmoKind": "AC2",
           "Kind": "AC2"
         },
@@ -6948,9 +6752,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -6967,9 +6769,7 @@
             "TargetHeat": 0
           },
           "Minimum": 4,
-          "Short": 8,
-          "Medium": 16,
-          "Long": 24,
+          "Maximum": 24,
           "AmmoKind": "AC2",
           "Kind": "AC2"
         },
@@ -6986,9 +6786,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -7005,9 +6803,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -7271,9 +7067,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -7290,9 +7084,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -7309,9 +7101,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -7328,9 +7118,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -7347,9 +7135,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -7366,9 +7152,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -7385,9 +7169,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -7404,9 +7186,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         }
@@ -7694,9 +7474,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -7713,9 +7491,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -7732,9 +7508,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -7751,9 +7525,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -7770,9 +7542,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": "AC10",
           "Kind": "AC10"
         },
@@ -7789,9 +7559,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -8071,9 +7839,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": "AC10",
           "Kind": "AC10"
         },
@@ -8090,9 +7856,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM10",
           "Kind": "LRM10"
         },
@@ -8109,9 +7873,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -8128,9 +7890,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -8423,9 +8183,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -8442,9 +8200,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -8461,9 +8217,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         }
@@ -8687,9 +8441,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -8706,9 +8458,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM4",
           "Kind": "SRM4"
         },
@@ -8725,9 +8475,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         }
@@ -9014,9 +8762,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -9033,9 +8779,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -9052,9 +8796,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -9071,9 +8813,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         }
@@ -9361,9 +9101,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -9380,9 +9118,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -9399,9 +9135,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM10",
           "Kind": "LRM10"
         },
@@ -9418,9 +9152,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "AC20",
           "Kind": "AC20"
         },
@@ -9437,9 +9169,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM4",
           "Kind": "SRM4"
         }
@@ -9738,9 +9468,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -9757,9 +9485,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         },
@@ -9776,9 +9502,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -9795,9 +9519,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM10",
           "Kind": "LRM10"
         }
@@ -10074,9 +9796,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -10093,9 +9813,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": "AC10",
           "Kind": "AC10"
         },
@@ -10112,9 +9830,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         }
@@ -10394,9 +10110,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -10413,9 +10127,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -10432,9 +10144,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -10451,9 +10161,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -10470,9 +10178,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         },
@@ -10489,9 +10195,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         },
@@ -10508,9 +10212,7 @@
             "TargetHeat": 2
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "Flamer"
         }
@@ -10774,9 +10476,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -10793,9 +10493,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -10812,9 +10510,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -10831,9 +10527,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -10850,9 +10544,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -10869,9 +10561,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM5",
           "Kind": "LRM5"
         }
@@ -11183,9 +10873,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -11202,9 +10890,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": "AC10",
           "Kind": "AC10"
         },
@@ -11221,9 +10907,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM20",
           "Kind": "LRM20"
         },
@@ -11240,9 +10924,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -11259,9 +10941,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -11607,9 +11287,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -11626,9 +11304,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -11645,9 +11321,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "AC20",
           "Kind": "AC20"
         },
@@ -11664,9 +11338,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         }
@@ -11961,9 +11633,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         },
@@ -11980,9 +11650,7 @@
             "TargetHeat": 0
           },
           "Minimum": 4,
-          "Short": 8,
-          "Medium": 16,
-          "Long": 24,
+          "Maximum": 24,
           "AmmoKind": "AC2",
           "Kind": "AC2"
         },
@@ -11999,9 +11667,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         },
@@ -12018,9 +11684,7 @@
             "TargetHeat": 0
           },
           "Minimum": 4,
-          "Short": 8,
-          "Medium": 16,
-          "Long": 24,
+          "Maximum": 24,
           "AmmoKind": "AC2",
           "Kind": "AC2"
         },
@@ -12037,9 +11701,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -12056,9 +11718,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -12304,9 +11964,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -12323,9 +11981,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         }
@@ -12636,9 +12292,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "AC20",
           "Kind": "AC20"
         },
@@ -12655,9 +12309,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "AC20",
           "Kind": "AC20"
         },
@@ -12674,9 +12326,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -12693,9 +12343,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         }
@@ -12997,9 +12645,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -13016,9 +12662,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -13035,9 +12679,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM5",
           "Kind": "LRM5"
         },
@@ -13054,9 +12696,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -13073,9 +12713,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -13092,9 +12730,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         }
@@ -13379,9 +13015,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -13398,9 +13032,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -13417,9 +13049,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -13667,9 +13297,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -13686,9 +13314,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -13705,9 +13331,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -13724,9 +13348,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -13743,9 +13365,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         }
@@ -14009,9 +13629,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 19,
+          "Maximum": 19,
           "AmmoKind": null,
           "Kind": "ERLargeLaser"
         },
@@ -14028,9 +13646,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 19,
+          "Maximum": 19,
           "AmmoKind": null,
           "Kind": "ERLargeLaser"
         },
@@ -14047,9 +13663,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -14066,9 +13680,7 @@
             "TargetHeat": 0
           },
           "Minimum": 4,
-          "Short": 8,
-          "Medium": 16,
-          "Long": 24,
+          "Maximum": 24,
           "AmmoKind": "AC2",
           "Kind": "AC2"
         },
@@ -14085,9 +13697,7 @@
             "TargetHeat": 0
           },
           "Minimum": 4,
-          "Short": 8,
-          "Medium": 16,
-          "Long": 24,
+          "Maximum": 24,
           "AmmoKind": "AC2",
           "Kind": "AC2"
         },
@@ -14104,9 +13714,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -14123,9 +13731,7 @@
             "TargetHeat": 0
           },
           "Minimum": 4,
-          "Short": 8,
-          "Medium": 16,
-          "Long": 24,
+          "Maximum": 24,
           "AmmoKind": "AC2",
           "Kind": "AC2"
         },
@@ -14142,9 +13748,7 @@
             "TargetHeat": 0
           },
           "Minimum": 4,
-          "Short": 8,
-          "Medium": 16,
-          "Long": 24,
+          "Maximum": 24,
           "AmmoKind": "AC2",
           "Kind": "AC2"
         }
@@ -14443,9 +14047,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -14462,9 +14064,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -14481,9 +14081,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -14500,9 +14098,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM4",
           "Kind": "SRM4"
         },
@@ -14519,9 +14115,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": "AC10",
           "Kind": "AC10"
         }
@@ -14797,9 +14391,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -14816,9 +14408,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -14835,9 +14425,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -14854,9 +14442,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -14873,9 +14459,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         }
@@ -15155,9 +14739,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -15174,9 +14756,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -15193,9 +14773,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM10",
           "Kind": "LRM10"
         },
@@ -15212,9 +14790,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -15231,9 +14807,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -15250,9 +14824,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM4",
           "Kind": "SRM4"
         }
@@ -15555,9 +15127,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -15574,9 +15144,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -15593,9 +15161,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -15612,9 +15178,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         }
@@ -15870,9 +15434,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -15889,9 +15451,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         },
@@ -15908,9 +15468,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -15927,9 +15485,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": "AC5",
           "Kind": "AC5"
         },
@@ -15946,9 +15502,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -15965,9 +15519,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -16207,9 +15759,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -16226,9 +15776,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }
@@ -16508,9 +16056,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM10",
           "Kind": "LRM10"
         },
@@ -16527,9 +16073,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -16546,9 +16090,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -16565,9 +16107,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM10",
           "Kind": "LRM10"
         },
@@ -16584,9 +16124,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -16603,9 +16141,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -16622,9 +16158,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -16641,9 +16175,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -16660,9 +16192,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -16679,9 +16209,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         }
@@ -16990,9 +16518,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         },
@@ -17009,9 +16535,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -17028,9 +16552,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -17047,9 +16569,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -17066,9 +16586,7 @@
             "TargetHeat": 0
           },
           "Minimum": 6,
-          "Short": 7,
-          "Medium": 14,
-          "Long": 21,
+          "Maximum": 21,
           "AmmoKind": "LRM15",
           "Kind": "LRM15"
         }
@@ -17331,9 +16849,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -17350,9 +16866,7 @@
             "TargetHeat": 0
           },
           "Minimum": 3,
-          "Short": 6,
-          "Medium": 12,
-          "Long": 18,
+          "Maximum": 18,
           "AmmoKind": null,
           "Kind": "PPC"
         },
@@ -17369,9 +16883,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -17388,9 +16900,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         },
@@ -17407,9 +16917,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         },
@@ -17426,9 +16934,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": "SRM6",
           "Kind": "SRM6"
         },
@@ -17445,9 +16951,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -17464,9 +16968,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": null,
           "Kind": "SmallLaser"
         },
@@ -17483,9 +16985,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 1,
-          "Medium": 2,
-          "Long": 3,
+          "Maximum": 3,
           "AmmoKind": "MachineGun",
           "Kind": "MachineGun"
         }
@@ -17780,9 +17280,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 5,
-          "Medium": 10,
-          "Long": 15,
+          "Maximum": 15,
           "AmmoKind": null,
           "Kind": "LargeLaser"
         },
@@ -17799,9 +17297,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -17818,9 +17314,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -17837,9 +17331,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         },
@@ -17856,9 +17348,7 @@
             "TargetHeat": 0
           },
           "Minimum": 0,
-          "Short": 3,
-          "Medium": 6,
-          "Long": 9,
+          "Maximum": 9,
           "AmmoKind": null,
           "Kind": "MediumLaser"
         }

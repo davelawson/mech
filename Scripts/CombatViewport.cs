@@ -55,7 +55,7 @@ public partial class CombatViewport : Control
     private const float BeamReach = .1f;
     private const float BeamFade = .15f;
     private static readonly CylinderMesh BeamMesh = new() { TopRadius = 1, BottomRadius = 1, Height = 1, RadialSegments = 10, Rings = 1 };
-    // A missed laser stays solid to long range, then loses coherence until it vanishes at this multiple of it.
+    // A missed laser stays solid to maximum range, then loses coherence until it vanishes at this multiple of it.
     internal const float LaserMissReach = 1.5f;
     // The fading continuation's alpha runs linearly along the beam from 1 at its base to end_alpha at its tip,
     // so terrain can cut it short at its true partial intensity.
@@ -107,8 +107,8 @@ public partial class CombatViewport : Control
     private static readonly Color PpcColor = new(.6f, .4f, 1);
     private static readonly Color PpcWhite = Colors.White.Lerp(PpcColor, .3f);
     internal const float PpcBeamRadius = .3f * CombatRules.BodyScale;
-    /// <summary>The beam holds for the long-range flight time, past the bolt landing at any range, then fades out over the rest of its half second.</summary>
-    internal const float PpcBeamHold = (float)CombatRules.PpcLongRangeSeconds;
+    /// <summary>The beam holds for the maximum-range flight time, past the bolt landing at any range, then fades out over the rest of its half second.</summary>
+    internal const float PpcBeamHold = (float)CombatRules.PpcMaximumRangeSeconds;
     internal const float PpcBeamSeconds = .5f;
     internal const float PpcBoltRadius = 2.7f * CombatRules.BodyScale;
     internal const float PpcBurstRadius = 13.5f * CombatRules.BodyScale;
@@ -173,11 +173,11 @@ public partial class CombatViewport : Control
         public double? BurnLanded { get; set; }
         public MeshInstance3D? Halo { get; set; }
         public MeshInstance3D? Core { get; set; }
-        // A miss's fading continuation beyond long range, and its scorch where it meets the ground.
+        // A miss's fading continuation beyond maximum range, and its scorch where it meets the ground.
         public MeshInstance3D? TailHalo { get; set; }
         public MeshInstance3D? TailCore { get; set; }
         public BurnMark? Scorch { get; set; }
-        // A shell leaves from where it was fired. A miss flies on to the ground or fades beyond long range.
+        // A shell leaves from where it was fired. A miss flies on to the ground or fades beyond maximum range.
         public Vector3 Launch { get; set; }
         public Vector3 MissEnd { get; set; }
         public bool Grounded { get; set; }
@@ -432,7 +432,7 @@ public partial class CombatViewport : Control
         _world.AddChild(beam);
         return beam;
     }
-    // A straight projectile leaves from where it was fired. A miss flies on to the ground or fades 300 metres beyond long range.
+    // A straight projectile leaves from where it was fired. A miss flies on to the ground or fades 300 metres beyond maximum range.
     private void AimProjectile(ShotEffect effect, WeaponSpec weapon, float speed)
     {
         var (from, to, _) = ShotPath(effect);
@@ -441,7 +441,7 @@ public partial class CombatViewport : Control
         else
         {
             var direction = (to - from).Normalized();
-            var reach = weapon.Long * CombatRules.WeaponRangeScale + 300;
+            var reach = weapon.Maximum * CombatRules.WeaponRangeScale + 300;
             var beyond = Math.Max(0, reach - from.DistanceTo(to));
             var ground = Simulation!.Terrain.RayDistance(to, direction, beyond);
             effect.Grounded = ground is not null;
@@ -790,7 +790,7 @@ public partial class CombatViewport : Control
         effect.Flash = Blob(TracerYellow.Lerp(Colors.White, .5f));
     }
     // Each round leaves the muzzle where it is when fired. A hit flies to the live struck location with the discharge's flight time;
-    // a miss sprays past its miss point to the ground, or fades 300 metres beyond long range.
+    // a miss sprays past its miss point to the ground, or fades 300 metres beyond maximum range.
     private void LaunchRound(ShotEffect effect, TracerRound round)
     {
         var (from, to, _) = ShotPath(effect);
@@ -799,7 +799,7 @@ public partial class CombatViewport : Control
         if (effect.Shot.Hit) { round.Flight = (float)effect.Shot.FlightSeconds; return; }
         to += round.Scatter * 3;
         var direction = (to - from).Normalized();
-        var reach = effect.Weapon!.Long * CombatRules.WeaponRangeScale + 300;
+        var reach = effect.Weapon!.Maximum * CombatRules.WeaponRangeScale + 300;
         var ground = Simulation!.Terrain.RayDistance(to, direction, Math.Max(0, reach - from.DistanceTo(to)));
         round.Grounded = ground is not null;
         round.MissEnd = ground is { } distance ? to + direction * distance : from + direction * reach;
@@ -1277,9 +1277,9 @@ public partial class CombatViewport : Control
         }
         // The beam's front travels from the muzzle and reaches its full length after BeamReach.
         if (effect.TailHalo is null) { Draw(effect.Halo!, effect.Core!, from, from.Lerp(to, growth)); return; }
-        // A miss carries on past its aim point: solid to long range, then fading out over the tail, unless terrain stops it.
+        // A miss carries on past its aim point: solid to maximum range, then fading out over the tail, unless terrain stops it.
         var direction = (to - from).Normalized();
-        var range = effect.Weapon!.Long * CombatRules.WeaponRangeScale;
+        var range = effect.Weapon!.Maximum * CombatRules.WeaponRangeScale;
         var reach = range * LaserMissReach;
         var ground = Simulation!.Terrain.RayDistance(from, direction, reach);
         var front = reach * growth;

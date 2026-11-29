@@ -36,6 +36,9 @@ internal static class CatalogChecks
                 && text.Contains("Range ") && text.Contains("Heat generated ") && text.Contains(" t · ")
                 && (WeaponDefinitions.Of(kind).Ammo is { } ammo ? text.Contains($"Ammo: {StorageCatalog.Bin(ammo)!.Name}") : text.Contains("Ammo: none"))),
             "every stored weapon describes its mass, damage, heat, range and ammunition");
+        check(DefinitionText.WeaponDetails(StorageCatalog.WeaponId(WeaponKind.MediumLaser))!.Contains("Range 810 m\n")
+            && DefinitionText.WeaponDetails(StorageCatalog.WeaponId(WeaponKind.LRM15))!.Contains("Range 540–1890 m\n"),
+            "weapon details give the maximum range, and the minimum range when the weapon has one");
         check(DefinitionText.WeaponDetails(StorageCatalog.HeatSinkId(HeatSinkKind.Single)) is null && DefinitionText.WeaponDetails(null) is null,
             "items other than weapons have no weapon details");
     }
@@ -61,6 +64,12 @@ internal static class CatalogChecks
         // The fixture keeps stock points. The game counts tenths of a point and cuts machine gun damage from 2 to 0.5.
         const int scale = CombatRules.DamageScale;
         static int StockPerProjectile(WeaponSpec w) => w.Kind == WeaponKind.MachineGun ? 2 : w.DamageProfile.PerProjectile / scale;
+        // The fixture also keeps the stock range brackets, of which the game uses only the longest, as the maximum range.
+        foreach (var weapon in expected.SelectMany(m => m!["Weapons"]!.AsArray()).Select(w => w!.AsObject()))
+        {
+            weapon["Maximum"] = weapon["Long"]!.DeepClone();
+            weapon.Remove("Short"); weapon.Remove("Medium"); weapon.Remove("Long");
+        }
         foreach (var (m, old) in DraftCatalog.AllMechs.Zip(expected))
         {
             var projection = JsonSerializer.SerializeToNode(new
@@ -70,7 +79,7 @@ internal static class CatalogChecks
                 Locations = m.Locations.Select(l => new { Location = l.Location.ToString(), Armor = l.Armor / scale, RearArmor = l.RearArmor / scale,
                     Structure = l.Structure / scale }),
                 Weapons = m.Weapons.Select(w => new { w.Id, w.Name, Location = w.Location.ToString(), w.Rear, w.Heat,
-                    Damage = DefinitionText.Damage(w.DamageProfile with { PerProjectile = StockPerProjectile(w) }), w.Minimum, w.Short, w.Medium, w.Long, AmmoType = AmmoText(w.AmmoKind) }),
+                    Damage = DefinitionText.Damage(w.DamageProfile with { PerProjectile = StockPerProjectile(w) }), w.Minimum, w.Maximum, AmmoType = AmmoText(w.AmmoKind) }),
                 // The loader splits grouped heat sinks and jump jets into `.1`, `.2`, … items; regroup them against the source.
                 Components = m.Components.GroupBy(c => c.Id.Split('.')[0]).Select(g => new { Id = g.Key, g.First().Name, Location = g.First().Location.ToString(), Slots = g.Sum(c => c.Slots) }),
                 Ammo = m.Ammo.Select(a => new { a.Id, a.Name, Location = a.Location.ToString(), AmmoType = AmmoText(a.AmmoKind), a.Shots }),
@@ -201,7 +210,7 @@ internal static class CatalogChecks
         Reject("negative movement", n => M(n)["Walk"] = -1, "Movement");
         Reject("incorrect weight class", n => M(n)["WeightClass"] = "Assault", "WeightClass");
         Reject("negative heat", n => W(n)["Heat"] = -1, "weapon-0");
-        Reject("reversed ranges", n => W(n)["Medium"] = 1, "weapon-0");
+        Reject("reversed ranges", n => W(n)["Minimum"] = W(n)["Maximum"]!.DeepClone(), "weapon-0");
         Reject("missing damage profile", n => W(n)["DamageProfile"] = null, "DamageProfile");
         Reject("overflowing damage", n => { W(n)["DamageProfile"]!["PerProjectile"] = int.MaxValue; W(n)["DamageProfile"]!["ProjectileCount"] = 2; }, "DamageProfile");
         Reject("incorrect rack count", n => W(n)["DamageProfile"]!["ProjectileCount"] = 2, "DamageProfile");

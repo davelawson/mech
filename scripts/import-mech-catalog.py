@@ -17,31 +17,29 @@ class WeaponProfile:
     per_projectile: float
     projectiles: int
     minimum: int
-    short: int
-    medium: int
-    long: int
+    maximum: int
     shots: int = 0
     target_heat: int = 0
 
 WEAPONS = {
-    'Medium Laser': WeaponProfile(kind='MediumLaser', heat=3, per_projectile=5, projectiles=1, minimum=0, short=3, medium=6, long=9, shots=0, target_heat=0),
-    'Flamer': WeaponProfile(kind='Flamer', heat=3, per_projectile=2, projectiles=1, minimum=0, short=1, medium=2, long=3, shots=0, target_heat=2),
-    'Machine Gun': WeaponProfile(kind='MachineGun', heat=0, per_projectile=0.5, projectiles=1, minimum=0, short=1, medium=2, long=3, shots=200, target_heat=0),
-    'SRM 4': WeaponProfile(kind='SRM4', heat=3, per_projectile=2, projectiles=4, minimum=0, short=3, medium=6, long=9, shots=25, target_heat=0),
-    'PPC': WeaponProfile(kind='PPC', heat=10, per_projectile=10, projectiles=1, minimum=3, short=6, medium=12, long=18, shots=0, target_heat=0),
-    'LRM 10': WeaponProfile(kind='LRM10', heat=4, per_projectile=1, projectiles=10, minimum=6, short=7, medium=14, long=21, shots=12, target_heat=0),
-    'AC/5': WeaponProfile(kind='AC5', heat=1, per_projectile=5, projectiles=1, minimum=3, short=6, medium=12, long=18, shots=20, target_heat=0),
-    'LRM 5': WeaponProfile(kind='LRM5', heat=2, per_projectile=1, projectiles=5, minimum=6, short=7, medium=14, long=21, shots=24, target_heat=0),
-    'SRM 2': WeaponProfile(kind='SRM2', heat=2, per_projectile=2, projectiles=2, minimum=0, short=3, medium=6, long=9, shots=50, target_heat=0),
-    'SRM 6': WeaponProfile(kind='SRM6', heat=4, per_projectile=2, projectiles=6, minimum=0, short=3, medium=6, long=9, shots=15, target_heat=0),
-    'LRM 15': WeaponProfile(kind='LRM15', heat=5, per_projectile=1, projectiles=15, minimum=6, short=7, medium=14, long=21, shots=8, target_heat=0),
-    'Large Laser': WeaponProfile(kind='LargeLaser', heat=8, per_projectile=8, projectiles=1, minimum=0, short=5, medium=10, long=15, shots=0, target_heat=0),
-    'Small Laser': WeaponProfile(kind='SmallLaser', heat=1, per_projectile=3, projectiles=1, minimum=0, short=1, medium=2, long=3, shots=0, target_heat=0),
-    'AC/20': WeaponProfile(kind='AC20', heat=7, per_projectile=20, projectiles=1, minimum=0, short=3, medium=6, long=9, shots=5, target_heat=0),
-    'LRM 20': WeaponProfile(kind='LRM20', heat=6, per_projectile=1, projectiles=20, minimum=6, short=7, medium=14, long=21, shots=6, target_heat=0),
-    'AC/10': WeaponProfile(kind='AC10', heat=3, per_projectile=10, projectiles=1, minimum=0, short=5, medium=10, long=15, shots=10, target_heat=0),
-    'AC/2': WeaponProfile(kind='AC2', heat=1, per_projectile=2, projectiles=1, minimum=4, short=8, medium=16, long=24, shots=45, target_heat=0),
-    'ER Large Laser': WeaponProfile(kind='ERLargeLaser', heat=12, per_projectile=8, projectiles=1, minimum=0, short=7, medium=14, long=19, shots=0, target_heat=0),
+    'Medium Laser': WeaponProfile(kind='MediumLaser', heat=3, per_projectile=5, projectiles=1, minimum=0, maximum=9, shots=0, target_heat=0),
+    'Flamer': WeaponProfile(kind='Flamer', heat=3, per_projectile=2, projectiles=1, minimum=0, maximum=3, shots=0, target_heat=2),
+    'Machine Gun': WeaponProfile(kind='MachineGun', heat=0, per_projectile=0.5, projectiles=1, minimum=0, maximum=3, shots=200, target_heat=0),
+    'SRM 4': WeaponProfile(kind='SRM4', heat=3, per_projectile=2, projectiles=4, minimum=0, maximum=9, shots=25, target_heat=0),
+    'PPC': WeaponProfile(kind='PPC', heat=10, per_projectile=10, projectiles=1, minimum=3, maximum=18, shots=0, target_heat=0),
+    'LRM 10': WeaponProfile(kind='LRM10', heat=4, per_projectile=1, projectiles=10, minimum=6, maximum=21, shots=12, target_heat=0),
+    'AC/5': WeaponProfile(kind='AC5', heat=1, per_projectile=5, projectiles=1, minimum=3, maximum=18, shots=20, target_heat=0),
+    'LRM 5': WeaponProfile(kind='LRM5', heat=2, per_projectile=1, projectiles=5, minimum=6, maximum=21, shots=24, target_heat=0),
+    'SRM 2': WeaponProfile(kind='SRM2', heat=2, per_projectile=2, projectiles=2, minimum=0, maximum=9, shots=50, target_heat=0),
+    'SRM 6': WeaponProfile(kind='SRM6', heat=4, per_projectile=2, projectiles=6, minimum=0, maximum=9, shots=15, target_heat=0),
+    'LRM 15': WeaponProfile(kind='LRM15', heat=5, per_projectile=1, projectiles=15, minimum=6, maximum=21, shots=8, target_heat=0),
+    'Large Laser': WeaponProfile(kind='LargeLaser', heat=8, per_projectile=8, projectiles=1, minimum=0, maximum=15, shots=0, target_heat=0),
+    'Small Laser': WeaponProfile(kind='SmallLaser', heat=1, per_projectile=3, projectiles=1, minimum=0, maximum=3, shots=0, target_heat=0),
+    'AC/20': WeaponProfile(kind='AC20', heat=7, per_projectile=20, projectiles=1, minimum=0, maximum=9, shots=5, target_heat=0),
+    'LRM 20': WeaponProfile(kind='LRM20', heat=6, per_projectile=1, projectiles=20, minimum=6, maximum=21, shots=6, target_heat=0),
+    'AC/10': WeaponProfile(kind='AC10', heat=3, per_projectile=10, projectiles=1, minimum=0, maximum=15, shots=10, target_heat=0),
+    'AC/2': WeaponProfile(kind='AC2', heat=1, per_projectile=2, projectiles=1, minimum=4, maximum=24, shots=45, target_heat=0),
+    'ER Large Laser': WeaponProfile(kind='ERLargeLaser', heat=12, per_projectile=8, projectiles=1, minimum=0, maximum=19, shots=0, target_heat=0),
 }
 COMPONENTS = {
     'Life Support': 'LifeSupport',
@@ -90,7 +88,7 @@ def _parse_unit(text, ident, url):
         weapon,where=line.split(', ',1); loc=where.replace(' ',''); values=WEAPONS[weapon]
         rear_count=sum(x.endswith('(R)') and (x.startswith(weapon) or x.startswith(weapon.replace('AC/','Autocannon/'))) for x in criticals[loc])
         rear=sum(x==line for x in weapon_lines[i+1:]) < rear_count
-        weapons.append(dict(Id='weapon-'+str(i),Name=weapon,Location=loc,Rear=rear,Heat=values.heat,DamageProfile=dict(Kind='Missile' if values.projectiles > 1 else 'Direct',PerProjectile=round(values.per_projectile*SCALE),ProjectileCount=values.projectiles,TargetHeat=values.target_heat),Minimum=values.minimum,Short=values.short,Medium=values.medium,Long=values.long,AmmoKind=values.kind if values.shots else None,Kind=values.kind))
+        weapons.append(dict(Id='weapon-'+str(i),Name=weapon,Location=loc,Rear=rear,Heat=values.heat,DamageProfile=dict(Kind='Missile' if values.projectiles > 1 else 'Direct',PerProjectile=round(values.per_projectile*SCALE),ProjectileCount=values.projectiles,TargetHeat=values.target_heat),Minimum=values.minimum,Maximum=values.maximum,AmmoKind=values.kind if values.shots else None,Kind=values.kind))
     components=[]; ammo=[]
     for loc,items in criticals.items():
         for item,count in collections.Counter(items).items():

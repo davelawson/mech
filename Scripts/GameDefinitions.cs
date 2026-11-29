@@ -23,7 +23,7 @@ public sealed record WeaponDamageSpec(DamageKind Kind, int PerProjectile, int Pr
     public int PacketDamage => checked(PerProjectile * ProjectileCount);
 }
 public sealed record WeaponSpec(string Id, string Name, MechLocation Location, bool Rear, int Heat,
-    WeaponDamageSpec DamageProfile, int Minimum, int Short, int Medium, int Long, AmmoKind? AmmoKind, WeaponKind Kind);
+    WeaponDamageSpec DamageProfile, int Minimum, int Maximum, AmmoKind? AmmoKind, WeaponKind Kind);
 public sealed record ComponentSpec(string Id, string Name, MechLocation Location, int Slots, ComponentKind Kind, int HeatSinkCount);
 public sealed record AmmoSpec(string Id, string Name, MechLocation Location, AmmoKind AmmoKind, int Shots);
 public sealed record MechSpec(string Id, string Chassis, string Variant, int Tonnage, MechWeightClass WeightClass, int Introduced,

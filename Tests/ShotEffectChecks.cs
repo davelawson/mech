@@ -139,13 +139,13 @@ public partial class SmokeTests
             var early = MissOffset(); sim.Advance(.7); field._Process(0);
             // Both models may move; the miss stays the same distance beside its location rather than sweeping.
             Check(Math.Abs(MissOffset().Length() - early.Length()) < 1e-2f, "a laser miss keeps its aim for the whole burn");
-            // The miss carries on past its aim: solid to long range, then fading out by 1.5 times long range,
+            // The miss carries on past its aim: solid to maximum range, then fading out by 1.5 times maximum range,
             // unless the ground stops it first.
             float ShaderValue(MeshInstance3D mesh, string name) => (float)((ShaderMaterial)mesh.MaterialOverride).GetShaderParameter(name);
             (Vector3 From, Vector3 Aim, float Range, float End, float? Ground) MissBeam(CombatShot shot)
             {
                 var path = field.ShotPaths().Single(item => item.Shot == shot);
-                var range = sim.Unit(shot.AttackerId).Spec.Weapons.Single(weapon => weapon.Id == shot.WeaponId).Long * CombatRules.WeaponRangeScale;
+                var range = sim.Unit(shot.AttackerId).Spec.Weapons.Single(weapon => weapon.Id == shot.WeaponId).Maximum * CombatRules.WeaponRangeScale;
                 var aim = (path.To - path.From).Normalized();
                 var ground = sim.Terrain.RayDistance(path.From, aim, range * CombatViewport.LaserMissReach);
                 return (path.From, aim, range, Math.Min(ground ?? float.MaxValue, range * CombatViewport.LaserMissReach), ground);
@@ -165,7 +165,7 @@ public partial class SmokeTests
                     && tail.Normalized().Dot(beam.Aim) > .9999f
                     && Math.Abs(ShaderValue(tailHalo, "end_alpha") - (1 - (beam.End - beam.Range) / (beam.Range * (CombatViewport.LaserMissReach - 1)))) < 1e-3f;
             }
-            Check(MissDrawn(miss!), "a laser miss stays solid to long range, then fades along its aim until 1.5 times long range or the ground");
+            Check(MissDrawn(miss!), "a laser miss stays solid to maximum range, then fades along its aim until 1.5 times maximum range or the ground");
 
             Check(!field.LaserTails().Any(tail => tail.Shot.Hit), "laser hits have no fading continuation");
 

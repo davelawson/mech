@@ -39,17 +39,17 @@ internal static partial class CombatChecks
     private static void CheckRangeOverlays(Action<bool, string> check)
     {
         var unit = Friendly(Battle(definition: "crusader"));
-        float Long(string name) => unit.Weapons.First(weapon => weapon.Spec.Name == name).LongRange;
+        float Long(string name) => unit.Weapons.First(weapon => weapon.Spec.Name == name).MaximumRange;
         var (lrm, srm, laser, gun) = (Long("LRM 15"), Long("SRM 6"), Long("Medium Laser"), Long("Machine Gun"));
-        check(srm == laser && lrm > srm && laser > gun, "the Crusader fixture shares one long range between its SRMs and lasers");
+        check(srm == laser && lrm > srm && laser > gun, "the Crusader fixture shares one maximum range between its SRMs and lasers");
         string Circles() => string.Join(" ", CombatRules.WeaponRangeCircles(unit).Select(circle => $"{circle.Range}:{string.Join("+", circle.Classes)}"));
         string Wedges() => string.Join(" ", CombatRules.FiringArcWedges(unit)
             .Select(wedge => $"{wedge.Direction}/{wedge.Range}:{string.Join("+", wedge.Classes)}"));
         check(Circles() == $"{lrm}:Missile {laser}:Energy+Missile {gun}:Ballistic",
-            "one circle per distinct long range, longest first, with every class sharing it in a fixed order");
+            "one circle per distinct maximum range, longest first, with every class sharing it in a fixed order");
         check(Wedges() == $"LeftArm/{lrm}:Missile RightArm/{lrm}:Missile LeftArm/{laser}:Energy RightArm/{laser}:Energy Leg/{laser}:Missile "
             + $"LeftArm/{gun}:Ballistic RightArm/{gun}:Ballistic",
-            "one wedge per arc and long range; the twin leg SRMs share one");
+            "one wedge per arc and maximum range; the twin leg SRMs share one");
 
         foreach (var weapon in unit.Weapons.Where(weapon => weapon.Spec.Name == "Medium Laser")) weapon.Enabled = false;
         check(Circles() == $"{lrm}:Missile {laser}:Missile {gun}:Ballistic", "weapons switched off leave the overlays");

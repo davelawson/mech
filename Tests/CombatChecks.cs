@@ -224,7 +224,7 @@ internal static partial class CombatChecks
         sim.Execute(new SpeedCommand([f.Id], 500));
         check(Math.Abs(f.DesiredSpeed - f.UnheatedRunningSpeed) < .001f && f.Movement == MovementMode.Run, "the desired speed is capped at the running speed");
         f.AddHeat(CombatRules.HotHeat + 1);
-        check(Math.Abs(f.Speed - f.UnheatedRunningSpeed * .75f) < .001f, "a hot mech's lower running speed caps its desired speed");
+        check(Math.Abs(f.Speed - f.UnheatedRunningSpeed * f.HeatSpeedMultiplier) < .001f && f.HeatSpeedMultiplier is > .5f and < .6f, "a hot mech's lower running speed caps its desired speed");
         f.Movement = MovementMode.Walk;
         check(Math.Abs(f.DesiredSpeed - f.CurrentWalkingSpeed) < .001f && f.Movement == MovementMode.Walk, "Walk sets the current walking speed");
         f.Movement = MovementMode.Run;
@@ -251,24 +251,31 @@ internal static partial class CombatChecks
         var sim = Battle(definition: "thunderbolt");
         var f = Friendly(sim); var e = Enemy(sim);
         var gun = f.Weapons.Where(item => item.Spec.AmmoKind is not null && item.Spec.Minimum == 0 && !item.Spec.Rear)
-            .OrderByDescending(item => item.ShortRange).First();
-        var energy = f.Weapons.Where(item => item.Spec.AmmoKind is null && !item.Spec.Rear).OrderByDescending(item => item.MediumRange).First();
+            .OrderByDescending(item => item.MaximumRange).First();
+        var energy = f.Weapons.Where(item => item.Spec.AmmoKind is null && !item.Spec.Rear).OrderByDescending(item => item.MaximumRange).First();
         check(f.AmmoEconomy == 0 && e.AmmoEconomy == 0, "every mech starts with no ammo restriction");
         bool Chosen(CombatWeapon weapon) => sim.HeatOrderedCandidates(f, e, null).Any(shot => shot.Weapon == weapon);
         void Place(float distance) { Arrange(sim, distance); f.Moving = e.Moving = false; f.CurrentSpeed = e.CurrentSpeed = 0; }
 
-        Place(gun.ShortRange * .8f);
-        check(sim.TerrainPenalty(f, e, gun) == 0 && Combat(sim, f, e, gun), "a still shooter at short range against a still target has no penalty");
+        // Standing still takes 1 off, so the whole penalty is 0 a quarter of the way from 50 m to the maximum range.
+        Place(CombatRules.PointBlankRange + (gun.MaximumRange - CombatRules.PointBlankRange) / 4);
+        check(Math.Abs(sim.TerrainPenalty(f, e, gun)) < 1e-6, "standing still offsets the first quarter of a gun's range penalty");
+        Place(200);
+        check(sim.TerrainPenalty(f, e, gun) < 0 && Combat(sim, f, e, gun), "a still shooter closer than that has a bonus against a still target");
         sim.Execute(new AmmoEconomyCommand([f.Id], 10));
         check(f.AmmoEconomy == 10 && Chosen(gun), "at full economy an ammo weapon still takes a perfect shot");
-        Place((gun.ShortRange + gun.MediumRange) / 2);
-        check(sim.TerrainPenalty(f, e, gun) == 2 && !Chosen(gun) && sim.WeaponStatus(f, gun, e).StartsWith("Saving ammo (+2 over +0)"),
-            $"at full economy medium range holds an ammo weapon back: {sim.WeaponStatus(f, gun, e)}");
-        check(energy.MediumRange < f.Position.DistanceTo(e.Position) || Chosen(energy), "energy weapons ignore ammo economy");
+        Place(241);
+        check(!Chosen(gun) && sim.WeaponStatus(f, gun, e).StartsWith("Saving ammo (+0.1 over +0)"),
+            $"a penalty of a hundredth over the allowance holds an ammo weapon back, and reads as more than it: {sim.WeaponStatus(f, gun, e)}");
+        Place(600);
+        check(Math.Abs(sim.TerrainPenalty(f, e, gun) - (4 * (600d - 50) / (gun.MaximumRange - 50) - 1)) < 1e-5 && !Chosen(gun)
+            && sim.WeaponStatus(f, gun, e).StartsWith("Saving ammo (+1.9 over +0)"),
+            $"at full economy range holds an ammo weapon back: {sim.WeaponStatus(f, gun, e)}");
+        check(Chosen(energy), "energy weapons ignore ammo economy");
         sim.Execute(new AmmoEconomyCommand([f.Id], 9));
         check(!Chosen(gun), "economy 9 accepts only +1");
         sim.Execute(new AmmoEconomyCommand([f.Id], 8));
-        check(Chosen(gun), "economy 8 accepts the +2 of medium range");
+        check(Chosen(gun), "economy 8 accepts a penalty just under +2");
 
         // A held weapon spends neither ammunition nor heat.
         sim.Execute(new AmmoEconomyCommand([f.Id], 10));
@@ -279,14 +286,14 @@ internal static partial class CombatChecks
         check(f.AmmoRemaining(kind) == shots && gun.Remaining == 0 && f.Heat <= heat + .001, "a weapon saving ammo does not fire, spend shots or add heat");
         foreach (var weapon in f.Weapons) weapon.Enabled = true;
 
-        Place(gun.ShortRange * .8f);
-        f.AddHeat(CombatRules.WarmHeat + .5);
-        check(f.HeatAimModifier == 1 && sim.TerrainPenalty(f, e, gun) == 1 && !Chosen(gun),
+        Place(200);
+        f.AddHeat(CombatRules.WarmHeat + 5);
+        check(f.HeatAimModifier == 1 && sim.TerrainPenalty(f, e, gun) > 0 && !Chosen(gun),
             "the shooter's own heat counts against full economy");
         sim.Execute(new AmmoEconomyCommand([f.Id], 0));
-        Place(gun.LongRange * .95f); f.Moving = true; f.CurrentSpeed = f.UnheatedRunningSpeed;
+        Place(gun.MaximumRange * .95f); f.Moving = true; f.CurrentSpeed = f.UnheatedRunningSpeed;
         check(sim.TerrainPenalty(f, e, gun) >= 6 && Chosen(gun) == (sim.TerrainHitChance(f, e, gun) > 0),
-            "with no restriction an ammo weapon fires at long range on the run whenever it can hit");
+            "with no restriction an ammo weapon fires at maximum range on the run whenever it can hit");
         sim.Execute(new AmmoEconomyCommand([f.Id], 42));
         check(f.AmmoEconomy == 10, "the economy command clamps to 10");
     }
@@ -437,18 +444,19 @@ internal static partial class CombatChecks
         f.Movement = MovementMode.Walk; f.CurrentSpeed = f.UnheatedWalkingSpeed + 1;
         check(CombatSimulation.HitChance(f, enemies[0], f.Weapons[0]) < walkingPace && f.Gait == Gait.Running,
             "actual speed above walking speed counts as running for aim, even with a walking desired speed");
+        f.CurrentSpeed = f.UnheatedRunningSpeed;
         var running = CombatSimulation.HitChance(f, enemies[0], f.Weapons[0]);
-        f.CurrentSpeed = -1;
-        check(CombatSimulation.HitChance(f, enemies[0], f.Weapons[0]) == running && f.Gait == Gait.Reverse, "reversing aims as badly as running");
+        f.CurrentSpeed = -f.UnheatedWalkingSpeed;
+        check(CombatSimulation.HitChance(f, enemies[0], f.Weapons[0]) == running && f.Gait == Gait.Reverse, "reversing at a full walk aims as badly as running");
         f.CurrentSpeed = 0; f.Moving = false;
         var facing = enemies[0].Facing; enemies[0].Facing = Vector2.Left;
         var reply = enemies[0].Weapons.First(weapon => !weapon.Spec.Rear);
         var shotAtStill = CombatSimulation.HitChance(enemies[0], f, reply);
-        foreach (var (kmh, modifier) in new[] { (0, 0), (24, 0), (25, 1), (44, 1), (45, 2), (64, 2), (65, 3), (94, 3), (95, 4), (150, 4) })
+        foreach (var (kmh, modifier) in new[] { (0, 0d), (3, .1), (40, 4d / 3), (45, 1.5), (90, 3), (149, 149d / 30), (150, 5), (170, 5) })
             foreach (var direction in new[] { 1, -1 })
             {
                 f.CurrentSpeed = direction * kmh / CombatRules.KmhPerMetrePerSecond;
-                check(f.TargetMovementModifier == modifier, $"a target moving at {direction * kmh} km/h adds +{modifier}, whatever its gait: +{f.TargetMovementModifier}");
+                check(Math.Abs(f.TargetMovementModifier - modifier) < 1e-5, $"a target moving at {direction * kmh} km/h adds +{modifier}, whatever its gait: +{f.TargetMovementModifier}");
             }
         f.CurrentSpeed = -50 / CombatRules.KmhPerMetrePerSecond;
         check(CombatSimulation.HitChance(enemies[0], f, reply) < shotAtStill, "a fast target is harder to hit than a standing one");
@@ -457,18 +465,20 @@ internal static partial class CombatChecks
     private static void CheckExtendedRanges(Action<bool, string> check)
     {
         var stock = DraftCatalog.Mech("jenner").Weapons.First(weapon => weapon.Name == "Medium Laser");
-        check(stock.Short == 3 && stock.Medium == 6 && stock.Long == 9, "imported catalog retains stock weapon ranges");
+        check(stock.Minimum == 0 && stock.Maximum == 9, "imported catalog retains the stock longest range");
         var sim = HeatFixture([stock], gunnery: 4); var f = Friendly(sim); var e = Enemy(sim);
         var weapon = f.Weapons[0];
-        foreach (var (distance, chance) in new[] { (270f, 21d / 36), (270.3f, 10d / 36), (540f, 10d / 36), (540.3f, 3d / 36), (810f, 3d / 36), (810.3f, 0d) })
+        // Gunnery 4, the base 3 and −1 for standing still, plus up to 4 for range: 6 to 10.
+        foreach (var (distance, chance) in new[] { (20f, 26d / 36), (50f, 26d / 36), (145f, 1 - 5.5 * 4.5 / 72), (240f, 21d / 36), (335f, 5.5 * 6.5 / 72),
+            (430f, 15d / 36), (620f, 10d / 36), (810f, 6d / 36), (810.3f, 0d) })
         {
             e.Position = Vector2.Right * distance; sim.RefreshDetection();
             check(Math.Abs(CombatSimulation.HitChance(f, e, weapon) - chance) < .000001,
-                $"tripled range bracket at {distance} m has the expected exact hit chance");
+                $"range at {distance} m has the expected exact hit chance");
             check((sim.SelectTarget(f) == e) == (distance <= 810) && sim.CanFire(f, e, weapon) == (distance <= 810),
                 "target selection and discharge use the same tripled maximum range");
             check(Math.Abs(CombatSimulation.HitChance(e, f, e.Weapons[0]) - chance) < .000001,
-                "both sides use identical extended firing brackets");
+                "both sides use identical range penalties");
         }
         sim = HeatFixture([stock with { Rear = true }], gunnery: 4); f = Friendly(sim); e = Enemy(sim);
         f.Facing = Vector2.Left; e.Position = new(810, 0); sim.RefreshDetection();
@@ -476,16 +486,18 @@ internal static partial class CombatChecks
         e.Position = new(810.3f, 0); sim.RefreshDetection();
         check(sim.SelectRearTarget(f) is null && sim.WeaponStatus(f, f.Weapons[0], e) == "Out of range", "rear targeting and readouts reject shots beyond extended range");
 
-        sim = HeatFixture([HeatGun("minimum", 0, 1) with { Minimum = 3, Short = 6, Medium = 12, Long = 18 }], gunnery: 4);
+        sim = HeatFixture([HeatGun("minimum", 0, 1) with { Minimum = 3, Maximum = 18 }], gunnery: 4);
         f = Friendly(sim); e = Enemy(sim);
-        foreach (var (distance, chance) in new[] { (45f, 6d / 36), (90f, 10d / 36), (180f, 15d / 36), (270f, 21d / 36) })
+        foreach (var (distance, chance) in new[] { (45f, 4.5 * 5.5 / 72), (90f, 15d / 36), (180f, 21d / 36), (270f, 26d / 36) })
         {
             e.Position = Vector2.Right * distance;
             check(Math.Abs(CombatSimulation.HitChance(f, e, f.Weapons[0]) - chance) < .000001,
-                $"expanded minimum range preserves proportional penalty severity at {distance} m");
+                $"minimum range costs up to 3, evenly, at {distance} m");
         }
+        check(new CombatWeapon(DraftCatalog.Mech("crusader").Weapons.First(weapon => weapon.Kind == WeaponKind.LRM15)).PreferredRange == 630
+            && new CombatWeapon(stock with { Minimum = 6 }).PreferredRange == 540, "a weapon's preferred range is a third of its reach, outside its minimum range");
         var jenner = Battle(definition: "jenner");
-        check(jenner.Units.All(unit => unit.PreferredDistance == 300), "both sides prefer the tripled medium-laser short range, rounded to 300 m");
+        check(jenner.Units.All(unit => unit.PreferredDistance == 300), "both sides prefer a third of the medium laser's range, rounded to 300 m");
         var griffin = Battle(definition: "griffin");
         check(griffin.Units.All(unit => unit.PreferredDistance == 600), "mixed long-range loadouts use expanded preferences beyond the old cap, rounded to 600 m");
         check(jenner.Units[0].Position.DistanceTo(jenner.Units[1].Position) >= CombatRules.ArenaHalfSize * 2 - CombatRules.DropZoneDepth * 2,
@@ -634,7 +646,7 @@ internal static partial class CombatChecks
         }
         // Damage packet 10 transfers through any nonfatal part into the one-point center torso. The PPC bolts land after their flight.
         var simultaneous = new CombatSimulation(lethal, 5) { EnemyAiEnabled = false, Paused = false };
-        simultaneous.Advance(CombatRules.StepSeconds + CombatRules.PpcLongRangeSeconds + CombatRules.WindDownSeconds);
+        simultaneous.Advance(CombatRules.StepSeconds + CombatRules.PpcMaximumRangeSeconds + CombatRules.WindDownSeconds);
         check(simultaneous.Outcome == CombatOutcome.Draw && lethal.All(item => item.ShotsFired == 1), "same-instant lethal return shots resolve before outcome");
         check(lethal.All(item => item.Kills == 1) && simultaneous.MissionReport().Mechs.All(item => item.Kills == 1),
             "the hit that defeats an enemy credits its shooter with the kill, and the mission report carries it");

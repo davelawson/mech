@@ -3,6 +3,11 @@ namespace Mech;
 public static partial class CombatRules
 {
     public const double WarmHeat = 10, HotHeat = 20, ShutdownHeat = 30;
+    /// <summary>Heat spoils aim from <see cref="WarmHeat"/> and slows a mech from this; both worsen evenly up to shutdown heat.</summary>
+    public const double SlowingHeat = 8;
+    public const double MaxHeatAimModifier = 4, MaxHeatSlowdown = .8;
+    /// <summary>How far heat stands from <paramref name="start"/> (0) to shutdown heat (1). Only a mech in flight passes it and still fights.</summary>
+    internal static double HeatShare(double heat, double start) => Math.Clamp((heat - start) / (ShutdownHeat - start), 0, 1);
     public const double HeatClockSeconds = 10;
     /// <summary>Each this many heat points between a mech and the ambient temperature move 1 heat per heat clock.</summary>
     public const double AmbientExchangeDifference = 5;
@@ -11,11 +16,11 @@ public static partial class CombatRules
     /// <summary>Every mech starts each battle with this heat limit, and an AI mech in an even fight keeps it.</summary>
     public const int DefaultHeatLimit = 10, MaxHeatLimit = 30;
     public static int ClampHeatLimit(int limit) => Math.Clamp(limit, 0, MaxHeatLimit);
-    /// <summary>Ammo economy runs in whole steps from 0 (fire freely) to 10 (only shots with no penalty modifier at all).</summary>
+    /// <summary>Ammo economy runs in whole steps from 0 (fire freely) to 10 (only shots with no net penalty).</summary>
     public const int MaxAmmoEconomy = 10;
     public static int ClampAmmoEconomy(int economy) => Math.Clamp(economy, 0, MaxAmmoEconomy);
     /// <summary>The largest penalty modifier an ammo weapon accepts at an economy step: +10 at 0, which no shot can exceed and
-    /// still hit, down to +0 at 10.</summary>
+    /// still hit, down to +0 at 10. Standing still takes 1 off a shot's penalty.</summary>
     public static int AmmoAllowance(int economy) => MaxAmmoEconomy - ClampAmmoEconomy(economy);
     /// <summary>A weapon or jump may start while heat is at or below the limit, so it can carry heat past it.</summary>
     public static bool WithinHeatLimit(double heat, int limit) => heat <= limit + 1e-9;
@@ -40,8 +45,8 @@ public sealed partial class CombatUnit
     public bool Shutdown { get; private set; }
     public string HeatBand => Shutdown ? "Shutdown" : Heat >= CombatRules.HotHeat ? "Hot"
         : Heat >= CombatRules.WarmHeat ? "Warm" : "Cool";
-    public int HeatAimModifier => Heat >= CombatRules.HotHeat ? 2 : Heat >= CombatRules.WarmHeat ? 1 : 0;
-    public float HeatSpeedMultiplier => Heat >= CombatRules.HotHeat ? .75f : Heat >= CombatRules.WarmHeat ? .9f : 1;
+    public double HeatAimModifier => CombatRules.MaxHeatAimModifier * CombatRules.HeatShare(Heat, CombatRules.WarmHeat);
+    public float HeatSpeedMultiplier => (float)(1 - CombatRules.MaxHeatSlowdown * CombatRules.HeatShare(Heat, CombatRules.SlowingHeat));
     // Catalog sink entries have explicit grouped sink contributions. Internal sinks are the stock remainder.
     public int EffectiveHeatSinks => Math.Max(0, Spec.HeatSinks - Spec.Components
         .Where(component => component.Kind == ComponentKind.HeatSink

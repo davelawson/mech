@@ -295,7 +295,7 @@ public sealed partial class CombatSimulation
     {
         var threats = Units.Where(item => item.Side != unit.Side && item.Fighting && _contacts[unit.Side].ContainsKey(item.Id))
             .Select(item => (Position: _contacts[unit.Side][item.Id].LastKnownPosition,
-                Reach: item.Weapons.Where(item.WeaponIntact).Max(weapon => weapon.LongRange) + CombatRules.FleeMargin)).ToArray();
+                Reach: item.Weapons.Where(item.WeaponIntact).Max(weapon => weapon.MaximumRange) + CombatRules.FleeMargin)).ToArray();
         bool Clear(Vector2 point) => threats.All(threat => threat.Position.DistanceTo(point) >= threat.Reach);
         var center = threats.Length == 0 ? Vector2.Zero : threats.Aggregate(Vector2.Zero, (sum, threat) => sum + threat.Position) / threats.Length;
         var away = unit.Position - center;

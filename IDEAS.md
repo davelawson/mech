@@ -57,7 +57,7 @@ Right clicking shouldn't go back
 - Make the roads look more like asphalt than dirt.
 - hills and slopes should be more visible, cliff-faces (impassable slopes) should be clearly indicated with a sharper contrast along the edges of the area.
 - trees should be more spread out
-- cover should be determined by # of tress in a corridor between the shooter and target, with trees closer to the target counting for more, this may require we ditch the battletech shooting odds
+- cover should be determined by # of tress in a corridor between the shooter and target, with trees closer to the target counting for more
 
 ### Take and Hold
 - Dropship drops off reinforcements
@@ -74,19 +74,19 @@ Right clicking shouldn't go back
 - Scout ranging and fire-support trailing apply only to a standard battle's advance. Patrols and Take and Hold waves could use them too.
 - Fire support's push-back can move a firing position out of the sight it was chosen for, and the pushed goal isn't snapped to reachable ground.
 - Supporting forces fighting alongside the company could use the enemy tactics layer, which is written for any AI-controlled side.
-- Enemies don't weigh the target's speed when choosing targets or deciding to run; they could favour slow targets, and fast mechs under fire could move at the speed of the next step up.
+- Enemies don't weigh the target's speed when choosing targets or deciding to run; they could favour slow targets.
 
 ### Mech Cards
 
 ### Balance
 - We should consider increasing the heat capacity for mechs.   Not the heat dissipation, but the amount that can be accrued before suffering for it.  This would hopefully lead to reducing the need to fully balance heat, and instead make it justifiable to overheat, even significantly to achieve a quick result.
-- Get away from weapon range brackets, and use smooth curves instead, with some weapons suffering long range penalties much less than others (ie. lasers, LRMS)
-- Most jumps now make a target +5 to hit, since jumps fly at 95 km/h or more. Check in play whether that's too strong, and slow jump flight or cap the modifier if so.
+- Give weapons their own maximum-range penalties instead of the shared +4, with some suffering much less at long range than others (i.e. lasers, LRMs).
+- Weapons fire at any chance above zero. If mechs waste heat or ammunition on hopeless shots, add a minimum chance.
 
 ### Main Tactical View
 - improved the mech details panel for selections
   - abbreviated systems list
-    - show range brackets for each weapon
+    - show minimum and maximum range for each weapon
 - destroyed components should remain, but with a shitty texture
 - animation for mech falling over
 - Improve terrain features
