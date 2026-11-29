@@ -1404,7 +1404,7 @@ public partial class CombatScreen : Control
     internal static string BiomeText(CombatSimulation simulation) => simulation.Terrain.Biome is { } biome ? Biomes.Spec(biome).Name : "Test terrain";
     internal static string HeatReadout(CombatUnit unit) =>
         $"Heat {unit.Heat:0.0} · {unit.HeatBand}{(unit.Side == CombatSide.Friendly ? $" · Heat limit {unit.HeatLimit}" : "")}\n"
-        + (unit.HeatSpeedMultiplier < 1 ? $"Speed −{(1 - unit.HeatSpeedMultiplier) * 100:0}% · To hit {CombatRules.ModifierText(unit.HeatAimModifier)}\n" : "")
+        + (unit.HeatSpeedMultiplier < .995f ? $"Speed −{(1 - unit.HeatSpeedMultiplier) * 100:0}% · To hit {CombatRules.ModifierText(unit.HeatAimModifier)}\n" : "")
         + $"Cooling {unit.CoolingRate:0.00} heat/s · {unit.EffectiveHeatSinks}/{unit.Spec.HeatSinks} {DefinitionText.HeatSinks(unit.Spec.HeatSinkType)} sinks"
         + (unit.Climate is { } climate ? $" × {climate.EfficiencyText}"
             + $"\nAmbient {climate.Ambient:0} · {(unit.AmbientHeatRate >= 0 ? "+" : "−")}{Math.Abs(unit.AmbientHeatRate):0.00} heat/s" : "")

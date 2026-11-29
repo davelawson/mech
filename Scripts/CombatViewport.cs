@@ -107,7 +107,7 @@ public partial class CombatViewport : Control
     private static readonly Color PpcColor = new(.6f, .4f, 1);
     private static readonly Color PpcWhite = Colors.White.Lerp(PpcColor, .3f);
     internal const float PpcBeamRadius = .3f * CombatRules.BodyScale;
-    /// <summary>The beam holds for the long-range flight time, past the bolt landing at any range, then fades out over the rest of its half second.</summary>
+    /// <summary>The beam holds for the maximum-range flight time, past the bolt landing at any range, then fades out over the rest of its half second.</summary>
     internal const float PpcBeamHold = (float)CombatRules.PpcMaximumRangeSeconds;
     internal const float PpcBeamSeconds = .5f;
     internal const float PpcBoltRadius = 2.7f * CombatRules.BodyScale;
