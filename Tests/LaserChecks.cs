@@ -5,7 +5,7 @@ namespace Mech.Tests;
 internal static partial class CombatChecks
 {
     private static WeaponSpec TestLaser(string id = "laser") =>
-        new(id, "Medium Laser", MechLocation.RightArm, false, 3, new(DamageKind.Direct, 50, 1, 0), 0, 20, 25, 30, null, WeaponKind.MediumLaser);
+        new(id, "Medium Laser", MechLocation.RightArm, false, 3, new(DamageKind.Direct, 50, 1, 0), 0, 30, null, WeaponKind.MediumLaser);
 
     // Friendly carries an enabled laser; the enemy holds fire unless a check arms its lethal cannon.
     // By default the enemy is twisting its torso back to center, so laser burns spread across locations.

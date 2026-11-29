@@ -13,15 +13,15 @@ public static class DefinitionText
             : damage.PerProjectile.ToString(CultureInfo.InvariantCulture),
         _ => throw new ArgumentOutOfRangeException(nameof(damage))
     };
-    /// <summary>A weapon's combat figures for tooltips and records: damage and heat generated, range bands in metres and
+    /// <summary>A weapon's combat figures for tooltips and records: damage and heat generated, range in metres and
     /// the ammunition it needs. Mass is left to the caller, which may already show it.</summary>
     public static string WeaponStats(WeaponSpec weapon)
     {
         static string Metres(int range) => (range * CombatRules.WeaponRangeScale).ToString(CultureInfo.InvariantCulture);
-        var minimum = weapon.Minimum > 0 ? $" · minimum {Metres(weapon.Minimum)} m" : "";
+        var minimum = weapon.Minimum > 0 ? $"{Metres(weapon.Minimum)}–" : "";
         var ammo = weapon.AmmoKind is { } kind ? StorageCatalog.Bin(kind)?.Name ?? kind.ToString() : "none";
         return $"Damage {Damage(weapon.DamageProfile)} · Heat generated {weapon.Heat}\n"
-            + $"Range {Metres(weapon.Short)} / {Metres(weapon.Medium)} / {Metres(weapon.Long)} m{minimum}\nAmmo: {ammo}";
+            + $"Range {minimum}{Metres(weapon.Maximum)} m\nAmmo: {ammo}";
     }
     /// <summary>A stored or salvaged weapon's mass and slots above its <see cref="WeaponStats"/>; null for anything not a weapon.</summary>
     public static string? WeaponDetails(string? storageId)

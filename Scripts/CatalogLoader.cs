@@ -78,8 +78,7 @@ internal static class CatalogLoader
                 Require(w is not null, path + ".Weapons", "null weapon");
                 Equipment(w!.Id, w.Name, w.Location); var p = path + $".{w.Id}";
                 Defined(w.Kind, p + ".Kind");
-                Require(w.Heat >= 0 && w.Minimum >= 0 && w.Minimum <= w.Short && w.Short > 0
-                    && w.Short <= w.Medium && w.Medium <= w.Long, p + ".Ranges/Heat", "invalid boundaries or heat");
+                Require(w.Heat >= 0 && w.Minimum >= 0 && w.Maximum > w.Minimum, p + ".Ranges/Heat", "invalid boundaries or heat");
                 Require(w.DamageProfile is not null, p + ".DamageProfile", "missing damage");
                 var d = w.DamageProfile!; Defined(d.Kind, p + ".DamageProfile.Kind");
                 Require(d.PerProjectile > 0 && d.ProjectileCount > 0 && d.TargetHeat >= 0

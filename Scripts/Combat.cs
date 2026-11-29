@@ -131,12 +131,12 @@ public static partial class CombatRules
     public static bool IsSrm(WeaponKind kind) => WeaponDefinitions.Of(kind).Family == WeaponFamily.Srm;
     /// <summary>LRM and SRM racks fire salvos whose missiles roll separately.</summary>
     public static bool FiresSalvo(WeaponKind kind) => WeaponDefinitions.Of(kind).FiresSalvo;
-    /// <summary>LRM salvos fly slower than shells so the swarm reads: 3.6 seconds at the 1890 m long range.</summary>
+    /// <summary>LRM salvos fly slower than shells so the swarm reads: 3.6 seconds at the 1890 m maximum range.</summary>
     public const float MissileSpeed = 525;
     public static double MissileFlightSeconds(float distance) => distance / MissileSpeed;
     /// <summary>SRMs leave the rack at this speed and accelerate steadily.</summary>
     public const double SrmLaunchSpeed = 168;
-    // Calibrated so an SRM still reaches its 810 m long range in 810 / MissileSpeed seconds.
+    // Calibrated so an SRM still reaches its 810 m maximum range in 810 / MissileSpeed seconds.
     private const double SrmCalibrationRange = 9 * WeaponRangeScale;
     private const double SrmCalibrationSeconds = SrmCalibrationRange / MissileSpeed;
     public const double SrmAcceleration = 2 * (SrmCalibrationRange - SrmLaunchSpeed * SrmCalibrationSeconds)
@@ -144,10 +144,10 @@ public static partial class CombatRules
     public static double SrmFlightSeconds(float distance) =>
         (-SrmLaunchSpeed + Math.Sqrt(SrmLaunchSpeed * SrmLaunchSpeed + 2 * SrmAcceleration * distance)) / SrmAcceleration;
     public static bool IsPpc(WeaponKind kind) => WeaponDefinitions.Of(kind).Family == WeaponFamily.Ppc;
-    /// <summary>A PPC bolt reaches a target at its long range in this time, inside its beam's half second;
+    /// <summary>A PPC bolt reaches a target at its maximum range in this time, inside its beam's half second;
     /// that fixes its speed, so nearer targets are struck sooner.</summary>
-    public const double PpcLongRangeSeconds = .4;
-    public static float PpcSpeed(WeaponSpec weapon) => weapon.Long * WeaponRangeScale / (float)PpcLongRangeSeconds;
+    public const double PpcMaximumRangeSeconds = .4;
+    public static float PpcSpeed(WeaponSpec weapon) => weapon.Maximum * WeaponRangeScale / (float)PpcMaximumRangeSeconds;
     public static double PpcFlightSeconds(float distance, WeaponSpec weapon) => distance / PpcSpeed(weapon);
     /// <summary>A PPC hit also deals half its damage, rounded down, shared at random among the adjacent locations except the head.</summary>
     public static int PpcSplash(int damage) => damage / 2;
@@ -203,9 +203,9 @@ public sealed class CombatWeapon
 {
     public WeaponSpec Spec { get; }
     public float MinimumRange => Spec.Minimum * CombatRules.WeaponRangeScale;
-    public float ShortRange => Spec.Short * CombatRules.WeaponRangeScale;
-    public float MediumRange => Spec.Medium * CombatRules.WeaponRangeScale;
-    public float LongRange => Spec.Long * CombatRules.WeaponRangeScale;
+    public float MaximumRange => Spec.Maximum * CombatRules.WeaponRangeScale;
+    /// <summary>Where a mech likes to fight with this weapon: a third of its reach, outside its minimum range.</summary>
+    public float PreferredRange => Math.Max(MinimumRange, MaximumRange / 3);
     public bool Enabled { get; set; } = true;
     public double Remaining { get; internal set; }
     public int Damage => CombatRules.Damage(Spec);
@@ -297,10 +297,10 @@ public sealed partial class CombatUnit
         _ammo = ammo.ToArray(); Ammo = Array.AsReadOnly(_ammo);
         Weapons = Array.AsReadOnly(spec.Weapons.Select(item => new CombatWeapon(item)).ToArray());
         DesiredSpeed = Math.Max(CombatRules.MinimumDesiredSpeed, CombatRules.MovementSpeed(spec, MovementMode.Walk));
-        // A damage-weighted short-range preference keeps mixed loadouts relevant.
+        // A damage-weighted preference keeps mixed loadouts relevant.
         var usable = Weapons.Where(WeaponUsable).ToArray();
         PreferredDistance = CombatRules.RoundPreferredDistance(usable.Length == 0 ? 3 * CombatRules.WeaponRangeScale : Math.Clamp(
-            usable.Sum(item => item.ShortRange * item.Damage) / usable.Sum(item => item.Damage),
+            usable.Sum(item => item.PreferredRange * item.Damage) / usable.Sum(item => item.Damage),
             CombatRules.WeaponRangeScale, 15 * CombatRules.WeaponRangeScale));
     }
     public bool Intact(MechLocation location) => Locations[location].Structure > 0;
@@ -1058,7 +1058,7 @@ public sealed partial class CombatSimulation
             if (Elapsed >= unit.NextFiringSearch)
             {
                 var range = unit.Weapons.Where(weapon => weapon.Enabled && unit.WeaponUsable(weapon))
-                    .Select(weapon => weapon.LongRange).DefaultIfEmpty(unit.PreferredDistance).Max();
+                    .Select(weapon => weapon.MaximumRange).DefaultIfEmpty(unit.PreferredDistance).Max();
                 unit.FiringPosition = Terrain.FiringPosition(unit.Position, target.Position, unit.PreferredDistance, range);
                 unit.NextFiringSearch = Elapsed + 1;
             }
@@ -1229,7 +1229,7 @@ public sealed partial class CombatSimulation
         if (Passive(unit)) return null;
         bool Engageable(CombatUnit target) => target.Side != unit.Side && !target.Defeated && Detected(unit.Side, target.Id)
             && Sight(unit, target)
-            && unit.Weapons.Any(weapon => !weapon.Spec.Rear && weapon.Enabled && unit.WeaponUsable(weapon) && unit.Position.DistanceTo(target.Position) <= weapon.LongRange);
+            && unit.Weapons.Any(weapon => !weapon.Spec.Rear && weapon.Enabled && unit.WeaponUsable(weapon) && unit.Position.DistanceTo(target.Position) <= weapon.MaximumRange);
         if (unit.AttackTarget is { } attack && unit.Order == CombatOrder.Attack && Engageable(Unit(attack))) return Unit(attack);
         if (unit.Firing == FiringMode.HoldFire) return null;
         if (unit.PriorityTarget is { } priority && Engageable(Unit(priority))) return Unit(priority);
@@ -1237,7 +1237,7 @@ public sealed partial class CombatSimulation
         return Units.Where(Engageable).OrderBy(item => item.Position.DistanceSquaredTo(unit.Position)).FirstOrDefault();
     }
     public double TerrainHitChance(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
-        TerrainModifier(attacker, target, weapon) is { } terrain ? HitChance(attacker, target, weapon, terrain) : 0;
+        TerrainModifier(attacker, target, weapon) is { } terrain ? HitChance(attacker, target, weapon, terrain, GroundSpeedFactor(attacker)) : 0;
     /// <summary>Vegetation along the line of fire, or along a spotter's with the indirect-fire modifier; null with no line of fire.</summary>
     public int? TerrainModifier(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
         ShotTerrain(attacker, target, weapon) is { } terrain
@@ -1249,8 +1249,9 @@ public sealed partial class CombatSimulation
                 ? (Terrain.VegetationModifier(spotter.Position, target.Position), spotter) : null;
     /// <summary>Every modifier added to the shot's target number above the MechWarrior's gunnery and the base aim modifier,
     /// terrain included. Without a line of fire the shot cannot be taken, so it counts as no allowance could cover it.</summary>
-    public int TerrainPenalty(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
-        TerrainModifier(attacker, target, weapon) is { } terrain ? PenaltyModifier(attacker, target, weapon, terrain) : int.MaxValue;
+    public double TerrainPenalty(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
+        TerrainModifier(attacker, target, weapon) is { } terrain
+            ? PenaltyModifier(attacker, target, weapon, terrain, GroundSpeedFactor(attacker)) : double.PositiveInfinity;
     /// <summary>Clear sight, or an indirect LRM salvo guided by a spotter.</summary>
     public bool LineOfFire(CombatUnit unit, CombatUnit target, CombatWeapon weapon) =>
         Sight(unit, target) || IndirectSpotter(unit, target, weapon) is not null;

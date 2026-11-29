@@ -403,7 +403,7 @@ public sealed partial class CombatSimulation
     }
     /// <summary>How far a mech's chassis can shoot: the longest weapon range of its stock loadout, which identifying it reveals.</summary>
     private static float StockReach(CombatUnit unit) =>
-        unit.Spec.Weapons.Select(weapon => weapon.Long * CombatRules.WeaponRangeScale).DefaultIfEmpty(0).Max();
+        unit.Spec.Weapons.Select(weapon => weapon.Maximum * CombatRules.WeaponRangeScale).DefaultIfEmpty(0).Max();
 
     /// <summary>A point ahead along the circle at the preferred distance around the target, on the side the mech is strafing.</summary>
     private Vector2 StrafeGoal(CombatUnit unit, CombatUnit target, CombatUnit[] members, (Vector2 Center, float Radius)? leash)
@@ -570,7 +570,7 @@ internal sealed class TacticalView
     {
         if (_reach.TryGetValue((unit.Id, target.Id), out var can)) return can;
         var distance = unit.Position.DistanceTo(target.Position);
-        var weapons = unit.Weapons.Where(weapon => !weapon.Spec.Rear && weapon.Enabled && unit.WeaponUsable(weapon) && distance <= weapon.LongRange).ToArray();
+        var weapons = unit.Weapons.Where(weapon => !weapon.Spec.Rear && weapon.Enabled && unit.WeaponUsable(weapon) && distance <= weapon.MaximumRange).ToArray();
         can = weapons.Length > 0 && (Sees(unit, target) || (Spotted(target) && weapons.Any(weapon => CombatRules.IsLrm(weapon.Spec.Kind))));
         return _reach[(unit.Id, target.Id)] = can;
     }

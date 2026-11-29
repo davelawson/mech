@@ -4,12 +4,12 @@ namespace Mech.Tests;
 
 internal static partial class CombatChecks
 {
-    // A long-bracket PPC so a 900 m shot stays in short range; the enemy holds fire with a weaker gunner.
+    // A long-range PPC so a 900 m shot is easily in reach; the enemy holds fire with a weaker gunner.
     private static CombatSimulation PpcFixture(int seed = 41, int gunnery = -10, float distance = 900)
     {
         var spec = DraftCatalog.Mech("awesome") with
         {
-            Weapons = [new("ppc", "Test PPC", MechLocation.RightArm, false, 0, new(DamageKind.Direct, 100, 1, 0), 0, 20, 25, 30, null, WeaponKind.PPC)],
+            Weapons = [new("ppc", "Test PPC", MechLocation.RightArm, false, 0, new(DamageKind.Direct, 100, 1, 0), 0, 30, null, WeaponKind.PPC)],
             Components = [], HeatSinks = 0, Ammo = []
         };
         var units = Enum.GetValues<CombatSide>().Select(side =>
@@ -43,7 +43,7 @@ internal static partial class CombatChecks
             "PPC splash shares five 10-point chunks at random among adjacent non-head locations");
         var stock = DraftCatalog.Mech("awesome").Weapons.First(item => item.Kind == WeaponKind.PPC);
         check(Math.Abs(CombatRules.PpcFlightSeconds(1620, stock) - .4) < 1e-6 && Math.Abs(CombatRules.PpcFlightSeconds(810, stock) - .2) < 1e-6,
-            "a PPC bolt flies at the speed that reaches its 1620 m long range in 0.4 seconds");
+            "a PPC bolt flies at the speed that reaches its 1620 m maximum range in 0.4 seconds");
 
         var sim = PpcFixture(); var friendly = Friendly(sim); var enemy = Enemy(sim);
         var weapon = enemy.Weapons[0];
@@ -68,9 +68,11 @@ internal static partial class CombatChecks
                 .Select(group => $"{DraftCatalog.Abbreviation(group.Key)} {group.Sum(splash => splash.Damage)}"))),
             "the discharge entry lists where the splash lands");
         check(sim.History[^1].DebugText.Contains("electro-interference 5s"), "the impact entry reports electro-interference");
+        // Gunnery 4, the base 3, the range from 50 to 2,700 m, and −1 for standing still.
+        var number = 4 + 3 + 4 * (900d - 50) / (2700 - 50) - 1;
         var jammed = CombatSimulation.HitChance(enemy, friendly, weapon);
         check(enemy.InterferenceRemaining == CombatRules.InterferenceSeconds && enemy.InterferenceAimModifier == 2 && jammed < clear
-                && Math.Abs(jammed - 10 / 36.0) < 1e-9 && Math.Abs(clear - 21 / 36.0) < 1e-9,
+                && Math.Abs(jammed - CombatRules.RollChance(number + 2)) < 1e-6 && Math.Abs(clear - CombatRules.RollChance(number)) < 1e-6,
             "electro-interference adds 2 to the target's own target number");
         Steps(sim, 99);
         check(enemy.InterferenceAimModifier == 2, "electro-interference lasts the full five seconds");

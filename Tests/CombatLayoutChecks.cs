@@ -77,10 +77,10 @@ public partial class SmokeTests
             {
                 unit.Firing = FiringMode.HoldFire;
                 // Keep this fixture's identification-before-weapons case after the LRM range increase.
-                foreach (var weapon in unit.Weapons) weapon.Enabled = weapon.LongRange < 1440;
+                foreach (var weapon in unit.Weapons) weapon.Enabled = weapon.MaximumRange < 1440;
             }
             sim.Paused = false;
-            Check(CombatRules.DetectionRadius(friendly, enemy) == 1500 && friendly.Weapons.Where(weapon => weapon.Enabled).All(weapon => weapon.LongRange < 1440),
+            Check(CombatRules.DetectionRadius(friendly, enemy) == 1500 && friendly.Weapons.Where(weapon => weapon.Enabled).All(weapon => weapon.MaximumRange < 1440),
                 "contact layout fixture detects a target before any weapon can reach it");
 
             Vector2 PositionAt(float distance) => Enumerable.Range(0, 32)

@@ -197,7 +197,7 @@ internal static partial class CombatChecks
         enemies[0].Position = new Vector2(0, -300); friendly.Position = Vector2.Zero; sim.RefreshDetection();
         Disarm(enemies[0]); sim.Paused = false; sim.Advance(.1);
         check(enemies[0].Fleeing && sim.Events.Any(item => item.Text.Contains("surrender refused")), "without a prompt, an offer is refused at once");
-        var reach = sim.Units.Where(item => item.Side == CombatSide.Friendly).Max(item => item.Weapons.Where(item.WeaponIntact).Max(w => w.LongRange));
+        var reach = sim.Units.Where(item => item.Side == CombatSide.Friendly).Max(item => item.Weapons.Where(item.WeaponIntact).Max(w => w.MaximumRange));
         var goal = sim.FleeGoal(enemies[0]);
         check(sim.Units.Where(item => item.Side == CombatSide.Friendly).All(item => item.Position.DistanceTo(goal) >= reach),
             "a fleeing mech first heads beyond every known enemy's weapon range");

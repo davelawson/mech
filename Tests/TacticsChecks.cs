@@ -355,7 +355,7 @@ internal static class TacticsChecks
         var spotter = Enemy("awesome", new(200, 0), number: 1); var seeker = Enemy("catapult", new(0, 150), number: 2); var remote = Friend("awesome", new(0, -1900));
         var far = BattleOn(screen, spotter, seeker, remote);
         far.Advance(.05);
-        var outranged = seeker.Weapons.Where(weapon => CombatRules.IsLrm(weapon.Spec.Kind)).All(weapon => weapon.LongRange < seeker.Position.DistanceTo(remote.Position));
+        var outranged = seeker.Weapons.Where(weapon => CombatRules.IsLrm(weapon.Spec.Kind)).All(weapon => weapon.MaximumRange < seeker.Position.DistanceTo(remote.Position));
         check(far.Detected(CombatSide.Enemy, remote.Id) && !far.Sight(seeker, remote) && outranged && seeker.AiMove == AiMovement.Keep && seeker.AiRangeGoal is not null,
             $"fire support out of LRM reach of a hidden target seeks a firing position ({seeker.AiMove})");
 

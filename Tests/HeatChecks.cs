@@ -6,7 +6,7 @@ namespace Mech.Tests;
 internal static partial class CombatChecks
 {
     private static WeaponSpec HeatGun(string id, int heat, int damage) =>
-        new(id, id, MechLocation.RightArm, false, heat, new(DamageKind.Direct, damage, 1, 0), 0, 20, 25, 30, null, WeaponKind.Flamer);
+        new(id, id, MechLocation.RightArm, false, heat, new(DamageKind.Direct, damage, 1, 0), 0, 30, null, WeaponKind.Flamer);
 
     private static CombatSimulation HeatFixture(WeaponSpec[] weapons, int sinks = 0, HeatSinkKind sinkType = HeatSinkKind.Single,
         ComponentSpec[]? components = null, ComponentCondition sinkCondition = ComponentCondition.Operational,
@@ -84,16 +84,22 @@ internal static partial class CombatChecks
         sim = Battle(definition: "mauler");
         check(Friendly(sim).EffectiveHeatSinks == 11 && Math.Abs(Friendly(sim).CoolingRate - 2.2) < .00001, "Mauler internal double sinks cool without explicit component entries");
 
-        sim = HeatFixture([HeatGun("test", 0, 1)], gunnery: 4); f = Friendly(sim); e = Enemy(sim);
+        sim = HeatFixture([HeatGun("test", 0, 1)], gunnery: 4); f = Friendly(sim); e = Enemy(sim); e.Position = new(CombatRules.PointBlankRange, 0);
         var speed = f.WalkingSpeed; var acceleration = f.Acceleration; var chance = CombatSimulation.HitChance(f, e, f.Weapons[0]);
-        f.AddHeat(9.99);
-        check(f.HeatBand == "Cool" && f.WalkingSpeed == speed && CombatSimulation.HitChance(f, e, f.Weapons[0]) == chance, "heat below ten has no penalties");
-        f.AddHeat(.01);
-        check(f.HeatBand == "Warm" && Math.Abs(f.WalkingSpeed - speed * .9f) < .00001
-            && Math.Abs(CombatSimulation.HitChance(f, e, f.Weapons[0]) - 15d / 36) < .00001, "ten heat applies 90% speed and +1 to the 2d6 target number");
-        f.AddHeat(10);
-        check(f.HeatBand == "Hot" && Math.Abs(f.WalkingSpeed - speed * .75f) < .00001
-            && Math.Abs(CombatSimulation.HitChance(f, e, f.Weapons[0]) - 10d / 36) < .00001, "twenty heat applies 75% speed and +2 to the 2d6 target number");
+        check(Math.Abs(chance - 26d / 36) < 1e-6 && !CombatScreen.HeatReadout(f).Contains("To hit"), "a cool mech has no heat penalties, in play or in its readout");
+        foreach (var (heat, band, lost, modifier) in new[] { (8d, "Cool", 0d, 0d), (9, "Cool", .8 / 22, 0), (10, "Warm", 1.6 / 22, 0), (12.5, "Warm", 3.6 / 22, .5),
+            (19, "Warm", .4, 1.8), (20, "Hot", 9.6 / 22, 2), (29.5, "Hot", 17.2 / 22, 3.9) })
+        {
+            f.AddHeat(heat - f.Heat);
+            check(f.HeatBand == band && Math.Abs(f.WalkingSpeed - speed * (1 - lost)) < .0001 && Math.Abs(f.HeatAimModifier - modifier) < 1e-6
+                && Math.Abs(CombatSimulation.HitChance(f, e, f.Weapons[0]) - CombatRules.RollChance(6 + modifier)) < 1e-6,
+                $"{heat} heat takes {lost:P1} off a mech's speed and adds {modifier} to its target number");
+        }
+        f.AddHeat(19 - f.Heat);
+        check(CombatScreen.HeatReadout(f).Contains("Speed −40% · To hit +1.8\n"), $"the heat readout gives heat's effect on speed and aim: {CombatScreen.HeatReadout(f)}");
+        f.Airborne = true; f.AddHeat(45);
+        check(!f.Shutdown && f.HeatAimModifier == 4 && Math.Abs(f.HeatSpeedMultiplier - .2f) < 1e-6, "in flight past shutdown heat the penalties stay at their most");
+        f.Airborne = false;
         check(f.Acceleration == acceleration, "heat speed limits preserve authored acceleration and braking");
     }
 
@@ -170,10 +176,10 @@ internal static partial class CombatChecks
         sim = HeatFixture([HeatGun("hot", 1, 50), HeatGun("free-small", 0, 1), HeatGun("free-big", 0, 2)]); f = Friendly(sim); e = Enemy(sim);
         check(sim.HeatOrderedCandidates(f, e, null).Select(shot => shot.Weapon.Spec.Id).SequenceEqual(new[] { "free-big", "free-small", "hot" }),
             "weapons that generate no heat are checked before all others, best expected damage first");
-        sim = HeatFixture([HeatGun("first", 12, 5), HeatGun("last", 12, 10) with { Short = 1, Medium = 1 }]);
+        sim = HeatFixture([HeatGun("first", 12, 5), HeatGun("last", 12, 10)]);
         f = Friendly(sim); e = Enemy(sim); f.HeatLimit = 5;
         check(Ids().SequenceEqual(new[] { "last" }), "guaranteed-hit higher damage is checked first");
-        sim = HeatFixture([HeatGun("accurate", 12, 5), HeatGun("inaccurate", 12, 10) with { Short = 1, Medium = 1 }], gunnery: 4);
+        sim = HeatFixture([HeatGun("accurate", 12, 5), HeatGun("inaccurate", 12, 10) with { Maximum = 2 }], gunnery: 4);
         f = Friendly(sim); e = Enemy(sim); f.HeatLimit = 5;
         e.Position = new(180, 0);
         check(Ids().SequenceEqual(new[] { "accurate" }), "check order accounts for range-dependent hit chance rather than raw damage");

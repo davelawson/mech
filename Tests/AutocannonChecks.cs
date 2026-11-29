@@ -5,13 +5,13 @@ namespace Mech.Tests;
 
 internal static partial class CombatChecks
 {
-    // An AC/20 with lengthened brackets so a 900 m shot stays in range; the leg bin holds fewer shots.
+    // An AC/20 with a lengthened range so a 900 m shot stays in range; the leg bin holds fewer shots.
     private static CombatSimulation AutocannonFixture(int seed = 41, int gunnery = -10, float distance = 900, WeaponKind kind = WeaponKind.AC20,
         AmmoKind ammo = AmmoKind.AC20, int damage = 200)
     {
         var spec = DraftCatalog.Mech("awesome") with
         {
-            Weapons = [new("cannon", "Test Cannon", MechLocation.RightArm, false, 0, new(DamageKind.Direct, damage, 1, 0), 0, 20, 25, 30, ammo, kind)],
+            Weapons = [new("cannon", "Test Cannon", MechLocation.RightArm, false, 0, new(DamageKind.Direct, damage, 1, 0), 0, 30, ammo, kind)],
             Components = [], HeatSinks = 0,
             Ammo = [new("bin-a", "Ammo A", MechLocation.LeftTorso, ammo, 3), new("bin-b", "Ammo B", MechLocation.LeftLeg, ammo, 1)]
         };

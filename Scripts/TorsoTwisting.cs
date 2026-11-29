@@ -47,15 +47,15 @@ public static partial class CombatRules
     /// <summary>The weapons a range overlay counts: switched on, intact and with ammunition.</summary>
     private static IEnumerable<CombatWeapon> ReadyWeapons(CombatUnit unit) =>
         unit.Weapons.Where(weapon => weapon.Enabled && unit.WeaponUsable(weapon));
-    /// <summary>One circle per distinct long range, longest first, with the weapon classes reaching it in enum order.</summary>
+    /// <summary>One circle per distinct maximum range, longest first, with the weapon classes reaching it in enum order.</summary>
     public static IReadOnlyList<(float Range, HardpointClass[] Classes)> WeaponRangeCircles(CombatUnit unit) =>
-        ReadyWeapons(unit).GroupBy(weapon => weapon.LongRange).OrderByDescending(group => group.Key)
+        ReadyWeapons(unit).GroupBy(weapon => weapon.MaximumRange).OrderByDescending(group => group.Key)
             .Select(group => (group.Key, Classes(group))).ToArray();
-    /// <summary>One wedge per arc direction and distinct long range, longest first, with the classes reaching it.</summary>
+    /// <summary>One wedge per arc direction and distinct maximum range, longest first, with the classes reaching it.</summary>
     public static IReadOnlyList<(FiringArcDirection Direction, float Range, HardpointClass[] Classes)> FiringArcWedges(CombatUnit unit) =>
-        ReadyWeapons(unit).GroupBy(weapon => (Direction: ArcDirection(weapon.Spec), weapon.LongRange))
-            .OrderByDescending(group => group.Key.LongRange).ThenBy(group => group.Key.Direction)
-            .Select(group => (group.Key.Direction, group.Key.LongRange, Classes(group))).ToArray();
+        ReadyWeapons(unit).GroupBy(weapon => (Direction: ArcDirection(weapon.Spec), weapon.MaximumRange))
+            .OrderByDescending(group => group.Key.MaximumRange).ThenBy(group => group.Key.Direction)
+            .Select(group => (group.Key.Direction, group.Key.MaximumRange, Classes(group))).ToArray();
     private static HardpointClass[] Classes(IEnumerable<CombatWeapon> weapons) =>
         weapons.Select(weapon => WeaponMounts.ClassOf(weapon.Spec.Kind)).Distinct().Order().ToArray();
     /// <summary>Whether twisting the torso could bring a forward or arm weapon's arc onto the target with the legs held.</summary>
@@ -115,7 +115,7 @@ public sealed partial class CombatSimulation
         if (!unit.Active || unit.Prone || Passive(unit)) return null;
         bool Eligible(CombatUnit target) => ValidEnemy(unit, target)
             && unit.Weapons.Any(weapon => weapon.Spec.Rear && weapon.Enabled && unit.WeaponUsable(weapon)
-                && unit.Position.DistanceTo(target.Position) <= weapon.LongRange && CombatRules.InFiringArc(unit, target, weapon)
+                && unit.Position.DistanceTo(target.Position) <= weapon.MaximumRange && CombatRules.InFiringArc(unit, target, weapon)
                 && LineOfFire(unit, target, weapon));
         if (unit.Order == CombatOrder.Attack && unit.AttackTarget is { } attack && Eligible(Unit(attack))) return Unit(attack);
         if (unit.Firing == FiringMode.HoldFire) return null;
@@ -125,7 +125,7 @@ public sealed partial class CombatSimulation
     }
     public bool CanFire(CombatUnit unit, CombatUnit target, CombatWeapon weapon) => unit.Active && !unit.Prone && !Passive(unit) && weapon.Enabled
         && unit.WeaponUsable(weapon) && ValidEnemy(unit, target) && FirePermitted(unit, target)
-        && unit.Position.DistanceTo(target.Position) <= weapon.LongRange
+        && unit.Position.DistanceTo(target.Position) <= weapon.MaximumRange
         && LineOfFire(unit, target, weapon) && CombatRules.InFiringArc(unit, target, weapon);
 
     public string WeaponStatus(CombatUnit unit, CombatWeapon weapon, CombatUnit? target)
@@ -174,7 +174,7 @@ public sealed partial class CombatSimulation
         !unit.WeaponIntact(weapon) ? "Unavailable" : !unit.WeaponUsable(weapon) ? "Out of ammunition" : AimObstacle(unit, target, weapon);
     private string? AimObstacle(CombatUnit unit, CombatUnit target, CombatWeapon weapon)
     {
-        if (unit.Position.DistanceTo(target.Position) > weapon.LongRange) return "Out of range";
+        if (unit.Position.DistanceTo(target.Position) > weapon.MaximumRange) return "Out of range";
         if (!LineOfFire(unit, target, weapon)) return "Line of fire blocked";
         if (!CombatRules.InFiringArc(unit, target, weapon))
             return CombatRules.ReachableByTwist(unit, target, weapon) ? "Turning to target" : "Outside firing arc";
@@ -195,7 +195,8 @@ public sealed partial class CombatSimulation
         if (weapon.Remaining > .000001) return $"Ready in {weapon.Remaining:0.0}s";
         if (TerrainHitChance(unit, target, weapon) == 0) return "Cannot hit";
         if (SavingAmmo(unit, target, weapon))
-            return $"Saving ammo (+{TerrainPenalty(unit, target, weapon)} over +{CombatRules.AmmoAllowance(unit.AmmoEconomy)})";
+            // Rounded up, so a penalty just over the allowance never reads as equal to it.
+            return $"Saving ammo ({CombatRules.ModifierText(Math.Ceiling(TerrainPenalty(unit, target, weapon) * 10) / 10)} over +{CombatRules.AmmoAllowance(unit.AmmoEconomy)})";
         return null;
     }
 }

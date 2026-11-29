@@ -217,7 +217,7 @@ public partial class SmokeTests
     private static void CheckLocationSystems(Action<bool, string> check)
     {
         WeaponSpec Laser(string id, bool rear = false) =>
-            new(id, "Medium Laser", MechLocation.LeftTorso, rear, 3, new(DamageKind.Direct, 5, 1, 0), 0, 3, 6, 9, null, WeaponKind.MediumLaser);
+            new(id, "Medium Laser", MechLocation.LeftTorso, rear, 3, new(DamageKind.Direct, 5, 1, 0), 0, 9, null, WeaponKind.MediumLaser);
         var spec = DraftCatalog.Mech("atlas") with
         {
             Weapons = [Laser("ml1"), Laser("ml2"), Laser("ml3"), Laser("ml4", rear: true), Laser("ml5") with { Location = MechLocation.RightArm }],

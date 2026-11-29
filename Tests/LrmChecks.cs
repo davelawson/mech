@@ -8,8 +8,8 @@ internal static partial class CombatChecks
     private static CombatSimulation LrmFixture(int seed = 41, int gunnery = 2, BattlefieldTerrain? terrain = null, bool srm = false, params Vector2[] spotters)
     {
         var ammo = srm ? AmmoKind.SRM6 : AmmoKind.LRM15;
-        WeaponSpec rack = srm ? new("rack", "Test SRM", MechLocation.RightTorso, false, 0, new(DamageKind.Missile, 20, 6, 0), 0, 7, 14, 21, ammo, WeaponKind.SRM6)
-            : new("rack", "Test LRM", MechLocation.RightTorso, false, 0, new(DamageKind.Missile, 10, 15, 0), 6, 7, 14, 21, ammo, WeaponKind.LRM15);
+        WeaponSpec rack = srm ? new("rack", "Test SRM", MechLocation.RightTorso, false, 0, new(DamageKind.Missile, 20, 6, 0), 0, 21, ammo, WeaponKind.SRM6)
+            : new("rack", "Test LRM", MechLocation.RightTorso, false, 0, new(DamageKind.Missile, 10, 15, 0), 6, 21, ammo, WeaponKind.LRM15);
         var spec = DraftCatalog.Mech("awesome") with
         {
             Weapons = [rack], Components = [], HeatSinks = 0,
@@ -40,7 +40,7 @@ internal static partial class CombatChecks
         check(Math.Abs(CombatRules.MissileFlightSeconds(1050) - 2) < 1e-6, "LRMs fly 525 metres per second");
         check(Math.Abs(CombatRules.SrmFlightSeconds(810) - 810 / 525.0) < 1e-6 && Math.Abs(CombatRules.SrmFlightSeconds(270) - .776) < 1e-3
                 && CombatRules.SrmFlightSeconds(0) == 0,
-            "SRMs accelerate from launch and still reach their 810 m long range in about 1.54 seconds");
+            "SRMs accelerate from launch and still reach their 810 m maximum range in about 1.54 seconds");
         var srmHalf = CombatRules.SrmFlightSeconds(810) / 2;
         check(CombatRules.SrmLaunchSpeed * srmHalf + CombatRules.SrmAcceleration * srmHalf * srmHalf / 2 < 810 / 2.0,
             "an SRM covers less than half its range in the first half of its flight");

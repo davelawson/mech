@@ -92,32 +92,27 @@ internal static partial class CombatChecks
             "a mech destroyed in flight still lands");
 
         // Jumping makes both firing and being fired on harder.
-        static double Chance(int threshold)
-        {
-            var successes = 0;
-            for (var a = 1; a <= 6; a++) for (var b = 1; b <= 6; b++) if (a + b >= threshold) successes++;
-            return successes / 36.0;
-        }
         foreach (var attackerJumps in new[] { true, false })
         {
             sim = Battle(1, "jenner"); Arrange(sim, 200); Quiet(sim);
             var shooter = Friendly(sim); var target = Enemy(sim);
             var laser = shooter.Weapons.First(weapon => weapon.Spec.Kind == WeaponKind.MediumLaser);
-            var grounded = CombatSimulation.HitChance(shooter, target, laser);
-            var threshold = Enumerable.Range(3, 10).First(item => Math.Abs(Chance(item) - grounded) < 1e-9);
+            var grounded = sim.ToHit(shooter, target, laser)!;
             var jumper = attackerJumps ? shooter : target;
             sim.Jump([jumper.Id], jumper.Position + new Vector2(45, 0));
             sim.Advance(1);
-            // 45 m in 2.25 s is 72 km/h: +3 for the speed, +1 for jumping.
-            var added = attackerJumps ? 3 : 4;
-            check(jumper.Airborne && Math.Abs(CombatSimulation.HitChance(shooter, target, laser) - Chance(threshold + added)) < 1e-9,
-                $"a jumping {(attackerJumps ? "attacker" : "target")} adds +{added} hit difficulty");
+            // 45 m in 2.25 s is 72 km/h: +2.4 for the speed, +1 for jumping. An attacker's +3 replaces the −1 for standing still.
+            var (source, before, after) = attackerJumps ? (ToHitSource.ShooterMovement, -1d, 3d) : (ToHitSource.TargetMovement, 0d, 3.4);
+            var flying = sim.ToHit(shooter, target, laser)!;
+            check(jumper.Airborne && grounded[source] == before && Math.Abs(flying[source] - after) < 1e-5
+                && Math.Abs(CombatSimulation.HitChance(shooter, target, laser) - CombatRules.RollChance(flying.TargetNumber)) < 1e-9,
+                $"a jumping {(attackerJumps ? "attacker" : "target")} counts +{after} hit difficulty: {flying[source]}");
         }
-        foreach (var (distance, kmh, modifier) in new[] { (15, 31, 2), (45, 72, 4), (90, 108, 5), (225, 154, 5) })
+        foreach (var (distance, kmh, modifier) in new[] { (15, 31, 2.03), (45, 72, 3.4), (90, 108, 4.6), (225, 154, 6) })
         {
             sim = Battle(1, "jenner"); Arrange(sim, 600); Quiet(sim);
             var jumper = Friendly(sim); sim.Jump([jumper.Id], jumper.Position + new Vector2(0, distance + .01f));
-            check(jumper.Airborne && jumper.GroundKmh == kmh && jumper.TargetMovementModifier == modifier,
+            check(jumper.Airborne && jumper.GroundKmh == kmh && Math.Abs(jumper.TargetMovementModifier - modifier) < .005,
                 $"a {distance} m jump is a {kmh} km/h target at +{modifier}: {jumper.GroundKmh} km/h, +{jumper.TargetMovementModifier}");
             Fly(sim, jumper);
             check(!jumper.Airborne && jumper.TargetMovementModifier == 0, "a landed mech standing still is no harder to hit");
