@@ -420,6 +420,14 @@ public partial class SmokeTests
         var sim = tactical.Simulation!;
         // The lightest enemy loses both legs, disabled but whole (claimable within any allotment plus the extra picks); the rest lose their center torso.
         var enemies = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).OrderBy(unit => unit.Spec.WeightClass).ToArray();
+        foreach (var runner in enemies) runner.Fleeing = true;
+        await Delay(.25);
+        Check(tactical.ObjectiveLabel.Text == "The remaining enemies are fleeing.", $"the objective says when only fleeing enemies remain: {tactical.ObjectiveLabel.Text}");
+        await PressKey(Key.Escape);
+        Check(tactical.EndButton.Text == "End Battle" && TacticalText().Any(text => text.StartsWith("Only fleeing enemies remain.", StringComparison.Ordinal)),
+            "with only fleeing enemies left, the combat menu offers to end the battle as a victory");
+        await Click(tactical.ResumeButton);
+        foreach (var runner in enemies) runner.Fleeing = false;
         foreach (var leg in new[] { MechLocation.LeftLeg, MechLocation.RightLeg })
             enemies[0].ApplyDamage(leg, enemies[0].Locations[leg].Armor + enemies[0].Locations[leg].Structure);
         foreach (var enemy in enemies.Skip(1)) enemy.ApplyDamage(MechLocation.CenterTorso, 100000);

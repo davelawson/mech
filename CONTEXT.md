@@ -126,7 +126,7 @@ An enemy MechWarrior giving up their BattleMech, which the leader accepts or ref
 An enemy MechWarrior whose surrender was accepted, ransomed after a victory. Their BattleMech cannot be salvaged.
 
 **Fled**:
-An enemy BattleMech that ran from the battle over the arena edge after a refused surrender or a rout, or that was still running from a rout when the battle ended. It counts as defeated.
+An enemy BattleMech that ran from the battle over the arena edge after a refused surrender or a rout, or that was still running when the battle ended. It counts as defeated.
 
 **Rout**:
 An armed enemy MechWarrior, badly damaged and clearly outmatched, giving up the fight and fleeing without offering to surrender.

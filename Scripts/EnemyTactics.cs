@@ -132,7 +132,7 @@ public sealed partial class CombatUnit
     internal TacticalRole AiRole { get; set; }
     /// <summary>Damage taken in the pull-back window, with when it landed.</summary>
     internal List<(double Time, int Damage)> RecentDamage { get; } = [];
-    /// <summary>Fled the fight on a rout check while still armed: if the battle ends while it runs, it escapes.</summary>
+    /// <summary>Began to flee on a rout check, while still armed.</summary>
     public bool Routed { get; internal set; }
     /// <summary>Route searches made, and when a failed one may be retried.</summary>
     internal int PathPlans { get; set; }
@@ -523,17 +523,6 @@ public sealed partial class CombatSimulation
         unit.Fleeing = unit.Routed = true; unit.PullingBack = false; unit.PriorityTarget = unit.TacticalTarget = null;
         Note(unit, FormattableString.Invariant($"routs · enemy strength {ratio:0.0} : 1 against {needed:0.0} : 1"), false);
         Note(unit, "flees");
-    }
-
-    /// <summary>As the battle ends, every armed mech still running from a rout gets away.</summary>
-    private void SettleRouts()
-    {
-        foreach (var unit in Units.Where(item => item.Routed && item.Fleeing && !item.Defeated && !item.Unarmed))
-        {
-            unit.Fled = true; unit.Fleeing = false; unit.Moving = false; unit.CurrentSpeed = unit.AngularVelocity = 0;
-            unit.Order = CombatOrder.Hold; unit.CurrentTarget = unit.CurrentRearTarget = null;
-            Note(unit, "has fled the battle"); Highlight(unit, $"{Name(unit)} fled the battle.");
-        }
     }
 }
 

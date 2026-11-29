@@ -715,6 +715,16 @@ public sealed partial class BattlefieldTerrain
     }
     /// <summary>The connected walkable region a point belongs to; 0 off walkable ground.</summary>
     public int Component(Vector2 point) { var node = NearestNode(point); return node < 0 ? 0 : _components[node]; }
+    /// <summary>Whether a mech standing at <paramref name="from"/> can walk to exactly <paramref name="to"/>. Ground with no walkable
+    /// navigation point beside it counts as out of reach unless the way there is straight.</summary>
+    /// <param name="component">The <see cref="Component"/> of <paramref name="from"/>, which is slow to find on awkward ground.</param>
+    public bool Reachable(Vector2 from, int component, Vector2 to)
+    {
+        if (!Passable(to)) return false;
+        if (_flat || CanTraverse(from, to)) return true;
+        var node = Node(to);
+        return _walkable[node] && _components[node] == component && CanTraverse(to, Point(node));
+    }
     public Vector2 ReachableDestination(Vector2 from, Vector2 requested)
     {
         requested = CombatRules.Clamp(requested);

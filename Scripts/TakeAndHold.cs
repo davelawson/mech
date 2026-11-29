@@ -55,6 +55,8 @@ public sealed class TakeAndHoldState(TakeAndHoldLayout layout, int waves)
     /// <summary>When the company first took the objective.</summary>
     public double? TakenAt { get; internal set; }
     public bool Taken => TakenAt is not null;
+    /// <summary>The objective has been taken and every wave has arrived.</summary>
+    public bool AllArrived => Taken && Arrived >= Waves;
     public double? LastArrivalAt { get; internal set; }
     /// <summary>Since when no enemy on the field has been fighting, counted only once the objective is taken.</summary>
     public double? ClearSince { get; internal set; }
@@ -208,8 +210,8 @@ public sealed partial class CombatSimulation
             if (enemy) hold.ClearSince = null; else hold.ClearSince ??= Elapsed;
             if (hold.NextWaveAt is { } due && Elapsed + 1e-6 >= due) { ArriveWave(hold, zone); enemy = true; }
         }
-        var held = hold.Taken && hold.Arrived >= hold.Waves && !enemy && zone.Owner == CombatSide.Friendly;
-        if (WindDownEnds is null && (hold.Retaken || !friendly || held)) WindDownEnds = Elapsed + CombatRules.WindDownSeconds;
+        var held = hold.AllArrived && !enemy && zone.Owner == CombatSide.Friendly;
+        if (WindDownEnds is null && (hold.Retaken || !friendly || held && !EnemyLeaving)) WindDownEnds = Elapsed + CombatRules.WindDownSeconds;
         if (WindDownEnds is { } ends && Elapsed + 1e-6 >= ends)
         {
             Outcome = hold.Retaken ? CombatOutcome.Defeat : held ? friendly ? CombatOutcome.Victory : CombatOutcome.Draw : CombatOutcome.Defeat;

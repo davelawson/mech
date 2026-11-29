@@ -784,7 +784,13 @@ public sealed partial class CombatSimulation
             unit.Destination = unit.Position; unit.Route = Array.Empty<Vector2>();
         }
     }
-    public void End() { if (Outcome == CombatOutcome.Ongoing) { Outcome = CombatOutcome.Ended; Paused = true; SettleRouts(); } }
+    /// <summary>Ends the battle early: a victory when <see cref="OnlyFleeingLeft"/>, otherwise decided for neither side.</summary>
+    public void End()
+    {
+        if (Outcome != CombatOutcome.Ongoing) return;
+        Outcome = OnlyFleeingLeft ? CombatOutcome.Victory : CombatOutcome.Ended;
+        Paused = true; SettleFleeing();
+    }
     public void Advance(double delta)
     {
         if (!double.IsFinite(delta) || delta < 0) throw new ArgumentOutOfRangeException(nameof(delta));
@@ -993,15 +999,15 @@ public sealed partial class CombatSimulation
         if (Patrol is not null) UpdatePatrolObjectives();
         else if (TakeAndHold is not null) UpdateTakeAndHoldObjectives();
         else UpdateOutcome();
-        if (Outcome != CombatOutcome.Ongoing) SettleRouts();
+        if (Outcome != CombatOutcome.Ongoing) SettleFleeing();
     }
     private void UpdateOutcome()
     {
-        // A side with only unarmed or routed mechs left is beaten: they can walk off, but no longer fight.
+        // A side with only unarmed or fleeing mechs left is beaten, but the battle goes on until the enemy's last fleeing mech is gone.
         var friendly = Units.Any(item => item.Side == CombatSide.Friendly && item.Fighting);
         var enemy = Units.Any(item => item.Side == CombatSide.Enemy && item.Fighting);
         // The first defeat starts an irrevocable wind-down; effects already in flight may still turn it into a draw.
-        if (WindDownEnds is null && (!friendly || !enemy)) WindDownEnds = Elapsed + CombatRules.WindDownSeconds;
+        if (WindDownEnds is null && (!friendly || !enemy && !EnemyLeaving)) WindDownEnds = Elapsed + CombatRules.WindDownSeconds;
         if (WindDownEnds is { } ends && Elapsed + 1e-6 >= ends)
         {
             Outcome = friendly ? CombatOutcome.Victory : enemy ? CombatOutcome.Defeat : CombatOutcome.Draw;

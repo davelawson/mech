@@ -134,10 +134,11 @@ public sealed partial class CombatSimulation
         if (unit.KnockdownPending) unit.FallProne(Elapsed);
     }
 
-    /// <summary>Enemy AI jumps toward its movement goal when walking there means a long detour or it cannot see its target.</summary>
+    /// <summary>Enemy AI jumps toward its movement goal when walking there means a long detour or it cannot see its target. A fleeing
+    /// mech keeps to its route: a jump straight at its exit can land it in a dead end again and again.</summary>
     private bool AiJump(CombatUnit unit, Vector2 goal)
     {
-        if (!EnemyAiEnabled || unit.Side != CombatSide.Enemy || unit.JumpUnavailableReason is not null
+        if (!EnemyAiEnabled || unit.Side != CombatSide.Enemy || unit.Fleeing || unit.JumpUnavailableReason is not null
             || !unit.JumpHeatPermitted) return false;
         var straight = unit.Position.DistanceTo(goal);
         if (straight < 60) return false;

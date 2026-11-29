@@ -44,6 +44,9 @@ public static partial class CombatRules
     public const float FleeMargin = 60;
     /// <summary>A fleeing mech leaves the battle this close to the arena edge.</summary>
     public const float FleeEdge = 30;
+    /// <summary>A fleeing mech on its feet that gets no farther than this in this many seconds picks another exit, this far round (radians).</summary>
+    public const float FleeStallDistance = 5, FleeDetourTurn = 2;
+    public const double FleeStallSeconds = 10;
 }
 
 public sealed partial class CombatUnit
@@ -75,8 +78,15 @@ public sealed partial class CombatUnit
     public bool SurrenderOffered { get; internal set; }
     /// <summary>Running from the battle: after a refused surrender, or after a rout (<see cref="Routed"/>).</summary>
     public bool Fleeing { get; internal set; }
-    /// <summary>Left the battle over the arena edge while fleeing.</summary>
+    /// <summary>Left the battle over the arena edge while fleeing, or was still fleeing as the battle ended.</summary>
     public bool Fled { get; internal set; }
+    /// <summary>The point on the arena edge a fleeing mech makes for, fixed once it is clear of the enemies it knows of.</summary>
+    internal Vector2? FleeExit { get; set; }
+    /// <summary>The point out of every known enemy's reach it first makes for, kept while it stays so.</summary>
+    internal Vector2? FleeRefuge { get; set; }
+    /// <summary>Where and since when a fleeing mech has made no headway, and how often that made it pick another exit.</summary>
+    internal (Vector2 From, double Since)? FleeHeadway { get; set; }
+    internal int FleeDetours { get; set; }
     /// <summary>Every weapon lost. An unarmed mech is not disabled: it can still walk off, flee or surrender.</summary>
     public bool Unarmed => !Weapons.Any(WeaponIntact);
     /// <summary>Still in the fight: on the field, able to shoot and not running away.</summary>
@@ -276,23 +286,51 @@ public sealed partial class CombatSimulation
             var limit = CombatRules.ArenaHalfSize - CombatRules.UnitRadius - CombatRules.FleeEdge;
             if (Math.Abs(unit.Position.X) >= limit || Math.Abs(unit.Position.Y) >= limit)
             {
-                unit.Fled = true; unit.Fleeing = false; unit.Moving = false; unit.CurrentSpeed = unit.AngularVelocity = 0;
-                unit.Order = CombatOrder.Hold; unit.CurrentTarget = unit.CurrentRearTarget = null;
-                Note(unit, "has fled the battle"); Highlight(unit, $"{Name(unit)} fled the battle.");
-                continue;
+                Escape(unit); continue;
             }
             unit.DesiredSpeed = Math.Max(CombatRules.MinimumDesiredSpeed, unit.UnheatedRunningSpeed);
+            // A mech wedged on broken ground would hold the battle open: it tries another way off the map.
+            if (!unit.Active || unit.Prone || unit.Airborne || unit.FleeHeadway is not { } headway
+                || unit.Position.DistanceTo(headway.From) > CombatRules.FleeStallDistance)
+                unit.FleeHeadway = (unit.Position, Elapsed);
+            else if (Elapsed - headway.Since >= CombatRules.FleeStallSeconds)
+            { unit.FleeHeadway = (unit.Position, Elapsed); unit.FleeDetours++; unit.FleeExit = null; unit.NextFiringSearch = 0; }
             if (Elapsed < unit.NextFiringSearch && unit.Order == CombatOrder.Move) continue;
             unit.NextFiringSearch = Elapsed + 1;
             unit.Order = CombatOrder.Move; unit.AttackTarget = unit.FollowTarget = null;
-            unit.Destination = FleeGoal(unit); unit.Route = Array.Empty<Vector2>();
+            var goal = FleeGoal(unit);
+            if (goal == unit.Destination) continue;
+            unit.Destination = goal; unit.Route = Array.Empty<Vector2>();
         }
     }
 
+    private void Escape(CombatUnit unit)
+    {
+        _surrenderOffers.Remove(unit.Id);
+        unit.Fled = true; unit.Fleeing = false; unit.Moving = false; unit.CurrentSpeed = unit.AngularVelocity = 0;
+        unit.Order = CombatOrder.Hold; unit.CurrentTarget = unit.CurrentRearTarget = null;
+        Note(unit, "has fled the battle"); Highlight(unit, $"{Name(unit)} fled the battle.");
+    }
+
+    /// <summary>As the battle ends, every mech still fleeing gets away.</summary>
+    private void SettleFleeing() { foreach (var unit in Units.Where(Leaving).ToArray()) Escape(unit); }
+
+    /// <summary>Fleeing and still on the battlefield, or unarmed and waiting for the leader's answer that decides whether it flees.</summary>
+    private bool Leaving(CombatUnit unit) => !unit.Defeated && (unit.Fleeing || unit.Unarmed && _surrenderOffers.Contains(unit.Id));
+    private bool EnemyLeaving => Units.Any(unit => unit.Side == CombatSide.Enemy && Leaving(unit));
+
+    /// <summary>The battle is won but for enemies still fleeing: it goes on until they are gone, and ending it now is a victory. Take
+    /// and Hold also needs every wave arrived and the objective held; a patrol is decided by its extraction alone.</summary>
+    public bool OnlyFleeingLeft => Patrol is null && WindDownEnds is null && !EnemyHoldsField && EnemyLeaving
+        && Units.Any(unit => unit.Side == CombatSide.Friendly && unit.Fighting)
+        && (TakeAndHold is not { } hold || hold.AllArrived && !hold.Retaken && Objective!.Owner == CombatSide.Friendly);
+
     /// <summary>Where a fleeing mech heads now: the nearest reachable point clear of every known enemy's longest weapon range, or,
-    /// once clear, the arena edge directly away from the enemies it knows of.</summary>
+    /// once clear, the arena edge directly away from the enemies it knows of. It keeps to the point it chose, so a detour cannot turn
+    /// it back and forth.</summary>
     internal Vector2 FleeGoal(CombatUnit unit)
     {
+        if (unit.FleeExit is { } chosen) return chosen;
         var threats = Units.Where(item => item.Side != unit.Side && item.Fighting && _contacts[unit.Side].ContainsKey(item.Id))
             .Select(item => (Position: _contacts[unit.Side][item.Id].LastKnownPosition,
                 Reach: item.Weapons.Where(item.WeaponIntact).Max(weapon => weapon.MaximumRange) + CombatRules.FleeMargin)).ToArray();
@@ -300,20 +338,38 @@ public sealed partial class CombatSimulation
         var center = threats.Length == 0 ? Vector2.Zero : threats.Aggregate(Vector2.Zero, (sum, threat) => sum + threat.Position) / threats.Length;
         var away = unit.Position - center;
         if (away.LengthSquared() < 1) away = unit.Side == CombatSide.Enemy ? Vector2.Up : Vector2.Down;
-        if (!Clear(unit.Position))
+        var exposed = unit.FleeDetours == 0 && !Clear(unit.Position);
+        if (exposed && unit.FleeRefuge is { } kept && Clear(kept) && unit.Position.DistanceTo(kept) >= 6) return kept;
+        var component = Terrain.Component(unit.Position);
+        bool Reachable(Vector2 point) => Terrain.Reachable(unit.Position, component, point);
+        if (exposed)
         {
             for (var radius = 100f; radius <= CombatRules.ArenaHalfSize * 2; radius += 100)
             {
+                // Ground it cannot reach is no refuge: heading for the nearest point short of it could leave the mech standing in range.
                 var best = Enumerable.Range(0, 24).Select(i => CombatRules.Clamp(unit.Position + Vector2.FromAngle(i * Mathf.Tau / 24) * radius))
-                    .Where(Clear).OrderBy(point => point.DistanceSquaredTo(unit.Position)).Cast<Vector2?>().FirstOrDefault();
-                if (best is { } point) return Terrain.ReachableDestination(unit.Position, point);
+                    .Where(Clear).OrderBy(point => point.DistanceSquaredTo(unit.Position))
+                    .Where(Reachable).Cast<Vector2?>().FirstOrDefault();
+                if (best is { } point) { unit.FleeRefuge = point; return point; }
             }
         }
         // The edge straight away from the enemy: scale the heading until it meets the arena boundary.
-        var heading = away.Normalized();
+        var heading = away.Normalized().Rotated(unit.FleeDetours * CombatRules.FleeDetourTurn);
         var edge = CombatRules.ArenaHalfSize - CombatRules.UnitRadius;
         var scale = Math.Min(Math.Abs(heading.X) > 1e-4f ? (edge - Math.Sign(heading.X) * unit.Position.X) / Math.Abs(heading.X) : float.MaxValue,
             Math.Abs(heading.Y) > 1e-4f ? (edge - Math.Sign(heading.Y) * unit.Position.Y) / Math.Abs(heading.Y) : float.MaxValue);
-        return Terrain.ReachableDestination(unit.Position, CombatRules.Clamp(unit.Position + heading * Math.Max(0, scale)));
+        var straight = CombatRules.Clamp(unit.Position + heading * Math.Max(0, scale));
+        // Where water or rock bars the edge there, the nearest stretch of edge the mech can reach.
+        var exit = Reachable(straight) ? straight
+            : EdgePoints(edge).OrderBy(point => point.DistanceSquaredTo(straight)).Where(Reachable)
+                .Cast<Vector2?>().FirstOrDefault();
+        unit.FleeExit = exit;
+        return exit ?? Terrain.ReachableDestination(unit.Position, straight);
+    }
+    /// <summary>Points every 30 m along the arena's edges.</summary>
+    private static IEnumerable<Vector2> EdgePoints(float edge)
+    {
+        for (var along = -edge; along <= edge; along += 30)
+            foreach (var point in new Vector2[] { new(along, -edge), new(along, edge), new(-edge, along), new(edge, along) }) yield return point;
     }
 }

@@ -295,20 +295,102 @@ internal static class TacticsChecks
         matched.Stress = StressLevel.Panicked; even.NerveRollOverride = () => 12; even.PanicEjectOverride = () => false; even.NerveCheck(matched);
         check(stays && matched.Fleeing, "a damaged Lieutenant facing 1.6 times its strength fights on, but routs once Panicked");
 
-        // Its side has nobody left fighting: the battle winds down, and the router gets away.
-        losing.Advance(CombatRules.WindDownSeconds + .1);
+        // Its side has nobody left fighting, but the battle goes on until the router is off the map.
+        losing.NerveChecksEnabled = false;
+        losing.Advance(CombatRules.WindDownSeconds * 5);
+        check(losing.Outcome == CombatOutcome.Ongoing && !losing.WindingDown && beaten.Fleeing && losing.OnlyFleeingLeft,
+            "the last enemy fleeing does not end the battle");
+        Escapes(check, losing, beaten);
         var report = losing.MissionReport();
-        check(losing.Outcome == CombatOutcome.Victory && beaten.Status == CombatStatus.Fled && Salvage.Pool(report).All(option => option.UnitId != beaten.Id)
-            && report.EnemyWarriorsSpared == 1, "a router still running as the battle ends escapes as Fled: not salvaged, pilot spared");
+        check(Salvage.Pool(report).All(option => option.UnitId != beaten.Id) && report.EnemyWarriorsSpared == 1,
+            "a router that left the map is not salvaged, and its pilot is spared");
 
-        // An unarmed mech whose surrender was refused, the last enemy, stays on the field to be salvaged.
-        var unarmed = Battle(Enemy("griffin", new(0, 600)), Friend("awesome", new(0, -400)));
-        var disarmed = unarmed.Units[0];
-        foreach (var location in disarmed.Weapons.Select(item => item.Spec.Location).Distinct().ToArray())
-            disarmed.ApplyDamage(location, disarmed.Locations[location].Armor + disarmed.Locations[location].Structure);
-        unarmed.Advance(CombatRules.WindDownSeconds + .2);
-        check(unarmed.Outcome == CombatOutcome.Victory && !disarmed.Routed && disarmed.Status != CombatStatus.Fled
-            && Salvage.Pool(unarmed.MissionReport()).Any(option => option.UnitId == disarmed.Id), "an unarmed flight still leaves the last enemy to be salvaged");
+        // Ending the battle with only fleeing enemies left wins it, and they get away.
+        var called = Odds(4, out var runner); Destroy(runner, MechLocation.LeftArm); called.NerveCheck(runner); called.Advance(1);
+        called.End();
+        check(called.Outcome == CombatOutcome.Victory && runner.Status == CombatStatus.Fled && called.MissionReport() is { EnemyWarriorsSpared: 1 } early
+            && Salvage.Pool(early).All(option => option.UnitId != runner.Id), "ending a battle with only fleeing enemies left is a victory, and they escape");
+        var left = Odds(4, out var standing); left.Advance(1); left.End();
+        check(left.Outcome == CombatOutcome.Ended && !standing.Defeated, "ending a battle an enemy still fights is no victory");
+
+        // It can be shot down as it runs, and is then left to be salvaged.
+        var hunted = Odds(4, out var prey); Destroy(prey, MechLocation.LeftArm); hunted.NerveCheck(prey); hunted.Advance(CombatRules.WindDownSeconds * 2);
+        foreach (var unit in hunted.Units) unit.Firing = FiringMode.FireAtWill;
+        hunted.Advance(1);
+        check(hunted.History.Any(entry => entry.Shot.AttackerId != prey.Id), "the company may go on firing at a fleeing enemy");
+        if (!prey.Defeated) prey.ApplyDamage(MechLocation.CenterTorso, 10_000);
+        hunted.Advance(CombatRules.WindDownSeconds + .2);
+        check(hunted.Outcome == CombatOutcome.Victory && Salvage.Pool(hunted.MissionReport()).Any(option => option.UnitId == prey.Id),
+            "a fleeing enemy shot down before it leaves ends the battle, and is left to be salvaged");
+
+        // Losing the company while enemies flee still ends it.
+        var lost = Odds(1, out var last); Destroy(last, MechLocation.LeftArm); last.Fleeing = true; lost.Advance(1);
+        lost.Units[1].ApplyDamage(MechLocation.CenterTorso, 10_000); lost.Advance(CombatRules.WindDownSeconds + .2);
+        check(lost.Outcome == CombatOutcome.Draw && last.Status == CombatStatus.Fled, "a company beaten while the enemy flees fights to a draw");
+
+        // An unarmed last enemy holds the battle open while its offer is unanswered and, refused, until it has fled.
+        CombatSimulation Unarmed(out CombatUnit disarmed)
+        {
+            var unarmed = Battle(Enemy("griffin", new(0, 600)), Friend("awesome", new(0, -400)));
+            unarmed.PromptSurrender = true;
+            var mech = disarmed = unarmed.Units[0];
+            foreach (var location in mech.Weapons.Select(item => item.Spec.Location).Distinct().ToArray())
+                mech.ApplyDamage(location, mech.Locations[location].Armor + mech.Locations[location].Structure);
+            unarmed.Advance(.1);
+            return unarmed;
+        }
+        var refused = Unarmed(out var flyer);
+        check(refused.SurrenderOffers.Count == 1 && !refused.WindingDown && refused.OnlyFleeingLeft, "the last enemy's offer to surrender waits without winding the battle down");
+        refused.AnswerSurrender(flyer.Id, false); refused.Advance(CombatRules.WindDownSeconds * 5);
+        check(refused.Outcome == CombatOutcome.Ongoing && flyer.Fleeing && !flyer.Routed, "refused, an unarmed last enemy flees with the battle still going");
+        Escapes(check, refused, flyer);
+        check(Salvage.Pool(refused.MissionReport()).All(option => option.UnitId != flyer.Id), "an unarmed mech that fled is not left to be salvaged");
+        var taken = Unarmed(out var captive); taken.AnswerSurrender(captive.Id, true); taken.Advance(CombatRules.WindDownSeconds + .2);
+        check(taken.Outcome == CombatOutcome.Victory && captive.Surrendered, "accepted, the surrender of the last enemy ends the battle");
+        var unanswered = Unarmed(out var waiting); unanswered.End();
+        check(unanswered.Outcome == CombatOutcome.Victory && waiting.Status == CombatStatus.Fled && unanswered.SurrenderOffers.Count == 0,
+            "ending the battle on the last enemy's unanswered offer wins it, and the mech escapes");
+
+        // A wall of rock along the edge it runs toward: it leaves by the nearest stretch it can reach.
+        var wall = new BattlefieldTerrain(1, [.. Enumerable.Range(-8, 17).Select(i => new TerrainPatch(TerrainKind.Rock, new(i * 100, 2840), 90, 120))], []);
+        var cornered = Enemy("jenner", new(0, 2000));
+        var barred = BattleOn(wall, cornered, Friend("awesome", new(0, 600)));
+        cornered.Fleeing = true;
+        check(!wall.Passable(new(0, CombatRules.ArenaHalfSize - CombatRules.UnitRadius)), "the rock bars the edge straight away from the company");
+        Escapes(check, barred, cornered);
+        check(cornered.FleeExit is { } exit && wall.Passable(exit), "a mech whose way off the map is barred finds another");
+
+        // A wall across its way that leaves the edge beyond reachable: it walks around, without jumping.
+        var across = new BattlefieldTerrain(1, [.. Enumerable.Range(-5, 11).Select(i => new TerrainPatch(TerrainKind.Rock, new(i * 100, 2600), 90, 40))], []);
+        var walker = Enemy("griffin", new(0, 2450));
+        var around = BattleOn(across, walker, Friend("awesome", new(0, 600)));
+        walker.Fleeing = true;
+        var jumped = false;
+        for (var i = 0; i < 12_000 && !walker.Fled; i++) { around.Advance(.05); jumped |= walker.Airborne; }
+        check(walker.Fled && !jumped, "a fleeing mech runs its route around an obstacle rather than jumping it");
+
+        // Held in place for ten seconds, it picks another exit and keeps that one.
+        var wedged = Enemy("jenner", new(0, 1500));
+        var stall = Battle(wedged, Friend("awesome", new(0, -2000)));
+        wedged.Fleeing = true; stall.Advance(.1);
+        var (place, first) = (wedged.Position, wedged.FleeExit);
+        for (var i = 0; i < 220; i++) { stall.Advance(.05); wedged.Position = place; }
+        var second = wedged.FleeExit;
+        check(first is not null && second is not null && second.Value.DistanceTo(first.Value) > 500 && wedged.FleeDetours == 1,
+            $"a fleeing mech making no headway picks another exit ({first}, then {second})");
+        stall.Advance(5);
+        check(wedged.FleeExit == second, "a fleeing mech keeps to the exit it picked");
+    }
+
+    /// <summary>Runs until <paramref name="unit"/> has left over the arena edge, after which the battle winds down to a victory.</summary>
+    private static void Escapes(Action<bool, string> check, CombatSimulation sim, CombatUnit unit)
+    {
+        for (var i = 0; i < 12_000 && !unit.Fled && sim.Outcome == CombatOutcome.Ongoing; i++) sim.Advance(.05);
+        var edge = CombatRules.ArenaHalfSize - CombatRules.UnitRadius - CombatRules.FleeEdge;
+        check(unit.Fled && sim.Outcome == CombatOutcome.Ongoing && sim.WindingDown && (Math.Abs(unit.Position.X) >= edge || Math.Abs(unit.Position.Y) >= edge),
+            $"the last fleeing enemy leaving the map begins the wind-down ({unit.Position}, {sim.Elapsed:0} s)");
+        sim.Advance(CombatRules.WindDownSeconds + .1);
+        check(sim.Outcome == CombatOutcome.Victory, "the battle is won once the last fleeing enemy is gone");
     }
 
     private static void CheckRanks(Action<bool, string> check)

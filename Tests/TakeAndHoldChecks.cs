@@ -194,6 +194,32 @@ internal static class TakeAndHoldChecks
         check(sim.Outcome == CombatOutcome.Victory && sim.MissionReport().Outcome == MissionOutcome.Success && sim.TakeAndHoldResultText() == "The objective was held.",
             "with every wave arrived and destroyed and the objective held, the mission succeeds");
 
+        // Fleeing enemies hold up the victory, but not the waves.
+        CombatSimulation Fleeing(int waves)
+        {
+            var running = Captured(waves);
+            for (var i = 0; i < 400 && running.TakeAndHold!.Arrived == 0; i++) running.Advance(CombatRules.StepSeconds);
+            foreach (var unit in running.Units) unit.Firing = FiringMode.HoldFire;
+            running.Units.Single(unit => unit.Wave == 1).Fleeing = true;
+            return running;
+        }
+        var fled = Fleeing(1);
+        fled.Advance(CombatRules.WindDownSeconds + .2);
+        check(fled.Outcome == CombatOutcome.Ongoing && !fled.WindingDown && fled.OnlyFleeingLeft, "the last wave fleeing does not yet win the Take and Hold");
+        fled.End();
+        check(fled.Outcome == CombatOutcome.Victory && fled.Units.Single(unit => unit.Wave == 1).Fled, "ended then, the Take and Hold is won and the wave escapes");
+        var gone = Fleeing(1); gone.EnemyAiEnabled = true;
+        for (var i = 0; i < 24_000 && gone.Outcome == CombatOutcome.Ongoing; i++) gone.Advance(CombatRules.StepSeconds);
+        check(gone.Outcome == CombatOutcome.Victory && gone.Units.Single(unit => unit.Wave == 1).Fled, "once the last wave has left the map, the Take and Hold is won");
+        var more = Fleeing(2);
+        check(!more.OnlyFleeingLeft, "with a wave still to come, the Take and Hold is not won but for fleeing enemies");
+        var running = more.Elapsed;
+        for (var i = 0; i < 400 && more.TakeAndHold!.Arrived == 1; i++) more.Advance(CombatRules.StepSeconds);
+        check(more.TakeAndHold!.Arrived == 2 && more.Elapsed - running is > 4.9 and < 5.2, "a fleeing wave does not delay the next one");
+        more.Units.Single(unit => unit.Wave == 2).Fleeing = true;
+        more.TakeAndHold.Retaken = true; more.End();
+        check(more.Outcome == CombatOutcome.Ended, "a retaken objective is not won by ending the battle as the enemy flees");
+
         var retake = Captured(waves: 2);
         for (var i = 0; i < 400 && retake.TakeAndHold!.Arrived == 0; i++) retake.Advance(CombatRules.StepSeconds);
         var raider = retake.Units.Single(unit => unit.Wave == 1);

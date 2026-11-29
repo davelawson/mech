@@ -757,7 +757,7 @@ public partial class CombatScreen : Control
         }
         return added;
     }
-    private string ObjectiveText() => Simulation!.PatrolObjectiveText() ?? Simulation.TakeAndHoldObjectiveText()
+    private string ObjectiveText() => Simulation!.OnlyFleeingLeft ? "The remaining enemies are fleeing." : Simulation.PatrolObjectiveText() ?? Simulation.TakeAndHoldObjectiveText()
         ?? _mission?.Objective ?? "Defeat the opposing force.";
     /// <summary>One bar per control zone of the battle, or none.</summary>
     private void ShowZones(CombatSimulation? simulation)
@@ -941,14 +941,17 @@ public partial class CombatScreen : Control
     private void ShowMenu()
     {
         BeginModal(CombatModal.Menu, "Combat paused");
-        RosterUi.Text(_modalContent, _mission is null ? "Resume the simulation or end it and review damage. This practice battle has no campaign consequences."
+        // With only fleeing enemies left, ending the battle wins it.
+        var won = Simulation!.OnlyFleeingLeft;
+        RosterUi.Text(_modalContent, won ? "Only fleeing enemies remain. Resume to hunt them down, or end the battle now: a victory, and they all escape."
+            : _mission is null ? "Resume the simulation or end it and review damage. This practice battle has no campaign consequences."
             : "Resume the battle, or withdraw and fail the mission. Damage and losses so far are kept.", 16);
         var spacer = new Control { SizeFlagsVertical = SizeFlags.ExpandFill }; _modalContent.AddChild(spacer);
         var actions = ModalActions(); ResumeButton = Ui.Button(actions, "Resume"); ResumeButton.Pressed += Resume;
         MissionDetailsButton = Ui.Button(actions, "Mission Details"); MissionDetailsButton.Pressed += OpenMissionDetails;
         AudioButton = Ui.Button(actions, "Audio"); AudioButton.Pressed += () => AudioRequested?.Invoke();
-        EndButton = Ui.Button(actions, _mission is null ? "End Simulation" : "Withdraw"); EndButton.Pressed += EndSimulation;
-        EndButton.Disabled = !Leading; EndButton.TooltipText = Leading ? "" : "Only the leader withdraws from the battle.";
+        EndButton = Ui.Button(actions, _mission is null ? "End Simulation" : won ? "End Battle" : "Withdraw"); EndButton.Pressed += EndSimulation;
+        EndButton.Disabled = !Leading; EndButton.TooltipText = Leading ? "" : "Only the leader ends or withdraws from the battle.";
         ResumeButton.CallDeferred(Control.MethodName.GrabFocus); RosterUi.TrapFocus(_shade);
     }
     /// <summary>The mission's briefing and terms, or the practice battle's opponent, and the battlefield, over the paused battle.</summary>

@@ -222,7 +222,7 @@ Each step moves units, integrates movement heat and cooling, refreshes detection
 | Attacker's hit difficulty | +3 for an airborne attacker, replacing its movement modifier on the ground |
 | Target's hit difficulty | An airborne target adds 1 + the [target speed modifier](#weapons-and-hit-rolls) of its jump: distance / flight time, the same throughout the flight. A 15 m jump is 31 km/h (+2.0), 45 m 72 km/h (+3.4), 90 m 108 km/h (+4.6), and about 205 m or more at least 150 km/h (+6) |
 
-Landing points are searched from the clamped click outward along a golden-angle spiral in 4.5 m rings, up to 160 candidates within range. Enemy AI jumps toward its movement goal, capped at range, when the goal is at least 60 m away and either its waypoint route is at least 1.5 times the straight distance or it has detected but cannot see its Attack target.
+Landing points are searched from the clamped click outward along a golden-angle spiral in 4.5 m rings, up to 160 candidates within range. Enemy AI jumps toward its movement goal, capped at range, when the goal is at least 60 m away and either its waypoint route is at least 1.5 times the straight distance or it has detected but cannot see its Attack target. A fleeing mech does not jump.
 
 ## Heat
 
@@ -331,7 +331,7 @@ The rules are in [combat design](combat-design.md#stress-surrender-and-ejection-
 | Stressed / Panicked skill penalty | +1 / +2 to Gunnery, Piloting and Sensors ratings (detection radius extends its formula past 6) |
 | Enemy surrender or ejection | center torso at or below half its stock structure, judged on each nerve check |
 | Side strength | Σ tonnage × structure left ÷ stock structure, over fighting mechs (own) and detected fighting enemies |
-| Fleeing | clear of each known enemy's longest weapon range + 60 m, then to the arena edge; fled within 30 m of it |
+| Fleeing | clear of each known enemy's longest weapon range + 60 m, then to the arena edge; fled within 30 m of it; picks another exit 2 rad round after 10 s within 5 m |
 | Ejection injury | 1 injury (10–20 days) |
 | Ransom (`SalvageTuning.Ransom`) | Corporal 20,000 · Sergeant 40,000 · Lieutenant 80,000 · Captain 150,000 C-bills |
 

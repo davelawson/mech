@@ -76,6 +76,7 @@ Right clicking shouldn't go back
 - Fire support's push-back can move a firing position out of the sight it was chosen for, and the pushed goal isn't snapped to reachable ground.
 - Supporting forces fighting alongside the company could use the enemy tactics layer, which is written for any AI-controlled side.
 - Enemies don't weigh the target's speed when choosing targets or deciding to run; they could favour slow targets.
+- An enemy whose surrender was refused while armed, and which then loses its last weapon, neither surrenders again nor flees.
 
 ### Mech Cards
 
@@ -101,7 +102,7 @@ Right clicking shouldn't go back
 - enhanced cooling while in water
 - when a mech leaves the battlefield, they should become unselected, and their name and heat guage shouldn't be drawn
 - when an enemy mech ejects or is otherwise defeated, friendly mechs should remove their focus on it
-- the battle ends prematurely when the enemy is fleeing
+- Withdrawing during the three-second wind-down of a won battle still fails the mission.
 - add a key that anchors the camera to a specific mech and shows a sort of 3rd person over the shoulder view for LOS visualization
 
 ### Mech Details Panel
