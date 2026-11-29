@@ -14,6 +14,7 @@ Right clicking shouldn't go back
 
 ### Briefing Interface
 - While in the briefing, give access to view the battlefield in the actual 3d view, so the player can explore it and come up with ideas and strategies.  Some missions might prohibit this, and sometimes the map could be wrong.
+- Don't show exactly what mechs you're going up against.
 
 ### Hangar Interface
 - Add control for selling systems from inventory
@@ -99,9 +100,14 @@ Right clicking shouldn't go back
 - holding shift should allow Qing movement orders
 - enhanced cooling while in water
 - when a mech leaves the battlefield, they should become unselected, and their name and heat guage shouldn't be drawn
+- when an enemy mech ejects or is otherwise defeated, friendly mechs should remove their focus on it
+- the battle ends prematurely when the enemy is fleeing
+- add a key that anchors the camera to a specific mech and shows a sort of 3rd person over the shoulder view for LOS visualization
 
 ### Mech Details Panel
 - The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.
+- Maintain range should begin disabled
+- Maintain range slider should go down to 50.
 
 ### Salvage Screen
 - Make the list reasonable
