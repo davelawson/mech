@@ -81,7 +81,7 @@ Right clicking shouldn't go back
 ### Balance
 - We should consider increasing the heat capacity for mechs.   Not the heat dissipation, but the amount that can be accrued before suffering for it.  This would hopefully lead to reducing the need to fully balance heat, and instead make it justifiable to overheat, even significantly to achieve a quick result.
 - Give weapons their own maximum-range penalties instead of the shared +4, with some suffering much less at long range than others (i.e. lasers, LRMs).
-- Weapons fire at any chance above zero, down to 0.2%. If mechs waste heat or ammunition on hopeless shots, add a minimum chance.
+- Weapons fire at any chance above zero. If mechs waste heat or ammunition on hopeless shots, add a minimum chance.
 
 ### Main Tactical View
 - improved the mech details panel for selections
