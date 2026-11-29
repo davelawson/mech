@@ -74,12 +74,14 @@ Right clicking shouldn't go back
 - Scout ranging and fire-support trailing apply only to a standard battle's advance. Patrols and Take and Hold waves could use them too.
 - Fire support's push-back can move a firing position out of the sight it was chosen for, and the pushed goal isn't snapped to reachable ground.
 - Supporting forces fighting alongside the company could use the enemy tactics layer, which is written for any AI-controlled side.
+- Enemies don't weigh the target's speed when choosing targets or deciding to run; they could favour slow targets, and fast mechs under fire could move at the speed of the next step up.
 
 ### Mech Cards
 
 ### Balance
 - We should consider increasing the heat capacity for mechs.   Not the heat dissipation, but the amount that can be accrued before suffering for it.  This would hopefully lead to reducing the need to fully balance heat, and instead make it justifiable to overheat, even significantly to achieve a quick result.
 - Get away from weapon range brackets, and use smooth curves instead, with some weapons suffering long range penalties much less than others (ie. lasers, LRMS)
+- Most jumps now make a target +5 to hit, since jumps fly at 95 km/h or more. Check in play whether that's too strong, and slow jump flight or cap the modifier if so.
 
 ### Main Tactical View
 - improved the mech details panel for selections
@@ -99,6 +101,7 @@ Right clicking shouldn't go back
 - when a mech leaves the battlefield, they should become unselected, and their name and heat guage shouldn't be drawn
 
 ### Mech Details Panel
+- The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.
 
 ### Salvage Screen
 - Make the list reasonable

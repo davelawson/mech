@@ -108,8 +108,19 @@ internal static partial class CombatChecks
             var jumper = attackerJumps ? shooter : target;
             sim.Jump([jumper.Id], jumper.Position + new Vector2(45, 0));
             sim.Advance(1);
-            check(jumper.Airborne && Math.Abs(CombatSimulation.HitChance(shooter, target, laser) - Chance(threshold + CombatRules.JumpToHitModifier)) < 1e-9,
-                $"a jumping {(attackerJumps ? "attacker" : "target")} adds +{CombatRules.JumpToHitModifier} hit difficulty");
+            // 45 m in 2.25 s is 72 km/h: +3 for the speed, +1 for jumping.
+            var added = attackerJumps ? 3 : 4;
+            check(jumper.Airborne && Math.Abs(CombatSimulation.HitChance(shooter, target, laser) - Chance(threshold + added)) < 1e-9,
+                $"a jumping {(attackerJumps ? "attacker" : "target")} adds +{added} hit difficulty");
+        }
+        foreach (var (distance, kmh, modifier) in new[] { (15, 31, 2), (45, 72, 4), (90, 108, 5), (225, 154, 5) })
+        {
+            sim = Battle(1, "jenner"); Arrange(sim, 600); Quiet(sim);
+            var jumper = Friendly(sim); sim.Jump([jumper.Id], jumper.Position + new Vector2(0, distance + .01f));
+            check(jumper.Airborne && jumper.GroundKmh == kmh && jumper.TargetMovementModifier == modifier,
+                $"a {distance} m jump is a {kmh} km/h target at +{modifier}: {jumper.GroundKmh} km/h, +{jumper.TargetMovementModifier}");
+            Fly(sim, jumper);
+            check(!jumper.Airborne && jumper.TargetMovementModifier == 0, "a landed mech standing still is no harder to hit");
         }
 
         // Height in flight sees over terrain.

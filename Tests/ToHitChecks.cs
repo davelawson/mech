@@ -35,15 +35,15 @@ internal static partial class CombatChecks
         readout = sim.ReadToHit(f, gun);
         check(Names(readout) == "Gunnery (Regular) 5, Base aim +3, Short range (to 540 m) +0" && readout.Result == $"Needs 8+ on 2d6 = {15 / 36d:P0}",
             $"a plain shot lists gunnery, base aim and range band, and only missiles are per missile: {Text(readout)}");
-        f.Stress = StressLevel.Stressed; f.Moving = true; e.Moving = true; e.CurrentSpeed = e.UnheatedWalkingSpeed + 1; f.CurrentSpeed = -1;
+        f.Stress = StressLevel.Stressed; f.Moving = true; e.Moving = true; e.CurrentSpeed = e.UnheatedRunningSpeed; f.CurrentSpeed = -1;
         f.AddHeat(CombatRules.HotHeat);
         readout = sim.ReadToHit(f, gun);
-        check(Names(readout) == "Gunnery (Regular) 5, MechWarrior stressed +1, Base aim +3, Short range (to 540 m) +0, Heat (hot) +2, Shooter reversing +2, Target running +2"
+        check(Names(readout) == $"Gunnery (Regular) 5, MechWarrior stressed +1, Base aim +3, Short range (to 540 m) +0, Heat (hot) +2, Shooter reversing +2, Target running ({e.GroundKmh} km/h) +{e.TargetMovementModifier}"
             && readout.Result == "Needs 15+ on 2d6 = cannot hit", $"stress, heat and both mechs' movement have their own lines: {Text(readout)}");
         Agrees(sim, f, e, gun);
-        f.Airborne = e.Airborne = true;
+        f.Airborne = e.Airborne = true; e.JumpFrom = e.Position; e.JumpTo = e.Position + new Vector2(45, 0); e.JumpDuration = 2.25f;
         readout = sim.ReadToHit(f, gun);
-        check(Names(readout).EndsWith("Shooter jumping +3, Target jumping +3"), $"jumping replaces ground movement: {Text(readout)}");
+        check(Names(readout).EndsWith("Shooter jumping +3, Target jumping (72 km/h) +4"), $"jumping replaces the shooter's ground movement and adds one to the target's speed: {Text(readout)}");
         Agrees(sim, f, e, gun);
 
         sim = HeatFixture([rifle with { Rear = true }], gunnery: 5); f = Friendly(sim); e = Enemy(sim); gun = f.Weapons[0];

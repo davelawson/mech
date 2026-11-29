@@ -185,7 +185,8 @@ Hit chance is the exact probability of 2d6 meeting this threshold:
 - Range: +0 short, +2 medium, +4 long; no shots beyond long range.
 - Minimum range: `ceil((scaled minimum − distance) / 90)` when inside minimum, preserving penalty severity at equivalent relative distances.
 - Vegetation contributes +1 per intersected patch, including target vegetation, capped at +2. Indirect LRM fire counts the spotter's line to the target instead. It does not block detection or reduce damage.
-- Each moving mech contributes +1 walking or +2 running, judged by actual speed (above the unheated walking speed is running); stationary contributes zero. An attacker travelling in reverse contributes +2; a reversing target contributes +1, since reverse never exceeds walking speed.
+- A moving attacker contributes +1 walking or +2 running, judged by actual speed (above the unheated walking speed is running), and +2 in reverse; stationary contributes zero.
+- A target contributes by its actual speed over the ground in whole km/h, forward or in reverse, whatever its gait (`CombatRules.TargetSpeedModifier`): under 25 km/h +0, 25–44 +1, 45–64 +2, 65–94 +3, 95 and up +4. Heat, damage, water and roads count through the speed they leave. An airborne target adds 1 to the modifier for its jump's speed; see [Jumping](#jumping).
 - Ammo economy: everything after `Gunnery + 3` is the shot's penalty (`CombatSimulation.TerrainPenalty`). An ammo-fed weapon fires only while its penalty is at most `10 − economy` (`CombatRules.AmmoAllowance`); a held weapon is left out of the heat-ordered volley, spending neither ammunition nor heat. Energy weapons are never held.
 - There is no artificial minimum/maximum chance clamp. Closing range and stopping can improve accuracy.
 - Target preference does not wait for cooldowns. Valid current targets persist until invalid or superseded by Attack / priority.
@@ -215,7 +216,8 @@ Each step moves units, integrates movement heat and cooling, refreshes detection
 | Arc | Parabola peaking max(20 m, 0.2 × distance) above the line between takeoff and landing ground, raised to clear every rock, roof and ridge beneath it by 1.4 m (6 m at the old model unit, scaled with the mechs), sampled at most a mech radius apart |
 | Heat | max(3, ⌈distance / 45 m⌉) at takeoff; never refused for heat. Enemy AI jumps only at or below its heat limit (default 10) |
 | Recharge | 10 s from landing |
-| Hit difficulty | +3 for an airborne attacker or target, replacing its walk/run/reverse modifier |
+| Attacker's hit difficulty | +3 for an airborne attacker, replacing its walk/run/reverse modifier |
+| Target's hit difficulty | An airborne target adds 1 + the [target speed modifier](#weapons-and-hit-rolls) of its jump: distance / flight time, the same throughout the flight. A 15 m jump is 31 km/h (+2), 45 m 72 km/h (+4), and about 71 m or more at least 95 km/h (+5) |
 
 Landing points are searched from the clamped click outward along a golden-angle spiral in 4.5 m rings, up to 160 candidates within range. Enemy AI jumps toward its movement goal, capped at range, when the goal is at least 60 m away and either its waypoint route is at least 1.5 times the straight distance or it has detected but cannot see its Attack target.
 
@@ -255,7 +257,7 @@ The "At heat" columns are ambient exchange only, before sinks. Ten single sinks 
 
 Friendly ground labels show a 30-pixel heat bar (full at the shutdown threshold) under the callsign, and every paperdoll shows a heat bar on the same scale, with ticks at 10 and 20 and a yellow/orange/red fill by band; the friendly unit card's tooltip shows heat band, heat limit, sink cooling × efficiency, and ambient temperature with its current exchange (Mission Details shows the biome's ambient temperature and cooling efficiency). The sidebar heat-limit handle applies to selected units including thermal shutdowns, with a Mixed group readout when appropriate. Exact enemy heat and cooling appear only at Detailed contact tier and disappear when that tier is lost. Water provides no cooling bonus. Heat damage, heat-triggered ammunition explosions and manual venting remain deferred.
 
-Five-to-ten minutes remains a provisional ordinary-engagement target. With the expanded ranges and default heat limits, the seeded flat-ground mixed-lance check finishes in 761 simulated seconds; one-on-one Jenner, Griffin and Awesome checks finish in 121, 176 and 183 seconds. The seeded natural-terrain (Valley) mixed-lance check, with enemy AI jumping, finishes in 596 seconds. These seeded results are repeatable comparisons, not guarantees for every fight. One-on-one light-mech fights can finish substantially sooner than lance battles.
+Five-to-ten minutes remains a provisional ordinary-engagement target. With the expanded ranges and default heat limits, the seeded flat-ground mixed-lance check finishes in 458 simulated seconds; one-on-one Jenner, Griffin and Awesome checks finish in 387, 565 and 332 seconds. The seeded natural-terrain (Valley) mixed-lance check, with enemy AI jumping, finishes in 469 seconds. These seeded results are repeatable comparisons, not guarantees for every fight. One-on-one light-mech fights can finish substantially sooner than lance battles.
 
 ## Critical hits
 

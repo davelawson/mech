@@ -443,10 +443,15 @@ internal static partial class CombatChecks
         f.CurrentSpeed = 0; f.Moving = false;
         var facing = enemies[0].Facing; enemies[0].Facing = Vector2.Left;
         var reply = enemies[0].Weapons.First(weapon => !weapon.Spec.Rear);
-        var shotAtReverser = CombatSimulation.HitChance(enemies[0], f, reply);
-        f.CurrentSpeed = 1;
-        check(shotAtReverser > 0 && CombatSimulation.HitChance(enemies[0], f, reply) == shotAtReverser,
-            "a reversing target still counts as walking");
+        var shotAtStill = CombatSimulation.HitChance(enemies[0], f, reply);
+        foreach (var (kmh, modifier) in new[] { (0, 0), (24, 0), (25, 1), (44, 1), (45, 2), (64, 2), (65, 3), (94, 3), (95, 4), (150, 4) })
+            foreach (var direction in new[] { 1, -1 })
+            {
+                f.CurrentSpeed = direction * kmh / CombatRules.KmhPerMetrePerSecond;
+                check(f.TargetMovementModifier == modifier, $"a target moving at {direction * kmh} km/h adds +{modifier}, whatever its gait: +{f.TargetMovementModifier}");
+            }
+        f.CurrentSpeed = -50 / CombatRules.KmhPerMetrePerSecond;
+        check(CombatSimulation.HitChance(enemies[0], f, reply) < shotAtStill, "a fast target is harder to hit than a standing one");
         f.Moving = false; f.CurrentSpeed = 0; enemies[0].Facing = facing;
     }
     private static void CheckExtendedRanges(Action<bool, string> check)

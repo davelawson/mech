@@ -30,6 +30,18 @@ public static partial class CombatRules
         for (var a = 1; a <= 6; a++) for (var b = 1; b <= 6; b++) if (a + b >= targetNumber) successes++;
         return successes / 36.0;
     }
+    /// <summary>How much harder a target is to hit for its actual speed over the ground, in whole km/h, whatever its gait.
+    /// The steps fall between chassis' full walks and runs, which are multiples of 10 km/h.</summary>
+    public static int TargetSpeedModifier(int kmh) => kmh switch { < 25 => 0, < 45 => 1, < 65 => 2, < 95 => 3, _ => 4 };
+}
+
+public sealed partial class CombatUnit
+{
+    /// <summary>Whole km/h over the ground, reverse shown as positive; in flight, the jump's distance over its flight time.</summary>
+    public int GroundKmh => (int)MathF.Round(CombatRules.KmhPerMetrePerSecond
+        * (Airborne ? JumpFrom.DistanceTo(JumpTo) / JumpDuration : Math.Abs(CurrentSpeed)), MidpointRounding.AwayFromZero);
+    /// <summary>The target number this mech's movement adds to shots at it.</summary>
+    public int TargetMovementModifier => CombatRules.TargetSpeedModifier(GroundKmh) + (Airborne ? CombatRules.JumpTargetModifier : 0);
 }
 
 public sealed partial class CombatSimulation
@@ -53,12 +65,10 @@ public sealed partial class CombatSimulation
         values[(int)ToHitSource.Sensors] = attacker.SensorsAimModifier;
         values[(int)ToHitSource.Shoulder] = attacker.ShoulderAimModifier(weapon);
         values[(int)ToHitSource.ArmActuators] = attacker.ArmActuatorAimModifier(weapon);
-        // Actual speed decides walking or running. Reversing spoils the attacker's own aim as badly as running; as a target
-        // it still counts as walking. Jumping replaces either side's ground movement modifier.
+        // The attacker's gait spoils its aim, reversing as badly as running, and jumping in its place. A target counts by speed.
         values[(int)ToHitSource.ShooterMovement] = attacker.Airborne ? CombatRules.JumpToHitModifier
             : attacker.Moving ? attacker.Gait is Gait.Running or Gait.Reverse ? 2 : 1 : 0;
-        values[(int)ToHitSource.TargetMovement] = target.Airborne ? CombatRules.JumpToHitModifier
-            : target.Moving ? target.Gait == Gait.Running ? 2 : 1 : 0;
+        values[(int)ToHitSource.TargetMovement] = target.TargetMovementModifier;
     }
     public static double HitChance(CombatUnit attacker, CombatUnit target, CombatWeapon weapon, int terrainModifier = 0)
     {
@@ -132,7 +142,7 @@ public sealed partial class CombatSimulation
             ToHitSource.Shoulder => "Shoulder damaged",
             ToHitSource.ArmActuators => "Arm actuators damaged",
             ToHitSource.ShooterMovement => $"Shooter {Movement(unit)}",
-            ToHitSource.TargetMovement => $"Target {Movement(target)}",
+            ToHitSource.TargetMovement => $"Target {Movement(target)} ({target.GroundKmh} km/h)",
             _ => throw new ArgumentOutOfRangeException(nameof(modifier))
         };
     }
