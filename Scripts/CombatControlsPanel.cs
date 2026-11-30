@@ -58,9 +58,9 @@ public partial class CombatControlsPanel : PanelContainer
                 + "fully left, ammo weapons fire freely; each step right accepts one less penalty modifier (range, movement, cover, heat, "
                 + "damage), until fully right fires only shots with no net penalty. Energy weapons are unaffected."));
         Section("HEAT LIMIT",
-            ("Drag / click heat bar", "Set the heat limit (0–30) on the sidebar paperdoll's heat bar, for the whole selection, "
+            ("Drag / click heat bar", "Set the heat limit (0–60) on the sidebar paperdoll's heat bar, for the whole selection, "
                 + "shut-down mechs included, also while paused."),
-            ("", "Weapons and jumps wait while heat is above the limit. A volley may carry heat past it. Every mech starts at 10."));
+            ("", "Weapons and jumps wait while heat is above the limit. A volley may carry heat past it. Every mech starts at 20."));
         Section("SPEED",
             ("Speed gauge", "Drag or click the gauge under the sidebar paperdoll to set the selection's desired speed, "
                 + "from 10 km/h up to the running speed (it snaps to the walk and run notches). Hover it for the actual and desired speed."),

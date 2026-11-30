@@ -14,8 +14,8 @@ internal static partial class CombatChecks
         // The modifiers, one at a time, on a quiet battlefield.
         var sim = Battle(1, "griffin"); Arrange(sim); var unit = Friendly(sim); var enemy = Enemy(sim);
         check(sim.NerveModifiers(unit) is (-1, "not under fire -1"), "a pilot not under fire and not outnumbered gets only −1");
-        unit.AddHeat(25);
-        check(sim.NerveModifiers(unit).Modifier == 1, "each full 10 heat adds 1");
+        unit.AddHeat(50);
+        check(sim.NerveModifiers(unit).Modifier == 1, "each full 20 heat adds 1");
         unit.Locations[MechLocation.LeftArm].Structure = 0;
         check(sim.NerveModifiers(unit).Modifier == 2, "each lost location adds 1");
         unit.Injuries = 1;

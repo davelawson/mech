@@ -25,7 +25,7 @@ public partial class CombatPaperdoll : Control
     public bool Silhouette { get; init; }
     /// <summary>A silhouette whose armour is known; an unidentified contact is drawn as a plain grey outline of a mech.</summary>
     public bool Detailed { get; private set; } = true;
-    /// <summary>Raised with the whole heat limit 0–30 while the player clicks or drags the heat bar.</summary>
+    /// <summary>Raised with the whole heat limit 0–60 while the player clicks or drags the heat bar.</summary>
     public event Action<int>? HeatLimitChanged;
     /// <summary>Only the sidebar doll of a friendly mech still in the battle offers the heat-limit handle.</summary>
     public bool EditsHeatLimit => !Compact && ShowsSettings;
@@ -63,7 +63,7 @@ public partial class CombatPaperdoll : Control
     public static Color ConditionColor(int remaining, int maximum) => remaining >= maximum ? Full
         : remaining * 3 > maximum * 2 ? LightDamage : remaining * 3 > maximum ? ModerateDamage : CriticalDamage;
     public static readonly Color FuelColor = new("a8d8f0"), BarTrack = new("121a18"), BarTick = new("c8cdcb");
-    /// <summary>Heat colour by band: yellow below 10, orange below 20, red from 20.</summary>
+    /// <summary>Heat colour by band: yellow below 20, orange below 40, red from 40.</summary>
     public static Color HeatColor(double heat) => heat < CombatRules.WarmHeat ? LightDamage : heat < CombatRules.HotHeat ? ModerateDamage : CriticalDamage;
     /// <summary>The heat bar's fill, full at the shutdown threshold.</summary>
     public static float HeatFraction(CombatUnit unit) => (float)Math.Clamp(unit.Heat / CombatRules.ShutdownHeat, 0, 1);

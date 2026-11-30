@@ -118,15 +118,15 @@ public partial class SmokeTests
             tactical.SelectUnits(friends.Select(unit => unit.Id).ToArray(), false);
             var sidebar = tactical.Paperdoll; await Frames();
             Check(friends.All(unit => unit.HeatLimit == CombatRules.DefaultHeatLimit) && sidebar.DisplayedHeatLimit == CombatRules.DefaultHeatLimit,
-                "every friendly starts with a heat limit of 10, shown on the sidebar handle");
+                "every friendly starts with a heat limit of 20, shown on the sidebar handle");
             Check(tactical.FindChildren("*", "Button", true, false).OfType<Button>().All(button => !button.Text.Contains("heat")),
                 "the Normal and Aggressive heat buttons are gone");
-            Check(sidebar.HeatLimitAt(sidebar.HeatTrackY(30)) == 30 && sidebar.HeatLimitAt(sidebar.HeatTrack.Position.Y - 50) == 30
+            Check(sidebar.HeatLimitAt(sidebar.HeatTrackY(60)) == 60 && sidebar.HeatLimitAt(sidebar.HeatTrack.Position.Y - 50) == 60
                 && sidebar.HeatLimitAt(sidebar.HeatTrackY(12.4)) == 12 && sidebar.HeatLimitAt(sidebar.HeatTrack.End.Y + 50) == 0,
-                "the heat track maps to whole limits 0–30, clamped at its ends");
-            await DragHeatLimit(sidebar, CombatRules.DefaultHeatLimit, 30);
-            Check(friends.All(unit => unit.HeatLimit == 30) && sidebar.DisplayedHeatLimit == 30, "dragging the handle edits all selected friendlies");
-            friends[0].AddHeat(35); friends[1].HeatLimit = 20;
+                "the heat track maps to whole limits 0–60, clamped at its ends");
+            await DragHeatLimit(sidebar, CombatRules.DefaultHeatLimit, 60);
+            Check(friends.All(unit => unit.HeatLimit == 60) && sidebar.DisplayedHeatLimit == 60, "dragging the handle edits all selected friendlies");
+            friends[0].AddHeat(65); friends[1].HeatLimit = 20;
             tactical.SelectUnits(friends.Select(unit => unit.Id).ToArray(), false);
             Check(tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.IsVisibleInTree()
                 && label.Text.Contains("Heat limit: Mixed")), "group readout explicitly reports mixed heat limits");
@@ -147,11 +147,11 @@ public partial class SmokeTests
             Check(!sidebar.EditsHeatLimit && sidebar.DisplayedHeatLimit is null && !CombatScreen.HeatReadout(enemy).Contains("limit"),
                 "an inspected enemy shows neither a heat-limit handle nor its limit");
             sidebar.Display(friends[0]);
-            Check(!tactical.UnitButtons[0].Text.Contains("H 35.0") && tactical.UnitButtons[0].TooltipText.Contains("Automatic restart below 10"),
+            Check(!tactical.UnitButtons[0].Text.Contains("H 65.0") && tactical.UnitButtons[0].TooltipText.Contains("Automatic restart below 20"),
                 "friendly card leaves heat to its bar and keeps restart information in the tooltip");
-            Check(CombatPaperdoll.HeatColor(9.9) == CombatPaperdoll.LightDamage && CombatPaperdoll.HeatColor(10) == CombatPaperdoll.ModerateDamage
-                && CombatPaperdoll.HeatColor(19.9) == CombatPaperdoll.ModerateDamage && CombatPaperdoll.HeatColor(20) == CombatPaperdoll.CriticalDamage,
-                "heat bar is yellow below 10, orange below 20 and red from 20");
+            Check(CombatPaperdoll.HeatColor(19.9) == CombatPaperdoll.LightDamage && CombatPaperdoll.HeatColor(20) == CombatPaperdoll.ModerateDamage
+                && CombatPaperdoll.HeatColor(39.9) == CombatPaperdoll.ModerateDamage && CombatPaperdoll.HeatColor(40) == CombatPaperdoll.CriticalDamage,
+                "heat bar is yellow below 20, orange below 40 and red from 40");
             Check(CombatPaperdoll.HeatFraction(friends[0]) == 1 && CombatPaperdoll.HeatFraction(friends[2]) == 0, "heat bar fills to the shutdown threshold and caps there");
             await Frames();
             foreach (var doll in tactical.UnitDolls.Append(tactical.Paperdoll))

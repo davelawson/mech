@@ -67,7 +67,7 @@ Right clicking shouldn't go back
 - Firing-position searches take about 20 ms each when a mech's target is hidden, and repeat every second for each mech that can't see its target. On hilly maps this dominates long battles: in one probe, 80 s of a 94 s run. Cache the result while neither mech has moved far, or cap the candidates checked.
 - Enemy tactics to tune later: twisting the torso to show healthy armour, jump jets to break line of sight or cross obstacles, and cover-seeking.
 - Enemies in a standard battle that lose contact settle in their lane and wait, so a battle can stall if the company doesn't come to them (seen in the 4-v-4 terrain engagement). Have them search the last known positions.
-- A mech that pulled back keeps pulling back once its group loses contact, because pull-backs are only reconsidered in contact. A Panicked pilot can stand at its pull-back spot, heat limit 6, for the rest of the battle.
+- A mech that pulled back keeps pulling back once its group loses contact, because pull-backs are only reconsidered in contact. A Panicked pilot can stand at its pull-back spot, heat limit 12, for the rest of the battle.
 - The scout threshold of 97 km/h only admits lights that walk 7 or 8 (Jenner, Locust, Spider). The Firestarter and Flea run at 90 km/h and count as line. Consider 90 km/h.
 - Scout ranging and fire-support trailing apply only to a standard battle's advance. Patrols and Take and Hold waves could use them too.
 - Fire support's push-back can move a firing position out of the sight it was chosen for, and the pushed goal isn't snapped to reachable ground.
@@ -78,7 +78,6 @@ Right clicking shouldn't go back
 ### Mech Cards
 
 ### Balance
-- We should consider increasing the heat capacity for mechs.   Not the heat dissipation, but the amount that can be accrued before suffering for it.  This would hopefully lead to reducing the need to fully balance heat, and instead make it justifiable to overheat, even significantly to achieve a quick result.
 - Give weapons their own maximum-range penalties instead of the shared +4, with some suffering much less at long range than others (i.e. lasers, LRMs).
 - Weapons fire at any chance above zero. If mechs waste heat or ammunition on hopeless shots, add a minimum chance.
 
@@ -136,3 +135,4 @@ Right clicking shouldn't go back
 - The missions check `a patrol whose opposition is not grouped by leg is rejected` sometimes passes by chance, since it builds the patrol from a randomly generated offer; seed it
 - The multiplayer check `a fast-forwarding battle's button stops flashing and names the other player` fails about one run in four, even run alone; make it robust to timing
 - The combat-ui check `claiming settles the mission and the whole mech joins the reserves` failed once in several runs; find out why and make it robust
+- The `combat-ui` check "model-only contact accepts an actual mouse priority target" fails intermittently.

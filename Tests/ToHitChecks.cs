@@ -129,7 +129,7 @@ internal static partial class CombatChecks
         check(f.ShooterMovementModifier(1) == -1, "standing still takes 1 off, turning and twisting included");
         f.Moving = true;
         Expect(1, "cool on open ground"); Expect(.5f, "in water"); Expect(1.25f, "on a road");
-        f.AddHeat(19); Expect(1, "at 19 heat"); Expect(.7f, "at 19 heat in vegetation");
+        f.AddHeat(38); Expect(1, "at 38 heat"); Expect(.7f, "at 38 heat in vegetation");
         f.ApplyDamage(MechLocation.LeftLeg, f.Locations[MechLocation.LeftLeg].Armor + f.Locations[MechLocation.LeftLeg].Structure); Expect(1, "on one leg");
         f.Airborne = true;
         check(f.ShooterMovementModifier(1) == 3, "jumping adds 3 whatever the speed");

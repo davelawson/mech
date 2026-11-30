@@ -97,7 +97,7 @@ public partial class SmokeTests
         var friendly = sim.Units.First(item => item.Side == CombatSide.Friendly);
         await CheckMaintainRangeRow(tactical, sim);
         Check(sim.Terrain.Seed == 183 && sim.Terrain.Biome == Biome.Valley, "deployment honors the entered terrain seed and chosen biome");
-        Check(CombatScreen.HeatReadout(friendly).Contains("× 100%") && CombatScreen.HeatReadout(friendly).Contains("Ambient 10 · +0.20 heat/s"),
+        Check(CombatScreen.HeatReadout(friendly).Contains("× 100%") && CombatScreen.HeatReadout(friendly).Contains("Ambient 20 · +0.20 heat/s"),
             "selected details split cooling into sinks × efficiency and ambient exchange");
         var hilltop = HighestGround(sim.Terrain);
         Check(field.GroundPoint(field.ScreenPoint(hilltop)).DistanceTo(hilltop) < .6f, "height-aware picking matches rendered hill elevation");

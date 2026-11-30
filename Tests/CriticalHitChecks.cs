@@ -96,10 +96,10 @@ internal static partial class CombatChecks
             && unit.WarriorKilled && unit.Intact(MechLocation.Head), "a cockpit hit disables the mech and kills its MechWarrior");
         sim = Battle(1, "griffin"); Arrange(sim); unit = Friendly(sim);
         Hit(unit, Id(unit, ComponentKind.LifeSupport));
-        unit.AddHeat(14);
-        check(unit.Injuries == 0, "a damaged Life Support does not injure below 15 heat");
+        unit.AddHeat(29);
+        check(unit.Injuries == 0, "a damaged Life Support does not injure below 30 heat");
         unit.AddHeat(2); unit.AddHeat(-5); unit.AddHeat(5);
-        check(unit.Injuries == 1 && unit.LifeSupportInjury, "reaching 15 heat with Life Support damaged injures the MechWarrior once per battle");
+        check(unit.Injuries == 1 && unit.LifeSupportInjury, "reaching 30 heat with Life Support damaged injures the MechWarrior once per battle");
         sim.End();
         check(sim.MissionReport().Mechs.Single() is { Ejected: false } overheated && overheated.InjuryCauses.SequenceEqual([InjuryCause.LifeSupport]),
             "the mission report names a Life Support injury's cause");

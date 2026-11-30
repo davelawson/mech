@@ -191,7 +191,7 @@ Values are exact, with no rounding before the hit chance; readouts round to one 
 
 - Range: `4 × (distance − clear) / (maximum − clear)`, where clear is the scaled minimum range, or 50 m without one; 0 at or inside it, and no shots beyond maximum range.
 - Minimum range: `3 × (scaled minimum − distance) / scaled minimum` when inside minimum.
-- Attacker heat: `4 × (heat − 10) / 20` between 10 and 30; see [Heat](#heat).
+- Attacker heat: `4 × (heat − 20) / 40` between 20 and 60; see [Heat](#heat).
 - Vegetation contributes +1 per intersected patch, including target vegetation, capped at +2. Indirect LRM fire counts the spotter's line to the target instead. It does not block detection or reduce damage.
 - A stationary attacker contributes −1, where stationary means not having moved in the current step. A moving one contributes `speed / walk` up to its walk, then `1 + (speed − walk) / (run − walk)` up to +2 at its run and above. In reverse it contributes `2 × speed / walk`, up to +2. Speed is actual; walk and run are its limits after damage, heat and the terrain's speed factor where it stands (`CombatUnit.ShooterMovementModifier`). Movement heat and the gauge's gait keep judging by the walk before heat and terrain.
 - A target contributes its exact speed over the ground in km/h ÷ 30, up to +5 at 150 km/h, forward or in reverse, whatever its gait (`CombatRules.TargetSpeedModifier`). Heat, damage, water and roads count through the speed they leave. An airborne target adds 1 to the modifier for its jump's speed; see [Jumping](#jumping).
@@ -222,7 +222,7 @@ Each step moves units, integrates movement heat and cooling, refreshes detection
 | Minimum jump | 15 m |
 | Flight time | 1.5 s + distance / 60 m/s (5.25 s for 225 m) |
 | Arc | Parabola peaking max(20 m, 0.2 × distance) above the line between takeoff and landing ground, raised to clear every rock, roof and ridge beneath it by 1.4 m (6 m at the old model unit, scaled with the mechs), sampled at most a mech radius apart |
-| Heat | max(3, ⌈distance / 45 m⌉) at takeoff; never refused for heat. Enemy AI jumps only at or below its heat limit (default 10) |
+| Heat | max(3, ⌈distance / 45 m⌉) at takeoff; never refused for heat. Enemy AI jumps only at or below its heat limit (default 20) |
 | Recharge | 10 s from landing |
 | Attacker's hit difficulty | +3 for an airborne attacker, replacing its movement modifier on the ground |
 | Target's hit difficulty | An airborne target adds 1 + the [target speed modifier](#weapons-and-hit-rolls) of its jump: distance / flight time, the same throughout the flight. A 15 m jump is 31 km/h (+2.0), 45 m 72 km/h (+3.4), 90 m 108 km/h (+4.6), and about 205 m or more at least 150 km/h (+6) |
@@ -231,48 +231,48 @@ Landing points are searched from the clamped click outward along a golden-angle 
 
 ## Heat
 
-All units begin at zero heat with a heat limit of 10. Heat is continuous, never negative, and not capped at shutdown. Pausing freezes both generation and dissipation. Stock per-shot heat is added even on misses. Single sinks remove 1 heat per sink per 10 seconds; double sinks remove 2. Actual walking-speed travel adds 1 heat per 10 seconds, actual speed above the unheated walking limit adds 2, reversing counts as walking, and turning in place adds none. The desired speed alone does not generate heat.
+All units begin at zero heat with a heat limit of 20. Heat is continuous, never negative, and not capped at shutdown. Pausing freezes both generation and dissipation. Stock per-shot heat is added even on misses. Single sinks remove 1 heat per sink per 10 seconds; double sinks remove 2. Actual walking-speed travel adds 1 heat per 10 seconds, actual speed above the unheated walking limit adds 2, reversing counts as walking, and turning in place adds none. The desired speed alone does not generate heat.
 
 | Value | Default |
 | --- | --- |
-| Attacker hit difficulty | `4 × (heat − 10) / 20`, from 0 at heat 10 to +4 at 30 |
-| Speed limit | 100% − `80% × (heat − 8) / 22`, from 100% at heat 8 to 20% at 30 |
-| Thermal shutdown | Heat 30 or more; cannot fire |
+| Attacker hit difficulty | `4 × (heat − 20) / 40`, from 0 at heat 20 to +4 at 60 |
+| Speed limit | 100% − `80% × (heat − 16) / 44`, from 100% at heat 16 to 20% at 60 |
+| Thermal shutdown | Heat 60 or more; cannot fire |
 
 | Heat | Speed limit | Attacker hit difficulty |
 | --- | --- | --- |
-| 8 | 100% | +0 |
-| 10 | 93% | +0 |
-| 15 | 75% | +1 |
-| 20 | 56% | +2 |
-| 25 | 38% | +3 |
+| 16 | 100% | +0 |
+| 20 | 93% | +0 |
+| 30 | 75% | +1 |
+| 40 | 56% | +2 |
+| 50 | 38% | +3 |
 
-Both stay at their heat-30 values above it, which only a mech in flight reaches. Cool, Warm (from 10) and Hot (from 20) are labels and colours, without rules of their own. Heat reduces walking and running limits without changing the underlying acceleration, braking or turn-rate tuning. Thermal shutdown is latched until heat falls below 10 (an airborne unit latches it on landing instead of in flight), then restarts automatically without another timer. It stops travel, leg/torso turning, firing and sensor contribution. The unit remains targetable, solid, alive for victory checks, and editable. Orders, Follow relationships, weapon settings and the heat limit survive shutdown. Excess flamer heat extends cooling time; multiple successful hits stack without a special cap.
+Both stay at their heat-60 values above it, which only a mech in flight reaches. Cool, Warm (from 20) and Hot (from 40) are labels and colours, without rules of their own. Heat reduces walking and running limits without changing the underlying acceleration, braking or turn-rate tuning. Thermal shutdown is latched until heat falls below 20 (an airborne unit latches it on landing instead of in flight), then restarts automatically without another timer. It stops travel, leg/torso turning, firing and sensor contribution. The unit remains targetable, solid, alive for victory checks, and editable. Orders, Follow relationships, weapon settings and the heat limit survive shutdown. Excess flamer heat extends cooling time; multiple successful hits stack without a special cap.
 
-The heat limit is a whole number from 0 to 30 (`CombatRules.DefaultHeatLimit` 10, `MaxHeatLimit` 30). Ready, enabled, usable weapons with valid firing arcs, targets and a hit chance above zero are ordered by expected damage per heat, highest first: expected damage is ordinary damage × current hit chance, divided by the weapon's heat. Weapons that generate no heat (machine guns) have no ratio and come before all others, by expected damage. Ties go to higher expected damage, then mount order, including rear mounts. Each is checked in turn. A weapon that generates no heat always fires, whatever the heat, short of thermal shutdown. Any other fires if the running heat (current heat plus the heat of weapons already fired this step) is at or below the limit; once the running heat passes the limit, the rest of the heat-generating weapons wait. A weapon skipped for an emptied shared ammunition bin adds no heat. The running total decides only who may fire: hit chances use the heat penalty from the start of the step, and firing heat is applied after every discharge. Rolls follow the check order. Held weapons keep their cooldown ready; friendly readouts say "Too Hot!", and enemy readouts say Ready. Above the limit only weapons that generate no heat fire. Both sides use the same rules; enemies keep the default limit.
+The heat limit is a whole number from 0 to 60 (`CombatRules.DefaultHeatLimit` 20, `MaxHeatLimit` 60). Ready, enabled, usable weapons with valid firing arcs, targets and a hit chance above zero are ordered by expected damage per heat, highest first: expected damage is ordinary damage × current hit chance, divided by the weapon's heat. Weapons that generate no heat (machine guns) have no ratio and come before all others, by expected damage. Ties go to higher expected damage, then mount order, including rear mounts. Each is checked in turn. A weapon that generates no heat always fires, whatever the heat, short of thermal shutdown. Any other fires if the running heat (current heat plus the heat of weapons already fired this step) is at or below the limit; once the running heat passes the limit, the rest of the heat-generating weapons wait. A weapon skipped for an emptied shared ammunition bin adds no heat. The running total decides only who may fire: hit chances use the heat penalty from the start of the step, and firing heat is applied after every discharge. Rolls follow the check order. Held weapons keep their cooldown ready; friendly readouts say "Too Hot!", and enemy readouts say Ready. Above the limit only weapons that generate no heat fire. Both sides use the same rules; enemies keep the default limit.
 
 The stock total includes internal sinks. Explicit Heat Sink component entries publish their grouped contribution as `HeatSinkCount`, independently of critical-slot count; existing single-sink groups retain the previous contribution equal to their Slots count. Remove the whole group's contribution when its component is Destroyed or its mounting location is lost, including attached arm loss; do not subtract it twice. A Damaged sink item cools at half its rate, rounded down, so a damaged double sink cools like a single one. The unlisted internal remainder survives while the mech survives. Mauler's 11 internal double sinks remove 2.2 heat per second. A damaged engine adds heat while the mech runs (see [critical hits](#critical-hits)).
 
-**Climate.** Every second, heat moves toward the biome's ambient temperature by (ambient − heat) ÷ 5 per 10-second heat clock, that is 0.02 × (ambient − heat) per second. Cooling efficiency multiplies sink output only. Hand-built test terrain has no climate: no exchange and 100% efficiency.
+**Climate.** Every second, heat moves toward the biome's ambient temperature by (ambient − heat) ÷ 10 per 10-second heat clock, that is 0.01 × (ambient − heat) per second. Cooling efficiency multiplies sink output only. Hand-built test terrain has no climate: no exchange and 100% efficiency.
 
-| Biome | Ambient | Cooling efficiency | At heat 0 | At heat 20 |
+| Biome | Ambient | Cooling efficiency | At heat 0 | At heat 40 |
 | --- | --- | --- | --- | --- |
-| Valley | 10 | 100% | +0.2 heat/s | −0.2 heat/s |
-| Arctic | −20 | 150% | heat stays 0 | −0.8 heat/s |
-| Lunar | −50 | 25% | heat stays 0 | −1.4 heat/s |
+| Valley | 20 | 100% | +0.2 heat/s | −0.2 heat/s |
+| Arctic | −40 | 150% | heat stays 0 | −0.8 heat/s |
+| Lunar | −100 | 25% | heat stays 0 | −1.4 heat/s |
 | Highlands | 0 | 75% | heat stays 0 | −0.4 heat/s |
-| Desert | 20 | 85% | +0.4 heat/s | 0 |
-| Tropical | 15 | 80% | +0.3 heat/s | −0.1 heat/s |
-| Grassland | 10 | 110% | +0.2 heat/s | −0.2 heat/s |
-| Archipelago | 5 | 120% | +0.1 heat/s | −0.3 heat/s |
-| Volcanic | 30 | 80% | +0.6 heat/s | +0.2 heat/s |
-| Toxic | 15 | 60% | +0.3 heat/s | −0.1 heat/s |
+| Desert | 40 | 85% | +0.4 heat/s | 0 |
+| Tropical | 30 | 80% | +0.3 heat/s | −0.1 heat/s |
+| Grassland | 20 | 110% | +0.2 heat/s | −0.2 heat/s |
+| Archipelago | 10 | 120% | +0.1 heat/s | −0.3 heat/s |
+| Volcanic | 60 | 80% | +0.6 heat/s | +0.2 heat/s |
+| Toxic | 30 | 60% | +0.3 heat/s | −0.1 heat/s |
 
-The "At heat" columns are ambient exchange only, before sinks. Ten single sinks shed 1 heat/s at 100%, 1.5 in the Arctic and 0.25 on Lunar; in the Volcanic biome they shed 0.8, just above the 0.6 ambient pull at heat 0. In the Valley an idle mech without sinks settles at 10 heat, one with a single sink at 5, and one with two or more sinks at 0. The numbers are provisional.
+The "At heat" columns are ambient exchange only, before sinks. Ten single sinks shed 1 heat/s at 100%, 1.5 in the Arctic and 0.25 on Lunar; in the Volcanic biome they shed 0.8, just above the 0.6 ambient pull at heat 0. In the Valley an idle mech without sinks settles at 20 heat, one with a single sink at 10, and one with two or more sinks at 0. The numbers are provisional.
 
-Friendly ground labels show a 30-pixel heat bar (full at the shutdown threshold) under the callsign, and every paperdoll shows a heat bar on the same scale, with ticks at 10 and 20 and a yellow/orange/red fill by band; the friendly unit card's tooltip shows heat band, heat limit, heat's effect on speed and aim, sink cooling × efficiency, and ambient temperature with its current exchange (Mission Details shows the biome's ambient temperature and cooling efficiency). The sidebar heat-limit handle applies to selected units including thermal shutdowns, with a Mixed group readout when appropriate. Exact enemy heat and cooling appear only at Detailed contact tier and disappear when that tier is lost. Water provides no cooling bonus. Heat damage, heat-triggered ammunition explosions and manual venting remain deferred.
+Friendly ground labels show a 30-pixel heat bar (full at the shutdown threshold) under the callsign, and every paperdoll shows a heat bar on the same scale, with ticks at 20 and 40 and a yellow/orange/red fill by band; the friendly unit card's tooltip shows heat band, heat limit, heat's effect on speed and aim, sink cooling × efficiency, and ambient temperature with its current exchange (Mission Details shows the biome's ambient temperature and cooling efficiency). The sidebar heat-limit handle applies to selected units including thermal shutdowns, with a Mixed group readout when appropriate. Exact enemy heat and cooling appear only at Detailed contact tier and disappear when that tier is lost. Water provides no cooling bonus. Heat damage, heat-triggered ammunition explosions and manual venting remain deferred.
 
-Five-to-ten minutes remains a provisional ordinary-engagement target. With the expanded ranges and default heat limits, the seeded flat-ground mixed-lance check finishes in 328 simulated seconds; one-on-one Jenner, Griffin and Awesome checks finish in 167, 258 and 304 seconds (458, 387, 565 and 332 before [smooth accuracy](combat-design.md#smooth-accuracy-confirmed-november-29-2026)). The seeded natural-terrain (Valley) mixed-lance check, with enemy AI jumping, finishes in 604 seconds (469 before). These seeded results are repeatable comparisons, not guarantees for every fight. One-on-one light-mech fights can finish substantially sooner than lance battles.
+Five-to-ten minutes remains a provisional ordinary-engagement target. With the expanded ranges and default heat limits, the seeded flat-ground mixed-lance check finishes in 451 simulated seconds; one-on-one Jenner, Griffin and Awesome checks finish in 157, 305 and 307 seconds (328, 167, 258 and 304 before [heat capacity doubled](combat-design.md#heat-buildup-and-dissipation-confirmed-october-29-2026)). The seeded natural-terrain (Valley) mixed-lance check, with enemy AI jumping, finishes in 474 seconds (604 before). These seeded results are repeatable comparisons, not guarantees for every fight. One-on-one light-mech fights can finish substantially sooner than lance battles.
 
 ## Critical hits
 
@@ -288,7 +288,7 @@ The rules are in [combat design](combat-design.md#critical-hits-confirmed-novemb
 | Gyro, per level | −25% top speed, acceleration and turn rate |
 | Hip | ×0.5 top speed and acceleration, not with a lost leg |
 | Upper or lower leg or foot actuator | −10% top speed and acceleration each |
-| Life Support injury | at 15 heat |
+| Life Support injury | at 30 heat |
 | Ammunition explosion | 50% chance; 50% × remaining shots × stock damage per shot × 10 |
 | Injury | 10–20 days each, drawn from the battle's seed and the unit |
 
@@ -325,7 +325,7 @@ The rules are in [combat design](combat-design.md#stress-surrender-and-ejection-
 | Calmer / unchanged / more stressed | 11 or less / 12–14 / 15 or more |
 | Break (Panicked) | 15 or more again: 50% chance to eject, otherwise hold on |
 | Damage thresholds | Stressed needs armor or structure lost this battle; breaking needs structure lost this battle |
-| Heat | +1 per full 10 |
+| Heat | +1 per full 20 |
 | Destroyed location | +1 each |
 | Injury | +1 each, +1 more on the first check after it |
 | Damage since last check | +1 per full 200 (tenths of a stock point) |
@@ -340,7 +340,7 @@ The rules are in [combat design](combat-design.md#stress-surrender-and-ejection-
 | Ejection injury | 1 injury (10–20 days) |
 | Ransom (`SalvageTuning.Ransom`) | Corporal 20,000 · Sergeant 40,000 · Lieutenant 80,000 · Captain 150,000 C-bills |
 
-A Regular-Grit (5) pilot with nothing happening rolls 2d6 + 4 and calms on 10 or less; under fire at heat 12 (+2) they hold on 8–10 and grow stressed on 11 or more, about one check in twelve.
+A Regular-Grit (5) pilot with nothing happening rolls 2d6 + 4 and calms on 10 or less; under fire at heat 24 (+2) they hold on 8–10 and grow stressed on 11 or more, about one check in twelve.
 
 ## Enemy tactics
 
@@ -366,7 +366,7 @@ The [enemy tactics](combat-design.md#enemy-tactics-confirmed-november-27-2026) u
 | Route searches | A unit that found no route searches again after 1 s |
 | Fire support | LRMs give at least 50% of a full forward volley's damage; in contact its goals stay 100 m farther from the focus than the anchor; in the advance it heads 100 m short of the lane and crawls at 10 km/h until 100 m behind the anchor |
 | Scout | 35 t or less with a run of at least 97 km/h; in the advance it heads 600 m beyond the lane at its own walk, crawling at 10 km/h while 600 m or more ahead of the anchor |
-| Heat limit | 6 pulling back or fleeing; 14 as the last of a group of several, or with the focus seen in detail showing a location stripped of armor; otherwise 10. Walks when hot at its limit or 10, whichever is higher |
+| Heat limit | 12 pulling back or fleeing; 28 as the last of a group of several, or with the focus seen in detail showing a location stripped of armor; otherwise 20. Walks when hot at its limit or 20, whichever is higher |
 | Ammo economy | 0; 4 once the most-spent ammunition kind feeding a usable weapon is below half its full load; 8 below a fifth |
 
 | Rank | Focus factor | Pull-back damage share | Pulls back when | Strafes | Rout ratio |

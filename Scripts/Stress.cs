@@ -28,8 +28,8 @@ public static partial class CombatRules
     public const double NerveCheckSeconds = 5;
     /// <summary>A result at or below this calms the pilot one step; at or above <see cref="StressingResult"/> stresses them one step.</summary>
     public const int CalmingResult = 11, StressingResult = 15;
-    /// <summary>Each full 10 heat adds 1 to the nerve check.</summary>
-    public const int NerveHeatStep = 10;
+    /// <summary>Each full 20 heat adds 1 to the nerve check.</summary>
+    public const int NerveHeatStep = 20;
     /// <summary>Each full 200 damage (tenths of a stock point) taken since the last check adds 1.</summary>
     public const int NerveDamageStep = 200;
     /// <summary>The most a stress level worsens a skill rating.</summary>

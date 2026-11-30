@@ -45,7 +45,7 @@ public partial class SmokeTests
             Check(tactical.UnitStatusIcons.All(icon => !icon.Visible), "an active mech on its feet shows no status glyph");
             await Capture("combat-unit-cards");
 
-            friends[0].AddHeat(35); friends[1].Prone = true; friends[1].StandUpRemaining = 5; friends[2].Fleeing = true; await Delay(.15);
+            friends[0].AddHeat(65); friends[1].Prone = true; friends[1].StandUpRemaining = 5; friends[2].Fleeing = true; await Delay(.15);
             void CheckIcon(int i, string name)
             {
                 var icon = tactical.UnitStatusIcons[i]; var status = CombatPaperdoll.StatusIcon(friends[i]);

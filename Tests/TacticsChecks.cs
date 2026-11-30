@@ -485,18 +485,18 @@ internal static class TacticsChecks
         CombatSimulation Pair(Vector2 foeAt, out CombatUnit first, out CombatUnit second, out CombatUnit foe)
         {
             first = Enemy("wolverine", new(-60, 0), number: 1); second = Enemy("wolverine", new(60, 0), number: 2); foe = Friend("awesome", foeAt);
-            first.HeatLimit = second.HeatLimit = CombatRules.MaxHeatLimit; foe.HeatLimit = 25;
+            first.HeatLimit = second.HeatLimit = CombatRules.MaxHeatLimit; foe.HeatLimit = 50;
             return Battle(first, second, foe);
         }
         var steady = Pair(new(0, -600), out var one, out var two, out var mark);
         steady.Advance(.05);
-        check(one.HeatLimit == CombatRules.DefaultHeatLimit && two.HeatLimit == CombatRules.DefaultHeatLimit && mark.HeatLimit == 25,
-            "an AI mech's heat limit is 10 in an even fight, and a company mech's own setting is left alone");
+        check(one.HeatLimit == CombatRules.DefaultHeatLimit && two.HeatLimit == CombatRules.DefaultHeatLimit && mark.HeatLimit == 50,
+            "an AI mech's heat limit is 20 in an even fight, and a company mech's own setting is left alone");
 
         one.Stress = StressLevel.Stressed; steady.Advance(.5);
-        one.AddHeat(8 - one.Heat); steady.Advance(.1);
+        one.AddHeat(16 - one.Heat); steady.Advance(.1);
         check(one.PullingBack && one.HeatLimit == CombatRules.RecoveryHeatLimit && one.Movement == MovementMode.Run,
-            "pulling back, it drops its heat limit to 6 and still runs while cooler than 10");
+            "pulling back, it drops its heat limit to 12 and still runs while cooler than 20");
 
         var finishing = Pair(new(0, -600), out var hunter, out _, out var wounded);
         wounded.Locations[MechLocation.LeftArm].Armor = 0;
@@ -506,16 +506,16 @@ internal static class TacticsChecks
         stripped.Locations[MechLocation.LeftArm].Armor = 0;
         far.Advance(.05);
         check(close && far.Detected(CombatSide.Enemy, stripped.Id) && !far.DetailsVisible(CombatSide.Enemy, stripped.Id) && distant.HeatLimit == CombatRules.DefaultHeatLimit,
-            "a focus target seen in detail with a location stripped of armor raises the limit to 14; one only identified does not");
+            "a focus target seen in detail with a location stripped of armor raises the limit to 28; one only identified does not");
 
         var last = Pair(new(0, -600), out var survivor, out var lost, out _);
         Destroy(lost, MechLocation.CenterTorso); last.Advance(.05);
-        check(survivor.HeatLimit == CombatRules.FinishingHeatLimit, "the last of its group runs hot at 14");
+        check(survivor.HeatLimit == CombatRules.FinishingHeatLimit, "the last of its group runs hot at 28");
 
         var odds = Battle([Enemy("griffin", new(0, 600)), .. Enumerable.Range(1, 4).Select(i => Friend("awesome", new(i * 100 - 250, -400), i))]);
         var runner = odds.Units[0]; Destroy(runner, MechLocation.LeftArm); odds.NerveRollOverride = () => 2; odds.NerveCheck(runner); odds.Advance(.05);
-        check(runner.Fleeing && runner.HeatLimit == CombatRules.RecoveryHeatLimit, "fleeing, it keeps its heat limit at 6");
-        check(steady.Events.Any(item => !item.Public && item.Text.Contains("sets its heat limit to 6")) && !steady.Events.Any(item => item.Public && item.Text.Contains("heat limit")),
+        check(runner.Fleeing && runner.HeatLimit == CombatRules.RecoveryHeatLimit, "fleeing, it keeps its heat limit at 12");
+        check(steady.Events.Any(item => !item.Public && item.Text.Contains("sets its heat limit to 12")) && !steady.Events.Any(item => item.Public && item.Text.Contains("heat limit")),
             "heat limit changes are noted in the debug log only");
     }
 

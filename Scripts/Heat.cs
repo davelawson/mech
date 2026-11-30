@@ -2,19 +2,19 @@ namespace Mech;
 
 public static partial class CombatRules
 {
-    public const double WarmHeat = 10, HotHeat = 20, ShutdownHeat = 30;
+    public const double WarmHeat = 20, HotHeat = 40, ShutdownHeat = 60;
     /// <summary>Heat spoils aim from <see cref="WarmHeat"/> and slows a mech from this; both worsen evenly up to shutdown heat.</summary>
-    public const double SlowingHeat = 8;
+    public const double SlowingHeat = 16;
     public const double MaxHeatAimModifier = 4, MaxHeatSlowdown = .8;
     /// <summary>How far heat stands from <paramref name="start"/> (0) to shutdown heat (1). Only a mech in flight passes it and still fights.</summary>
     internal static double HeatShare(double heat, double start) => Math.Clamp((heat - start) / (ShutdownHeat - start), 0, 1);
     public const double HeatClockSeconds = 10;
     /// <summary>Each this many heat points between a mech and the ambient temperature move 1 heat per heat clock.</summary>
-    public const double AmbientExchangeDifference = 5;
+    public const double AmbientExchangeDifference = 10;
     /// <summary>Heat per second from travelling at walking speed, and above the unheated walking limit.</summary>
     public const double WalkingHeatRate = 1 / HeatClockSeconds, RunningHeatRate = 2 / HeatClockSeconds;
     /// <summary>Every mech starts each battle with this heat limit, and an AI mech in an even fight keeps it.</summary>
-    public const int DefaultHeatLimit = 10, MaxHeatLimit = 30;
+    public const int DefaultHeatLimit = 20, MaxHeatLimit = 60;
     public static int ClampHeatLimit(int limit) => Math.Clamp(limit, 0, MaxHeatLimit);
     /// <summary>Ammo economy runs in whole steps from 0 (fire freely) to 10 (only shots with no net penalty).</summary>
     public const int MaxAmmoEconomy = 10;
@@ -35,7 +35,7 @@ public sealed partial class CombatUnit
 {
     public double Heat { get; private set; }
     private int _heatLimit = CombatRules.DefaultHeatLimit;
-    /// <summary>Whole heat 0–30: weapons are held once heat rises above it.</summary>
+    /// <summary>Whole heat 0–60: weapons are held once heat rises above it.</summary>
     public int HeatLimit { get => _heatLimit; set => _heatLimit = CombatRules.ClampHeatLimit(value); }
     private int _ammoEconomy;
     /// <summary>Whole steps 0–10: how sparingly ammo-fed weapons fire. See <see cref="CombatRules.AmmoAllowance"/>.</summary>

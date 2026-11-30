@@ -1411,6 +1411,6 @@ public partial class CombatScreen : Control
         + $"Cooling {unit.CoolingRate:0.00} heat/s · {unit.EffectiveHeatSinks}/{unit.Spec.HeatSinks} {DefinitionText.HeatSinks(unit.Spec.HeatSinkType)} sinks"
         + (unit.Climate is { } climate ? $" × {climate.EfficiencyText}"
             + $"\nAmbient {climate.Ambient:0} · {(unit.AmbientHeatRate >= 0 ? "+" : "−")}{Math.Abs(unit.AmbientHeatRate):0.00} heat/s" : "")
-        + (unit.Shutdown && !unit.Defeated ? "\nAutomatic restart below 10 heat" : "");
+        + (unit.Shutdown && !unit.Defeated ? $"\nAutomatic restart below {CombatRules.WarmHeat:0} heat" : "");
 
 }

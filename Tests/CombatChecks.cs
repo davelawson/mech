@@ -223,7 +223,7 @@ internal static partial class CombatChecks
         check(Math.Abs(Kmh(f.DesiredSpeed) - 10) < .01f, "the desired speed is at least 10 km/h");
         sim.Execute(new SpeedCommand([f.Id], 500));
         check(Math.Abs(f.DesiredSpeed - f.UnheatedRunningSpeed) < .001f && f.Movement == MovementMode.Run, "the desired speed is capped at the running speed");
-        f.AddHeat(CombatRules.HotHeat + 1);
+        f.AddHeat(CombatRules.HotHeat + 2);
         check(Math.Abs(f.Speed - f.UnheatedRunningSpeed * f.HeatSpeedMultiplier) < .001f && f.HeatSpeedMultiplier is > .5f and < .6f, "a hot mech's lower running speed caps its desired speed");
         f.Movement = MovementMode.Walk;
         check(Math.Abs(f.DesiredSpeed - f.CurrentWalkingSpeed) < .001f && f.Movement == MovementMode.Walk, "Walk sets the current walking speed");
@@ -287,7 +287,7 @@ internal static partial class CombatChecks
         foreach (var weapon in f.Weapons) weapon.Enabled = true;
 
         Place(200);
-        f.AddHeat(CombatRules.WarmHeat + 5);
+        f.AddHeat(CombatRules.WarmHeat + 10);
         check(f.HeatAimModifier == 1 && sim.TerrainPenalty(f, e, gun) > 0 && !Chosen(gun),
             "the shooter's own heat counts against full economy");
         sim.Execute(new AmmoEconomyCommand([f.Id], 0));

@@ -21,7 +21,7 @@ public static partial class CombatRules
     public const double EngineHeatPerLevel = 5;
     public const float GyroSpeedLossPerLevel = .25f, HipSpeedMultiplier = .5f, LegActuatorSpeedLoss = .1f;
     /// <summary>A damaged Life Support injures the MechWarrior once the mech's heat reaches this.</summary>
-    public const double LifeSupportInjuryHeat = 15;
+    public const double LifeSupportInjuryHeat = 30;
     public const double AmmoExplosionChance = .5;
     /// <summary>An explosion deals this share of the bin's remaining shots × stock damage per shot.</summary>
     public const double AmmoExplosionFraction = .5;

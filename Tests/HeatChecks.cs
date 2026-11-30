@@ -41,7 +41,7 @@ internal static partial class CombatChecks
     {
         var sim = HeatFixture([HeatGun("test", 7, 1)]);
         var f = Friendly(sim); var e = Enemy(sim); e.Firing = FiringMode.HoldFire;
-        check(sim.Units.All(unit => unit.Heat == 0 && unit.HeatLimit == CombatRules.DefaultHeatLimit), "both sides deploy cold with a heat limit of 10");
+        check(sim.Units.All(unit => unit.Heat == 0 && unit.HeatLimit == CombatRules.DefaultHeatLimit), "both sides deploy cold with a heat limit of 20");
         sim.Paused = false; sim.Advance(.05);
         check(f.Heat == 7 && f.ShotsFired == 1 && e.Heat == 0, "weapon adds stock heat immediately on discharge");
         sim.Paused = true; sim.Advance(20);
@@ -87,17 +87,17 @@ internal static partial class CombatChecks
         sim = HeatFixture([HeatGun("test", 0, 1)], gunnery: 4); f = Friendly(sim); e = Enemy(sim); e.Position = new(CombatRules.PointBlankRange, 0);
         var speed = f.WalkingSpeed; var acceleration = f.Acceleration; var chance = CombatSimulation.HitChance(f, e, f.Weapons[0]);
         check(Math.Abs(chance - 26d / 36) < 1e-6 && !CombatScreen.HeatReadout(f).Contains("To hit"), "a cool mech has no heat penalties, in play or in its readout");
-        foreach (var (heat, band, lost, modifier) in new[] { (8d, "Cool", 0d, 0d), (9, "Cool", .8 / 22, 0), (10, "Warm", 1.6 / 22, 0), (12.5, "Warm", 3.6 / 22, .5),
-            (19, "Warm", .4, 1.8), (20, "Hot", 9.6 / 22, 2), (29.5, "Hot", 17.2 / 22, 3.9) })
+        foreach (var (heat, band, lost, modifier) in new[] { (16d, "Cool", 0d, 0d), (18, "Cool", .8 / 22, 0), (20, "Warm", 1.6 / 22, 0), (25, "Warm", 3.6 / 22, .5),
+            (38, "Warm", .4, 1.8), (40, "Hot", 9.6 / 22, 2), (59, "Hot", 17.2 / 22, 3.9) })
         {
             f.AddHeat(heat - f.Heat);
             check(f.HeatBand == band && Math.Abs(f.WalkingSpeed - speed * (1 - lost)) < .0001 && Math.Abs(f.HeatAimModifier - modifier) < 1e-6
                 && Math.Abs(CombatSimulation.HitChance(f, e, f.Weapons[0]) - CombatRules.RollChance(6 + modifier)) < 1e-6,
                 $"{heat} heat takes {lost:P1} off a mech's speed and adds {modifier} to its target number");
         }
-        f.AddHeat(19 - f.Heat);
+        f.AddHeat(38 - f.Heat);
         check(CombatScreen.HeatReadout(f).Contains("Speed −40% · To hit +1.8\n"), $"the heat readout gives heat's effect on speed and aim: {CombatScreen.HeatReadout(f)}");
-        f.Airborne = true; f.AddHeat(45);
+        f.Airborne = true; f.AddHeat(75 - f.Heat);
         check(!f.Shutdown && f.HeatAimModifier == 4 && Math.Abs(f.HeatSpeedMultiplier - .2f) < 1e-6, "in flight past shutdown heat the penalties stay at their most");
         f.Airborne = false;
         check(f.Acceleration == acceleration, "heat speed limits preserve authored acceleration and braking");
@@ -106,34 +106,42 @@ internal static partial class CombatChecks
     private static void CheckClimate(Action<bool, string> check)
     {
         static bool Near(double actual, double expected) => Math.Abs(actual - expected) < 1e-6;
-        // One heat per heat clock for every five points between the mech and the ambient temperature.
-        foreach (var (biome, ambient, efficiency) in new[] { (Biome.Valley, 10d, 1d), (Biome.Arctic, -20d, 1.5), (Biome.Lunar, -50d, .25),
-            (Biome.Highlands, 0d, .75), (Biome.Desert, 20d, .85), (Biome.Tropical, 15d, .8), (Biome.Grassland, 10d, 1.1),
-            (Biome.Archipelago, 5d, 1.2), (Biome.Volcanic, 30d, .8), (Biome.Toxic, 15d, .6) })
+        // One heat per heat clock for every ten points between the mech and the ambient temperature.
+        foreach (var (biome, ambient, efficiency) in new[] { (Biome.Valley, 20d, 1d), (Biome.Arctic, -40d, 1.5), (Biome.Lunar, -100d, .25),
+            (Biome.Highlands, 0d, .75), (Biome.Desert, 40d, .85), (Biome.Tropical, 30d, .8), (Biome.Grassland, 20d, 1.1),
+            (Biome.Archipelago, 10d, 1.2), (Biome.Volcanic, 60d, .8), (Biome.Toxic, 30d, .6) })
         {
             var sim = HeatFixture([HeatGun("test", 0, 1)], 10, biome: biome); var f = Friendly(sim);
             check(Biomes.Spec(biome).Ambient == ambient && Biomes.Spec(biome).CoolingEfficiency == efficiency, $"{biome} has the agreed climate");
-            check(Near(f.AmbientHeatRate, ambient / 50) && Near(f.CoolingRate, efficiency), $"{biome} exchanges ambient heat at mech heat 0 and scales sinks by efficiency");
+            check(Near(f.AmbientHeatRate, ambient / 100) && Near(f.CoolingRate, efficiency), $"{biome} exchanges ambient heat at mech heat 0 and scales sinks by efficiency");
             f.AddHeat(20);
-            check(Near(f.AmbientHeatRate, (ambient - 20) / 50), $"{biome} ambient exchange is proportional to the temperature difference");
+            check(Near(f.AmbientHeatRate, (ambient - 20) / 100), $"{biome} ambient exchange is proportional to the temperature difference");
             var sinkless = Friendly(HeatFixture([HeatGun("test", 0, 1)], 0, biome: biome)); sinkless.AddHeat(20);
             check(Near(sinkless.AmbientHeatRate, f.AmbientHeatRate) && sinkless.CoolingRate == 0, $"{biome} cooling efficiency does not change ambient exchange");
         }
         // Ten single sinks shed 1 heat/s, outpacing the valley's 0.2 heat/s pull at zero heat; without sinks a mech warms toward ambient.
-        foreach (var (sinks, settled) in new[] { (10, 0d), (1, 5d), (0, 10d) })
+        foreach (var (sinks, settled) in new[] { (10, 0d), (2, 0d), (1, 10d), (0, 20d) })
         {
             var valley = HeatFixture([HeatGun("test", 0, 1)], sinks, biome: Biome.Valley);
             foreach (var unit in valley.Units) unit.Firing = FiringMode.HoldFire;
-            valley.Paused = false; valley.Advance(900);
+            valley.Paused = false; valley.Advance(1800);
             check(Math.Abs(Friendly(valley).Heat - settled) < .01, $"valley mechs with {sinks} single sinks settle at {settled} heat: {Friendly(valley).Heat:0.000}");
+        }
+        // The harshest biome still lets a stock ten-sink mech cool below its default limit, so it can fire and restart.
+        foreach (var biome in Biomes.All.Select(spec => spec.Biome))
+        {
+            var idle = HeatFixture([HeatGun("test", 0, 1)], 10, biome: biome);
+            foreach (var unit in idle.Units) unit.Firing = FiringMode.HoldFire;
+            Friendly(idle).AddHeat(CombatRules.ShutdownHeat); idle.Paused = false; idle.Advance(600);
+            check(!Friendly(idle).Shutdown && Friendly(idle).Heat < 1, $"{biome} lets a mech with ten single sinks restart and cool off: {Friendly(idle).Heat:0.000}");
         }
         var lunar = HeatFixture([HeatGun("test", 7, 1)], 10, biome: Biome.Lunar);
         var cold = Friendly(lunar); Enemy(lunar).Firing = FiringMode.HoldFire;
         lunar.Paused = false; lunar.Advance(.05);
         check(cold.Heat == 7 && cold.ShotsFired == 1, "climate leaves weapon heat at its stock value");
-        // About 0.25 from quarter-efficiency sinks plus 1.14 from the −50 ambient over the first second.
+        // About 0.25 from quarter-efficiency sinks plus 1.07 from the −100 ambient over the first second.
         cold.Firing = FiringMode.HoldFire; lunar.Advance(1);
-        check(cold.Heat is > 5.58 and < 5.65, $"lunar sinks and ambient cool together: {cold.Heat:0.000}");
+        check(cold.Heat is > 5.66 and < 5.72, $"lunar sinks and ambient cool together: {cold.Heat:0.000}");
         lunar.Advance(60);
         check(cold.Heat == 0, "heat never falls below zero, even in a sub-zero climate");
         var flat = Friendly(HeatFixture([HeatGun("test", 0, 1)], 10));
@@ -153,7 +161,7 @@ internal static partial class CombatChecks
         check(Ids().Count() == 1, "a limit of 0 fires one weapon from cold");
         f.AddHeat(.1);
         check(!Ids().Any(), "any heat above the limit holds fire until it dissipates");
-        f.HeatLimit = 40; check(f.HeatLimit == CombatRules.MaxHeatLimit, "the limit is capped at the shutdown threshold");
+        f.HeatLimit = 70; check(f.HeatLimit == CombatRules.MaxHeatLimit, "the limit is capped at the shutdown threshold");
         f.HeatLimit = -3; check(f.HeatLimit == 0, "the limit never falls below zero");
         f.HeatLimit = 20; f.AddHeat(19.9);
         check(Ids().Count() == 1, "heat exactly at the limit still fires once");
@@ -205,8 +213,8 @@ internal static partial class CombatChecks
         {
             var weapons = Enumerable.Range(0, 8).Select(index => HeatGun($"gun-{index}", random.Next(0, 13), random.Next(1, 21))).ToArray();
             sim = HeatFixture(weapons); f = Friendly(sim); e = Enemy(sim);
-            f.HeatLimit = random.Next(0, 31);
-            f.AddHeat(random.Next(0, 62) / 2d);
+            f.HeatLimit = random.Next(0, CombatRules.MaxHeatLimit + 1);
+            f.AddHeat(random.Next(0, 122) / 2d);
             var order = sim.HeatOrderedCandidates(f, e, null);
             var ratios = order.Select(shot => shot.Weapon.Spec.Heat == 0 ? double.PositiveInfinity : (double)shot.Weapon.Damage / shot.Weapon.Spec.Heat).ToArray();
             consistent &= ratios.Zip(ratios.Skip(1)).All(pair => pair.First >= pair.Second - 1e-9);
@@ -260,7 +268,7 @@ internal static partial class CombatChecks
         e.Position = new(60, 600); Equivalent("front aim rotates outside firing arc");
         e.Position = new(6000, 0); rear.Position = new(-6000, 0); Equivalent("no detected target");
         e.Position = new(60, 0); rear.Position = new(-60, 0);
-        f.AddHeat(30); Equivalent("thermal shutdown");
+        f.AddHeat(60); Equivalent("thermal shutdown");
         f.AddHeat(-f.Heat); sim.RefreshDetection();
         f.ApplyDamage(MechLocation.RightArm, 10000); Equivalent("lost weapon mount");
 
@@ -289,7 +297,7 @@ internal static partial class CombatChecks
     {
         var sim = HeatFixture([HeatGun("free", 0, 1)], 10); var f = Friendly(sim); var e = Enemy(sim);
         foreach (var unit in sim.Units) unit.Firing = FiringMode.HoldFire;
-        f.Facing = Vector2.Left; f.CurrentSpeed = 30; f.Moving = true; f.AddHeat(35); sim.RefreshDetection();
+        f.Facing = Vector2.Left; f.CurrentSpeed = 30; f.Moving = true; f.AddHeat(CombatRules.ShutdownHeat - .5); check(!f.Shutdown, "a mech keeps fighting just below 60 heat"); f.AddHeat(5.5); sim.RefreshDetection();
         check(f.Shutdown && f.Status == CombatStatus.Shutdown && !f.Active && !f.Defeated
             && f.CurrentSpeed == 0 && !f.Moving && f.WalkingSpeed == 0, "shutdown stops travel and is distinct from physical defeat");
         check(!sim.Detected(f.Side, e.Id) && sim.Detected(e.Side, f.Id), "shutdown removes sensor contribution but remains detectable and targetable");
@@ -298,29 +306,29 @@ internal static partial class CombatChecks
         e.Firing = FiringMode.HoldFire;
         sim.Move([f.Id], new Vector2(-300, 0));
         check(f.Order == CombatOrder.Move && f.Destination == new Vector2(-300, 0), "shutdown accepts queued movement orders");
-        sim.Paused = false; sim.Advance(24.9);
-        check(f.Shutdown && f.Position == Vector2.Zero && f.Heat > 10 && sim.Outcome == CombatOutcome.Ongoing, "shutdown persists above restart threshold without counting as defeat");
+        sim.Paused = false; sim.Advance(44.9);
+        check(f.Shutdown && f.Position == Vector2.Zero && f.Heat > 20 && sim.Outcome == CombatOutcome.Ongoing, "shutdown persists above restart threshold without counting as defeat");
         sim.Advance(.2);
-        check(f.Active && f.Heat < 10 && f.Position != Vector2.Zero && f.Order == CombatOrder.Move, "automatic restart below ten resumes retained movement");
+        check(f.Active && f.Heat < 20 && f.Position != Vector2.Zero && f.Order == CombatOrder.Move, "automatic restart below twenty resumes retained movement");
 
         sim = HeatFixture([HeatGun("free", 0, 1)], 10); f = Friendly(sim);
         foreach (var unit in sim.Units) unit.Firing = FiringMode.HoldFire;
-        f.AddHeat(35); sim.Paused = false; sim.Advance(25);
-        check(f.Heat == 10 && f.Shutdown, "exactly ten heat does not restart due to numerical drift");
+        f.AddHeat(65); sim.Paused = false; sim.Advance(45);
+        check(f.Heat == 20 && f.Shutdown, "exactly twenty heat does not restart due to numerical drift");
         sim.Advance(.05);
-        check(f.Active && Math.Abs(f.Heat - 9.95) < .000001, "restart occurs on the first step strictly below ten");
+        check(f.Active && Math.Abs(f.Heat - 19.95) < .000001, "restart occurs on the first step strictly below twenty");
 
         sim = HeatFixture([HeatGun("free", 0, 1)], 10);
-        foreach (var unit in sim.Units) { unit.AddHeat(40); unit.Firing = FiringMode.HoldFire; }
+        foreach (var unit in sim.Units) { unit.AddHeat(70); unit.Firing = FiringMode.HoldFire; }
         f = Friendly(sim); f.AddHeat(15); sim.Paused = false; sim.Advance(1);
-        check(sim.Outcome == CombatOutcome.Ongoing && f.Heat > 53.9 && sim.Units.All(unit => unit.Shutdown), "both sides can shut down without a draw and excess heat extends cooling");
+        check(sim.Outcome == CombatOutcome.Ongoing && f.Heat > 83.9 && sim.Units.All(unit => unit.Shutdown), "both sides can shut down without a draw and excess heat extends cooling");
         f.ApplyDamage(MechLocation.CenterTorso, 1000); sim.Advance(.05 + CombatRules.WindDownSeconds);
         check(sim.Outcome == CombatOutcome.Defeat && f.Status == CombatStatus.Destroyed, "physical defeat still ends combat during a thermal shutdown");
 
         sim = Battle(2); sim.EnemyAiEnabled = false;
         foreach (var unit in sim.Units) unit.Firing = FiringMode.HoldFire;
         var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
-        friends[0].AddHeat(35); sim.Follow([friends[1].Id], friends[0].Id);
+        friends[0].AddHeat(CombatRules.ShutdownHeat + 5); sim.Follow([friends[1].Id], friends[0].Id);
         sim.Paused = false; sim.Advance(.05);
         check(friends[1].Order == CombatOrder.Follow && friends[1].FollowTarget == friends[0].Id, "temporary shutdown preserves Follow leaders and orders");
     }
@@ -335,10 +343,10 @@ internal static partial class CombatChecks
             var f = Friendly(sim); var e = Enemy(sim);
             f.Weapons[^1].Enabled = false;
             foreach (var weapon in e.Weapons.Take(4)) weapon.Enabled = false;
-            e.HeatLimit = 30; e.AddHeat(28);
+            e.HeatLimit = 60; e.AddHeat(58);
             var shots = new List<CombatShot>(); sim.ShotFired += shots.Add;
             sim.Paused = false; sim.Advance(.05);
-            check(f.ShotsFired == 4 && e.ShotsFired == 1 && e.Heat == 36 && e.Shutdown && f.Heat == 12,
+            check(f.ShotsFired == 4 && e.ShotsFired == 1 && e.Heat == 66 && e.Shutdown && f.Heat == 12,
                 $"four flamers stack eight heat above shutdown while preserving simultaneous return fire, reversed={reverse}");
             check(shots.Where(shot => shot.AttackerId == f.Id).All(shot => shot.Hit && shot.Damage == 20 && shot.TargetHeat == 2), "flamers retain ordinary damage and heat through armor");
         }
@@ -355,14 +363,14 @@ internal static partial class CombatChecks
             var control = HeatFixture([HeatGun("a", 0, 1), HeatGun("b", 0, 1)], seed: seed, gunnery: 4);
             foreach (var battle in new[] { heated, control })
             {
-                Friendly(battle).AddHeat(9); Friendly(battle).HeatLimit = 30;
+                Friendly(battle).AddHeat(19); Friendly(battle).HeatLimit = 30;
                 Enemy(battle).Firing = FiringMode.HoldFire;
                 battle.Paused = false; battle.Advance(.05);
             }
-            snapshotAccuracy &= Friendly(heated).Heat == 21 && Friendly(heated).ShotsFired == 2
+            snapshotAccuracy &= Friendly(heated).Heat == 31 && Friendly(heated).ShotsFired == 2
                 && Friendly(heated).Hits == Friendly(control).Hits;
         }
-        check(snapshotAccuracy, "crossing both penalty bands in one volley preserves start-of-exchange accuracy for every shot");
+        check(snapshotAccuracy, "crossing into the penalties in one volley preserves start-of-exchange accuracy for every shot");
 
         var a = HeatFixture([HeatGun("hot", 12, 1), HeatGun("warm", 7, 1)], 10);
         var b = HeatFixture([HeatGun("hot", 12, 1), HeatGun("warm", 7, 1)], 10);

@@ -58,7 +58,7 @@ public static partial class CombatRules
     public const float FireSupportStandoff = 100;
     /// <summary>An AI mech's heat limit: normally the default, higher when finishing a target or fighting alone, lower while it pulls
     /// back or flees.</summary>
-    public const int FinishingHeatLimit = 14, RecoveryHeatLimit = 6;
+    public const int FinishingHeatLimit = 28, RecoveryHeatLimit = 12;
     /// <summary>An AI mech's ammo economy once its most-spent ammunition kind falls below half, then a fifth, of its full load.</summary>
     public const int LowAmmoEconomy = 4, ScarceAmmoEconomy = 8;
     public const float LowAmmoShare = .5f, ScarceAmmoShare = .2f;
