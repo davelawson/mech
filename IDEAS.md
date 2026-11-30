@@ -89,7 +89,6 @@ Right clicking shouldn't go back
 - animation for mech falling over
 - Improve terrain features
 - animate flowing water: moving river surfaces, ripples and foam
-- rivers that rise inside the map, from springs or lakes
 - make it more visible while capturing objectives
 - damage to the terrain should accumulate for a while, resulting in the battlefield looking scarred after long fights
 - jumping over rocks makes weird
