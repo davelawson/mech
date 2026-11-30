@@ -43,6 +43,7 @@ public partial class CombatControlsPanel : PanelContainer
             ("Right-click enemy", "Set it as the priority target"),
             ("Right-click friendly", "Follow it"),
             ("Alt / Ctrl+right-click", "The same, also setting Walk / Run"),
+            ("Shift+right-click", "Queue a Move or Follow behind the other orders (up to 20 waiting)"),
             ("Z", "Stop and clear orders"),
             ("J, then right-click", "Jump to the ground point, within each mech's range circle (Escape cancels)"),
             ("Clear priority target", "Sidebar button: drop the selection's priority target"),

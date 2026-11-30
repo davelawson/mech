@@ -11,7 +11,7 @@ public partial class SmokeTests
         var at = field.GlobalPosition + field.Size / 2;
         var commands = 0;
         var lastGround = Vector2.Zero;
-        void OnCommand(Vector2 ground, string? target, MovementMode? mode) { commands++; lastGround = ground; }
+        void OnCommand(Vector2 ground, string? target, MovementMode? mode, bool queue) { commands++; lastGround = ground; }
         field.CommandRequested += OnCommand;
         // Manually step keyboard navigation so speed assertions do not depend on frame timing.
         field.SetProcess(false);

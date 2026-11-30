@@ -746,17 +746,28 @@ public sealed partial class CombatSimulation
     public void Move(IEnumerable<string> ids, Vector2 destination)
     {
         var group = ids.Distinct().Select(Unit).Where(item => !item.Defeated).ToArray();
+        var goals = SeparateGoals(group, destination, unit => unit.Position);
+        for (var i = 0; i < group.Length; i++)
+        {
+            group[i].Route = Array.Empty<Vector2>(); group[i].Destination = goals[i]; group[i].Order = CombatOrder.Move;
+            group[i].AttackTarget = group[i].FollowTarget = null; group[i].QueuedOrders = [];
+        }
+    }
+    /// <summary>A spot for each unit around a destination, reachable from where <paramref name="start"/> puts it.</summary>
+    private List<Vector2> SeparateGoals(CombatUnit[] group, Vector2 destination, Func<CombatUnit, Vector2> start)
+    {
         var assigned = new List<Vector2>();
         for (var i = 0; i < group.Length; i++)
         {
             // Reserve separate destinations even when the clicked point is against a boundary.
+            var from = start(group[i]);
             var offset = new Vector2((i % 2 - (group.Length > 1 ? .5f : 0)) * 36, i / 2 * 36);
-            var goal = Terrain.ReachableDestination(group[i].Position, destination + offset);
+            var goal = Terrain.ReachableDestination(from, destination + offset);
             for (var attempt = 0; assigned.Any(point => point.DistanceTo(goal) < CombatRules.UnitRadius * 2.1f) && attempt < 100; attempt++)
-                goal = Terrain.ReachableDestination(group[i].Position, destination + Vector2.FromAngle(attempt * 2.4f) * (30 + attempt * 2.25f));
-            group[i].Route = Array.Empty<Vector2>(); assigned.Add(goal); group[i].Destination = goal; group[i].Order = CombatOrder.Move;
-            group[i].AttackTarget = group[i].FollowTarget = null;
+                goal = Terrain.ReachableDestination(from, destination + Vector2.FromAngle(attempt * 2.4f) * (30 + attempt * 2.25f));
+            assigned.Add(goal);
         }
+        return assigned;
     }
     public void Attack(IEnumerable<string> ids, string targetId)
     {
@@ -770,8 +781,8 @@ public sealed partial class CombatSimulation
         if (target.Defeated) return;
         foreach (var unit in ids.Distinct().Select(Unit).Where(item => !item.Defeated && item.Side == target.Side && item != target))
         {
-            unit.Order = CombatOrder.Follow; unit.FollowTarget = targetId; unit.AttackTarget = null;
-            unit.Route = Array.Empty<Vector2>();
+            unit.Order = CombatOrder.Follow; unit.FollowTarget = targetId; unit.AttackTarget = null; unit.FollowQueued = false;
+            unit.Route = Array.Empty<Vector2>(); unit.QueuedOrders = [];
         }
     }
     public void SetPriority(IEnumerable<string> ids, string? targetId)
@@ -789,7 +800,7 @@ public sealed partial class CombatSimulation
         foreach (var unit in ids.Distinct().Select(Unit).Where(item => !item.Defeated))
         {
             unit.Order = CombatOrder.Hold; unit.AttackTarget = unit.FollowTarget = null;
-            unit.Destination = unit.Position; unit.Route = Array.Empty<Vector2>();
+            unit.Destination = unit.Position; unit.Route = Array.Empty<Vector2>(); unit.QueuedOrders = [];
         }
     }
     /// <summary>Ends the battle early: a victory when <see cref="OnlyFleeingLeft"/>, otherwise decided for neither side.</summary>
@@ -820,6 +831,7 @@ public sealed partial class CombatSimulation
             if (TakeAndHold is not null) UpdateTakeAndHoldAi(); else if (Patrol is not null) UpdatePatrolAi(); else UpdateAi();
             UpdateTactics();
         }
+        ForgetDefeated();
         StopInvalidFollows();
         foreach (var unit in Units) { unit.Moving = unit.TorsoTurning = false; unit.AngularVelocity = 0; }
         foreach (var unit in Units.Where(item => item.Airborne)) AdvanceJump(unit, delta);
@@ -1007,6 +1019,7 @@ public sealed partial class CombatSimulation
         if (Patrol is not null) UpdatePatrolObjectives();
         else if (TakeAndHold is not null) UpdateTakeAndHoldObjectives();
         else UpdateOutcome();
+        ForgetDefeated();
         if (Outcome != CombatOutcome.Ongoing) SettleFleeing();
     }
     private void UpdateOutcome()
@@ -1026,8 +1039,10 @@ public sealed partial class CombatSimulation
         is { } weapon && CombatRules.CountsTowardKnockdown(weapon.Spec.Kind);
     private void StopInvalidFollows()
     {
-        Hold(Units.Where(unit => !unit.Defeated && unit.Order == CombatOrder.Follow
-            && (unit.FollowTarget is null || Unit(unit.FollowTarget).Defeated)).Select(unit => unit.Id));
+        // A mech whose leader is lost goes on to its next queued order, if any.
+        foreach (var unit in Units.Where(unit => !unit.Defeated && unit.Order == CombatOrder.Follow
+            && (unit.FollowTarget is null || Unit(unit.FollowTarget).Defeated)))
+            if (!StartNextOrder(unit)) Hold([unit.Id]);
     }
     /// <summary>A standard battle's lances engage every enemy their side detects. Out of contact each advances on the centre line in
     /// its anchor's lane, taken as the advance begins, its members side by side; a member still chasing a lost contact's last known
@@ -1086,6 +1101,7 @@ public sealed partial class CombatSimulation
     {
         Vector2? goal = null;
         var reverse = false;
+        AdvanceQueue(unit);
         if (unit.Order == CombatOrder.Move) goal = unit.Destination;
         else if (unit.Order == CombatOrder.Follow && unit.FollowTarget is { } leaderId)
         {

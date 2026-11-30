@@ -151,6 +151,8 @@ internal static partial class CombatChecks
         CheckDamage(check);
         CheckNavigation(check);
         CheckFollowing(check);
+        CheckOrderQueue(check);
+        CheckDefeatedFocus(check);
         CheckLocomotion(check);
         CheckTorsoTwisting(check);
         CheckHeat(check);

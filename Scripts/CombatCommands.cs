@@ -40,14 +40,18 @@ public abstract record UnitCommand(string[] Units) : CombatCommand
     private protected static IEnumerable<string> Ids(CombatUnit[] units) => units.Select(unit => unit.Id);
 }
 
-public sealed record MoveCommand(string[] Units, Vector2 Destination) : UnitCommand(Units)
+/// <summary>Moves at once, replacing other orders, or queued behind them.</summary>
+public sealed record MoveCommand(string[] Units, Vector2 Destination, bool Queued = false) : UnitCommand(Units)
 {
-    private protected override void Apply(CombatSimulation simulation, CombatUnit[] units) => simulation.Move(Ids(units), Destination);
+    private protected override void Apply(CombatSimulation simulation, CombatUnit[] units)
+    { if (Queued) simulation.QueueMove(Ids(units), Destination); else simulation.Move(Ids(units), Destination); }
 }
 
-public sealed record FollowCommand(string[] Units, string Target) : UnitCommand(Units)
+/// <summary>Follows at once, replacing other orders, or queued behind them.</summary>
+public sealed record FollowCommand(string[] Units, string Target, bool Queued = false) : UnitCommand(Units)
 {
-    private protected override void Apply(CombatSimulation simulation, CombatUnit[] units) => simulation.Follow(Ids(units), Target);
+    private protected override void Apply(CombatSimulation simulation, CombatUnit[] units)
+    { if (Queued) simulation.QueueFollow(Ids(units), Target); else simulation.Follow(Ids(units), Target); }
 }
 
 public sealed record JumpCommand(string[] Units, Vector2 Point) : UnitCommand(Units)

@@ -92,6 +92,7 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | 1–4 / Shift+1–4 | Select / toggle a deployment slot |
 | Right-click ground / enemy / friendly | Move / set priority target / Follow |
 | Alt+right-click / Ctrl+right-click | The same, setting the selection to Walk / Run |
+| Shift+right-click ground / friendly | Queue a Move / Follow behind the selection's other orders |
 | Z | Stop the selection and clear its orders |
 | X / C | Set the desired speed to walk / run |
 | Drag / click the sidebar speed gauge | Set the selection's desired speed (10 km/h up to run speed) |

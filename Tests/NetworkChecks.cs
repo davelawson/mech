@@ -251,6 +251,7 @@ internal static class NetworkChecks
         var commands = new CombatCommand[]
         {
             new MoveCommand(["a", "b"], new Vector2(1.5f, -2.25f)), new MaintainRangeCommand(["a"], false), new FollowCommand(["a"], "b"),
+            new MoveCommand(["a"], new Vector2(5, 6), true), new FollowCommand(["a"], "b", true),
             new JumpCommand(["a"], new Vector2(3, 4)), new HoldCommand(["a"]), new PriorityCommand(["a"], null), new MovementCommand(["a"], MovementMode.Run),
             new FiringCommand(["a"], FiringMode.HoldFire), new HeatLimitCommand(["a"], 30), new DistanceCommand(["a"], 300),
             new WeaponCommand("a", 2, false), new PauseCommand(false), new DropSiteCommand(new Vector2(12, 2400)), new DropReadyCommand(true), new ForceDropCommand()
@@ -310,7 +311,8 @@ internal static class NetworkChecks
         "PathPlans", "PathFailed", "NextPathAt", "TacticalTarget", "TargetSince", "AiMove", "AiGoal", "AiRangeGoal", "AiReverse", "StrafeSign", "NextStrafeFlip", "PullingBack",
         "PulledBackAt", "Regrouping", "BreachesSeen", "LastShotAt", "LastHitAt", "LastAttackFrom", "LastAttackerId", "AiRole", "RecentDamage", "Routed", "FleeExit", "FleeRefuge", "FleeHeadway", "FleeDetours",
         // Service-history notes go only into the leader's mission report.
-        "AutoEjected", "KillLog", "Death", "InjuryCauses"];
+        // How the current Follow was ordered only steers when the leader goes on to the next queued order.
+        "FollowQueued", "AutoEjected", "KillLog", "Death", "InjuryCauses"];
     private static IEnumerable<string> Differences(CombatSimulation a, CombatSimulation b)
     {
         foreach (var name in new[] { nameof(CombatSimulation.Elapsed), nameof(CombatSimulation.Outcome), nameof(CombatSimulation.WindDownEnds), nameof(CombatSimulation.Paused) })

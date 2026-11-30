@@ -364,6 +364,10 @@ public partial class SmokeTests
         tactical.IssueCommand(new Vector2(0, 0), null);
         await Exchange(() => mine.All(id => battle.Unit(id).Order == CombatOrder.Move), "the joined player's orders reach the leader's battle", host);
         await Exchange(() => tactical.Simulation!.Units.Where(unit => mine.Contains(unit.Id)).All(unit => unit.Order == CombatOrder.Move), "the joined player sees their orders carried out", host);
+        tactical.IssueCommand(new Vector2(0, 300), null, queue: true);
+        await Exchange(() => mine.All(id => battle.Unit(id).QueuedOrders.Count == 1 && tactical.Simulation!.Unit(id).QueuedOrders.Count == 1)
+            && battle.Units.Where(unit => !mine.Contains(unit.Id)).All(unit => unit.QueuedOrders.Count == 0),
+            "the joined player's queued orders reach the leader and come back in its state, for their lance alone", host);
         tactical.OpenMenu(); await Frames();
         Check(tactical.EndButton.Disabled, "only the leader withdraws"); tactical.Resume(); await Frames();
         // The lightest enemy loses both legs, disabled but whole; the rest lose their center torso.

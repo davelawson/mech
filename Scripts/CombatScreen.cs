@@ -701,10 +701,11 @@ public partial class CombatScreen : Control
         _dropBounced = simulation.Drop?.Site(Slot).Bounced ?? 0; _dropNoticeSeconds = 0; _dropping = simulation.Drop is not null;
         Battlefield.GrabFocus(); RefreshDetails();
     }
-    /// <summary>A unit card: selects its mech, or, when that mech alone is already selected, carries the camera to it.</summary>
+    /// <summary>A unit card: selects its mech, or, when that mech alone is already selected, carries the camera to it.
+    /// Nothing for a mech that left the battlefield.</summary>
     public void PressUnitCard(string id, bool additive)
     {
-        if (Simulation is null) return;
+        if (Simulation is null || Simulation.Unit(id).OffField) return;
         if (!additive && Battlefield.InspectedEnemy is null && _selected.Count == 1 && _selected[0] == id) { Battlefield.GlideTo(Simulation.Unit(id).Position); return; }
         Battlefield.InspectedEnemy = null; SelectUnits([id], additive);
     }
@@ -773,16 +774,25 @@ public partial class CombatScreen : Control
     }
     public void SelectUnits(IReadOnlyList<string> ids, bool additive)
     {
+        // A mech that left the battlefield is never selected; choosing only such mechs changes nothing.
+        if (Simulation is not null && ids.Count > 0 && ids.All(id => Simulation.Unit(id).OffField)) return;
         if (!additive) _selected.Clear();
-        foreach (var id in ids)
+        foreach (var id in ids.Where(id => Simulation?.Unit(id).OffField == false))
         {
             // Every player sees the whole company, but selects and orders only their own lance.
-            if (Simulation is null || !Simulation.Commands(Slot, Simulation.Unit(id))) continue;
+            if (!Simulation!.Commands(Slot, Simulation.Unit(id))) continue;
             if (additive && _selected.Contains(id)) _selected.Remove(id); else if (!_selected.Contains(id)) _selected.Add(id);
         }
         Battlefield.Selection = _selected; SettingJump = false; RefreshDetails();
     }
-    public void IssueCommand(Vector2 ground, string? target, MovementMode? mode = null)
+    /// <summary>Deselects mechs that left the battlefield.</summary>
+    private void DropDeparted()
+    {
+        if (_selected.RemoveAll(id => Simulation!.Unit(id).OffField) == 0) return;
+        Battlefield.Selection = _selected; _ejectArmed = 0; if (_selected.Count == 0) SettingJump = false;
+    }
+    /// <param name="queue">Queues a Move or Follow behind the selection's other orders.</param>
+    public void IssueCommand(Vector2 ground, string? target, MovementMode? mode = null, bool queue = false)
     {
         if (Simulation is null || Modal != CombatModal.None || Simulation.Outcome != CombatOutcome.Ongoing || Simulation.Drop is not null) return;
         if (SettingJump)
@@ -796,8 +806,19 @@ public partial class CombatScreen : Control
         // An enemy becomes the priority target; players direct movement only with Move and Follow.
         if (target is not null && Simulation.Unit(target) is { Side: CombatSide.Enemy } enemy)
         { if (!enemy.Defeated) Order(new PriorityCommand([.. _selected], target)); }
-        else Order(target is null ? new MoveCommand([.. _selected], ground) : new FollowCommand([.. _selected], target));
+        else
+        {
+            if (queue) NoticeFullQueues();
+            Order(target is null ? new MoveCommand([.. _selected], ground, queue) : new FollowCommand([.. _selected], target, queue));
+        }
         RefreshDetails();
+    }
+    private void NoticeFullQueues()
+    {
+        var full = _selected.Select(Simulation!.Unit).Where(unit => !unit.Defeated && unit.OrderQueueFull).Select(unit => unit.Warrior.Callsign).ToArray();
+        if (full.Length == 0) return;
+        Notify($"Order queue full ({CombatRules.OrderQueueLimit}): {string.Join(", ", full)}");
+        SoundPlayer.For(this)?.Play(Cue.UiError);
     }
     /// <summary>Sends a command as the local player, then shows its effect.</summary>
     private void Send(CombatCommand command)
@@ -1204,7 +1225,7 @@ public partial class CombatScreen : Control
         {
             var slot = (int)code - (int)Key.Key1;
             var unit = OwnUnits.ElementAtOrDefault(slot);
-            if (unit is not null)
+            if (unit is { OffField: false })
             {
                 Battlefield.CancelDrag(); Battlefield.InspectedEnemy = null;
                 SelectUnits([unit.Id], key.ShiftPressed);
@@ -1238,6 +1259,7 @@ public partial class CombatScreen : Control
         if (!Visible || Simulation is null || Modal is CombatModal.ForceSelection or CombatModal.Results) return;
         if (Modal == CombatModal.None) Simulation.Advance(delta);
         if (Simulation.Outcome != CombatOutcome.Ongoing) { ShowResults(); return; }
+        if (_selected.Any(id => Simulation.Unit(id).OffField)) RefreshDetails();
         SoundHeatAlarm(delta);
         _uiElapsed += delta; _flashClock += delta;
         if (_ejectArmed > 0 && (_ejectArmed -= delta) <= 0) { _ejectArmed = 0; RefreshDetails(); }
@@ -1259,6 +1281,7 @@ public partial class CombatScreen : Control
     private void RefreshDetails()
     {
         if (Simulation is null) return;
+        DropDeparted();
         RefreshSurrender(); RefreshDrop();
         // Overlays that change size or appear move what lies below them.
         var relayout = RefreshContacts();

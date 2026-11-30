@@ -255,6 +255,7 @@ public sealed partial class CombatSimulation
             unit.Surrendered = true; unit.Fleeing = false;
             unit.Moving = false; unit.CurrentSpeed = unit.AngularVelocity = 0; unit.Order = CombatOrder.Hold;
             unit.AttackTarget = unit.FollowTarget = unit.CurrentTarget = unit.CurrentRearTarget = null;
+            ForgetDefeated();
             Note(unit, "surrender accepted · pilot taken hostage");
             Highlight(unit, $"{Name(unit)}'s surrender was accepted: {unit.Warrior.Callsign} was taken hostage.");
             return;
@@ -264,7 +265,13 @@ public sealed partial class CombatSimulation
     }
 
     /// <summary>A player's Eject order.</summary>
-    internal void EjectOrdered(CombatUnit unit) { if (!unit.Defeated) Eject(unit, "ejects", $"{unit.Warrior.Callsign} ejected from the {unit.Spec.DisplayName} on orders."); }
+    internal void EjectOrdered(CombatUnit unit)
+    {
+        if (unit.Defeated) return;
+        Eject(unit, "ejects", $"{unit.Warrior.Callsign} ejected from the {unit.Spec.DisplayName} on orders.");
+        // Orders are given while paused too, before the next step would see to it.
+        ForgetDefeated();
+    }
 
     private void Eject(CombatUnit unit, string text, string highlight)
     {

@@ -506,6 +506,20 @@ public partial class SmokeTests
             "visiting a patrol point advances the readout and is logged");
         tactical.Battlefield.GrabFocus(); await PressKey(Key.Home); await Frames();
         await Capture("combat-patrol-arena");
+        var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray(); var wing = friends.Last();
+        tactical.SelectUnits([scout.Id, wing.Id], false);
+        Check(tactical.Selected.Count == 2 && tactical.Battlefield.Shown(wing), "a mech on the battlefield is selected and drawn");
+        wing.Position = sim.Patrol.Layout.Extraction;
+        sim.Paused = false; sim.Advance(.1); sim.Paused = paused; await Frames();
+        Check(wing.Extracted && tactical.Selected.SequenceEqual([scout.Id]) && tactical.Battlefield.Selection.SequenceEqual([scout.Id]),
+            "an extracted mech is deselected, and the rest of the selection stays");
+        Check(!tactical.Battlefield.Shown(wing) && tactical.Battlefield.Shown(scout), "nothing is drawn on the battlefield for an extracted mech");
+        var card = Array.IndexOf(friends, wing);
+        await PressKey(Key.Key1 + card); tactical.PressUnitCard(wing.Id, false); tactical.PressUnitCard(wing.Id, true); tactical.SelectUnits([wing.Id], false);
+        Check(tactical.Selected.SequenceEqual([scout.Id]), "neither key, card nor click selects a mech that left the battlefield");
+        Check(tactical.UnitStatusIcons[card].Visible, "its card still shows its status");
+        tactical.SelectUnits([scout.Id, wing.Id], false);
+        Check(tactical.Selected.SequenceEqual([scout.Id]), "a group selection leaves it out");
         await PressKey(Key.Escape); await Click(tactical.EndButton); await Click(tactical.ReturnButton);
     }
     private async Task TestTakeAndHoldUi()

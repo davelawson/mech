@@ -54,14 +54,14 @@ public partial class SmokeTests
             field.GrabFocus();
 
             var at = field.GlobalPosition + field.Size / 2;
-            async Task ModifiedRightClick(bool ctrl, bool alt)
+            async Task ModifiedRightClick(bool ctrl, bool alt, bool shift = false)
             {
                 MouseMotion(at, Vector2.Zero);
                 foreach (var pressed in new[] { true, false })
                     Input.ParseInputEvent(new InputEventMouseButton
                     {
                         Position = ToWindow(at), GlobalPosition = ToWindow(at), ButtonIndex = Godot.MouseButton.Right,
-                        Pressed = pressed, CtrlPressed = ctrl, AltPressed = alt
+                        Pressed = pressed, CtrlPressed = ctrl, AltPressed = alt, ShiftPressed = shift
                     });
                 await Frames();
             }
@@ -73,6 +73,26 @@ public partial class SmokeTests
                 "Alt+right-click orders the group to walk to the target");
             await ModifiedRightClick(ctrl: false, alt: false);
             Check(friends.All(unit => unit.Movement == MovementMode.Walk), "a plain right-click keeps each mech's movement mode");
+            Check(friends.All(unit => unit.QueuedOrders.Count == 0), "a plain right-click queues nothing");
+            await ModifiedRightClick(ctrl: false, alt: false, shift: true);
+            Check(friends.All(unit => unit.Order == CombatOrder.Move && unit.QueuedOrders.Count == 1), "Shift+right-click queues a Move for the group");
+            await ModifiedRightClick(ctrl: true, alt: false, shift: true);
+            Check(friends.All(unit => unit.Movement == MovementMode.Run && unit.QueuedOrders.Count == 2), "Ctrl+Shift+right-click queues and sets Run");
+            await ModifiedRightClick(ctrl: false, alt: true, shift: true);
+            tactical.IssueCommand(Vector2.Zero, friends[1].Id, queue: true);
+            Check(friends[0].QueuedOrders.Count == 4 && friends[0].QueuedOrders[3].Follow == friends[1].Id && friends[1].QueuedOrders.Count == 3
+                && field.QueuedPoints(friends[0]).Last() == friends[1].Position, "Shift+right-click on a friendly queues a Follow, drawn to where it stands");
+            await Frames(); await Capture("combat-order-queue");
+            Check(tactical.Notice?.Contains("queue full") != true, "a queue with room shows no notice");
+            for (var i = 0; i < 20; i++) tactical.IssueCommand(new Vector2(i * 30, 600), null, queue: true);
+            Check(friends.All(unit => unit.QueuedOrders.Count == CombatRules.OrderQueueLimit) && tactical.Notice?.Contains("queue full") == true,
+                $"a full queue ignores more orders and says so: {tactical.Notice}");
+            await PressKey(Key.Z);
+            Check(friends.All(unit => unit.Order == CombatOrder.Hold && unit.QueuedOrders.Count == 0), "Z clears queued orders");
+            // Later checks expect no notice on show.
+            for (var i = 0; i < 50 && tactical.Notice is not null; i++) await Delay(.1);
+            Check(tactical.Notice is null, "the full queue's notice fades");
+            await ModifiedRightClick(ctrl: false, alt: false);
             var enemy = sim.Units.First(unit => unit.Side == CombatSide.Enemy);
             var enemyHome = enemy.Position; enemy.Position = friends[0].Position + new Vector2(0, -300); sim.RefreshDetection();
             tactical.IssueCommand(Vector2.Zero, enemy.Id, MovementMode.Run);

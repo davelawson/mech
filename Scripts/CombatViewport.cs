@@ -10,7 +10,7 @@ public partial class CombatViewport : Control
 {
     public event Action<IReadOnlyList<string>, bool>? SelectionRequested;
     /// <summary>Ground point, picked mech and the movement mode an Alt (Walk) or Ctrl (Run) modifier sets.</summary>
-    public event Action<Vector2, string?, MovementMode?>? CommandRequested;
+    public event Action<Vector2, string?, MovementMode?, bool>? CommandRequested;
     /// <summary>A left-click on the ground while choosing a drop site.</summary>
     public event Action<Vector2>? DropRequested;
     /// <summary>The local player is choosing a drop site: a left-click places it, and the site under the pointer is previewed.</summary>
@@ -885,7 +885,7 @@ public partial class CombatViewport : Control
         foreach (var unit in Simulation.Units)
         {
             var model = _models[unit.Id];
-            model.Visible = !unit.OffField && !Simulation.AwaitingDrop(unit) && (unit.Side == CombatSide.Friendly || Simulation.Detected(CombatSide.Friendly, unit.Id));
+            model.Visible = Shown(unit);
             // A mech out of the fight loses its outline.
             model.SetSilhouetteEnabled(!unit.Defeated);
             var ground = World(unit.Position, Simulation.Terrain.HeightAt(unit.Position) + unit.Altitude);
@@ -1102,7 +1102,7 @@ public partial class CombatViewport : Control
                 var at = GetGlobalTransformWithCanvas().AffineInverse() * mouse.Position;
                 var target = PickMech(at);
                 MovementMode? mode = mouse.CtrlPressed ? MovementMode.Run : mouse.AltPressed ? MovementMode.Walk : null;
-                CommandRequested?.Invoke(GroundPoint(at), target?.Id, mode);
+                CommandRequested?.Invoke(GroundPoint(at), target?.Id, mode, mouse.ShiftPressed);
             }
             GetViewport().SetInputAsHandled();
         }
@@ -1338,7 +1338,7 @@ public partial class CombatViewport : Control
         CombatUnit? picked = null;
         foreach (var unit in Simulation.Units)
         {
-            if (unit.Side != CombatSide.Friendly && !Simulation.Detected(CombatSide.Friendly, unit.Id) || Simulation.AwaitingDrop(unit)) continue;
+            if (!Shown(unit)) continue;
             if (!_pickBounds.TryGetValue(unit.Id, out var bounds)) continue;
             var inverse = _models[unit.Id].GlobalTransform.AffineInverse();
             // Keep the local direction unnormalized: its parameter still measures world distance.
@@ -1410,7 +1410,7 @@ public partial class CombatViewport : Control
                     {
                         InspectedEnemy = null;
                         var rect = new Rect2(_dragStart, mouse.Position - _dragStart).Abs();
-                        SelectionRequested?.Invoke(Simulation.Units.Where(unit => unit.Side == CombatSide.Friendly
+                        SelectionRequested?.Invoke(Simulation.Units.Where(unit => unit.Side == CombatSide.Friendly && !unit.OffField
                             && rect.HasPoint(ScreenPoint(unit.Position, 15))).Select(unit => unit.Id).ToArray(), mouse.ShiftPressed);
                     }
                 }
@@ -1627,6 +1627,13 @@ public partial class CombatViewport : Control
         var aim = GroundPoint(pointer); var problem = DropSiteProblem?.Invoke(aim);
         DrawSite(aim, problem is null ? new Color(MechModel.TeamColor(CombatSide.Friendly, Slot), .8f) : InvalidDropColor, 2, problem, font);
     }
+    /// <summary>Whether a mech's model, name, rings and facing lines are drawn and it can be picked: it is on the battlefield and
+    /// the local player can see it.</summary>
+    internal bool Shown(CombatUnit unit) => Simulation is not null && !unit.OffField && !Simulation.AwaitingDrop(unit)
+        && (unit.Side == CombatSide.Friendly || Simulation.Detected(CombatSide.Friendly, unit.Id));
+    /// <summary>Where a mech's queued orders lead, first to last: a Follow to where its leader stands now.</summary>
+    internal IEnumerable<Vector2> QueuedPoints(CombatUnit unit) =>
+        unit.QueuedOrders.Select(order => order.Follow is { } leader ? Simulation!.Unit(leader).Position : order.Point);
     public override void _Draw()
     {
         if (Simulation is null || Camera is null) return;
@@ -1659,7 +1666,7 @@ public partial class CombatViewport : Control
         foreach (var unit in Simulation.Units)
         {
             var friendly = unit.Side == CombatSide.Friendly;
-            if (!friendly && !Simulation.Detected(CombatSide.Friendly, unit.Id) || Simulation.AwaitingDrop(unit)) continue;
+            if (!Shown(unit)) continue;
             var at = ScreenPoint(unit.Position);
             var color = MechModel.TeamColor(unit.Side, unit.Lance);
             var baseRadius = _models[unit.Id].Scale.X * .95f;
@@ -1674,6 +1681,14 @@ public partial class CombatViewport : Control
                     ? Simulation.Unit(leader).Position : unit.AttackTarget is { } id
                     && Simulation.Contacts(unit.Side).TryGetValue(id, out var contact) ? contact.LastKnownPosition : unit.Position;
                 if (to.DistanceTo(unit.Position) > 12) { var end = ScreenPoint(to); DrawLine(at, end, new Color(Ui.Gold, .65f), 1, true); DrawArc(end, 5, 0, Mathf.Tau, 16, Ui.Gold); }
+                // Queued orders carry the line on from point to point.
+                var leg = ScreenPoint(to);
+                foreach (var stop in QueuedPoints(unit))
+                {
+                    var end = ScreenPoint(stop);
+                    DrawLine(leg, end, new Color(Ui.Gold, .4f), 1, true); DrawArc(end, 4, 0, Mathf.Tau, 16, new Color(Ui.Gold, .7f));
+                    leg = end;
+                }
                 if (unit.Airborne) DrawArc(ScreenPoint(unit.JumpTo), 9, 0, Mathf.Tau, 24, new Color("ffb36b"), 2, true);
                 if (unit.PriorityTarget is { } priority && Simulation.Contacts(unit.Side).TryGetValue(priority, out var preferred))
                     DrawArc(ScreenPoint(preferred.LastKnownPosition), 16, 0, Mathf.Tau, 24, Ui.Gold, 1, true);

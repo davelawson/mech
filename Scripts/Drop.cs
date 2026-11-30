@@ -141,7 +141,7 @@ public sealed partial class CombatSimulation
         {
             var unit = units[i];
             unit.Position = unit.Destination = unit.Post = points[i]; unit.Facing = zone.Inward; unit.Route = Array.Empty<Vector2>();
-            unit.Order = CombatOrder.Hold; unit.AttackTarget = unit.FollowTarget = null;
+            unit.Order = CombatOrder.Hold; unit.AttackTarget = unit.FollowTarget = null; unit.QueuedOrders = [];
         }
     }
 

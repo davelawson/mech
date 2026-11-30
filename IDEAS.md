@@ -93,16 +93,16 @@ Right clicking shouldn't go back
 - damage to the terrain should accumulate for a while, resulting in the battlefield looking scarred after long fights
 - jumping over rocks makes weird
 - enemy pilots should tend to be better in bigger mechs
-- holding shift should allow Qing movement orders
 - enhanced cooling while in water
-- when a mech leaves the battlefield, they should become unselected, and their name and heat guage shouldn't be drawn
-- when an enemy mech ejects or is otherwise defeated, friendly mechs should remove their focus on it
 - Withdrawing during the three-second wind-down of a won battle still fails the mission.
 - add a key that anchors the camera to a specific mech and shows a sort of 3rd person over the shoulder view for LOS visualization
 - add a rolling window for evasiveness
 - add an evasiveness indicator in the 3d view
 - add an evasiveness indicator in the mech details with tooltips
 - incorporate piloting checks as part of evasiveness
+- A fled enemy's "? Last seen" marker stays on the battlefield for the rest of the battle; remove it once the mech has fled.
+- Backtick with nothing selected still fits the view to mechs that have left the battlefield.
+- Allow removing a single queued order, and queuing jumps.
 
 ### Mech Details Panel
 - The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.
@@ -132,6 +132,6 @@ Right clicking shouldn't go back
 
 ## Testing
 - The missions check `a patrol whose opposition is not grouped by leg is rejected` sometimes passes by chance, since it builds the patrol from a randomly generated offer; seed it
-- The multiplayer check `a fast-forwarding battle's button stops flashing and names the other player` fails about one run in four, even run alone; make it robust to timing
+- The multiplayer check `a fast-forwarding battle's button stops flashing and names the other player` fails about half of runs, even run alone; likely because it waits only a few frames while the time panel refreshes every 0.1 s. Make it robust to timing
 - The combat-ui check `claiming settles the mission and the whole mech joins the reserves` failed once in several runs; find out why and make it robust
 - The `combat-ui` check "model-only contact accepts an actual mouse priority target" fails intermittently.

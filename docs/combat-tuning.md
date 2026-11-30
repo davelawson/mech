@@ -28,6 +28,7 @@ The first tactical slice implements [the confirmed combat design](combat-design.
 | Preferred distance | Damage-weighted average, over usable weapons, of a third of the maximum range but at least the minimum range, clamped to 90–1,350 metres, then rounded to the nearest 100 metres within 200–1,800 (the Maintain Range slider's steps) |
 | Distance control | 135–1,890 metres; 15-metre increments |
 | Follow spacing | About 90 metres, with normal terrain and occupied-space clearance |
+| Queued orders | 20 waiting per mech; the next starts within 16.5 m of a point, or within 135 m (1.5× Follow spacing) of a followed leader |
 | Position tolerances | 12 metres engagement distance; 6 metres arrival |
 
 **Walk MP (confirmed November 29, 2026)** are a chassis's stock walk MP, changed by a refitted mech's mass: engine rating / (tons + tons over the rating) when over its rated tonnage, and engine rating / tons when under it, taking tons as at least 80% of the rating. The engine rating is stock walk MP × rated tonnage for every catalog chassis. `CombatRules.WalkPoints` gives them, and they set walk and run speed, acceleration, braking and turn rate, but not jumping. A Locust (160-rated, 8 MP) has 6.67 at 22 t, 5.71 at 24 t, 8.89 at 18 t and 10 at 16 t or less. Which loadouts a refit allows is in [Tonnage and speed](design.md#tonnage-and-speed-confirmed-november-29-2026).

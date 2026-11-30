@@ -61,7 +61,8 @@ public sealed partial class CombatSimulation
     public bool Sight(CombatUnit from, CombatUnit to) => Terrain.ClearSight(from.Position, to.Position, from.Altitude, to.Altitude);
 
     /// <summary>Sends each able unit on one ballistic jump toward the point, landing on separate free ground within range.
-    /// Attack and Follow orders resume on landing; a Move becomes Hold at the landing point.</summary>
+    /// Attack and Follow orders resume on landing; a Move becomes Hold at the landing point, and queued orders
+    /// are cleared.</summary>
     public void Jump(IEnumerable<string> ids, Vector2 point)
     {
         var group = ids.Distinct().Select(Unit).Where(item => item.JumpUnavailableReason is null).ToArray();
@@ -112,6 +113,7 @@ public sealed partial class CombatSimulation
         unit.CurrentSpeed = unit.AngularVelocity = 0; unit.Route = Array.Empty<Vector2>();
         // The jump completes a Move; a new Move given in flight is resumed on landing.
         if (unit.Order == CombatOrder.Move) unit.Order = CombatOrder.Hold;
+        unit.QueuedOrders = [];
         unit.AddHeat(CombatRules.JumpHeat(distance));
         return true;
     }
