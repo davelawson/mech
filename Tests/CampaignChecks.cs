@@ -407,6 +407,15 @@ internal static class CampaignChecks
         check(mech.Repair is null && roster.Stored(part) == stored + 1 && mech.Installed.IsEmpty && campaign.Cash == cash,
             "cancelling a refit returns its spares, keeps the loadout and costs nothing");
 
+        // Mass: more than 20% over the rating is refused, in an order or a save.
+        var heavy = mech.Plan with { Installed = [.. Enumerable.Range(1, 40).Select(i =>
+            new InstalledItem($"fit:{Loadout.InstallOrder(Loadout.NextId(mech.Installed)) + i}", StorageCatalog.HeatSinkId(mech.Spec.HeatSinkType), MechLocation.LeftTorso))] };
+        Throws(() => campaign.OrderRefit(mech.Id, heavy, []), check, "a refit cannot go more than 20% over tonnage");
+        campaign.OrderRefit(mech.Id, install, []);
+        Throws(() => Campaign.Restore(campaign.Snapshot() with { Roster = WithOrder(mech.Repair! with { Plan = heavy }) }), check,
+            "a saved refit cannot go more than 20% over tonnage");
+        campaign.CancelRepair(mech.Id);
+
         // Armor: ¾ day a ton, put on or taken off.
         var plated = mech.Spec.Locations.MaxBy(item => item.Armor)!; var plateTons = plated.Armor / 160d;
         var plates = mech.Plan with { Armor = [new(plated.Location, 0, plated.RearArmor)] };

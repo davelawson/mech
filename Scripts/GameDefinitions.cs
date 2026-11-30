@@ -31,6 +31,9 @@ public sealed record MechSpec(string Id, string Chassis, string Variant, int Ton
     ImmutableArray<WeaponSpec> Weapons, ImmutableArray<ComponentSpec> Components, ImmutableArray<AmmoSpec> Ammo,
     string Source, HeatSinkKind HeatSinkType)
 {
+    /// <summary>Tons above (or, negative, below) the rated tonnage: 0 for a stock design, set for a refitted one by <see cref="Loadout.Build"/>.
+    /// It changes movement only; every other rule goes by the rated <see cref="Tonnage"/>.</summary>
+    public float ExtraTons { get; init; }
     public string DisplayName => $"{Chassis} {Variant}";
     public string Artwork => $"res://Assets/Roster/{Id}.png";
     public int ArmorTotal => Locations.Sum(item => item.Armor + item.RearArmor);

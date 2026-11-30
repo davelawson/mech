@@ -149,6 +149,16 @@ A BattleMech that has lost every weapon. It is not disabled: it can still move, 
 **Loadout**:
 The equipment installed in a particular owned BattleMech: its stock design less any weapons, ammunition, heat sinks and jump jets removed in the hangar, plus any spares installed there from storage.
 
+**Rated tonnage**:
+The mass a BattleMech's chassis is built for, at which its stock design weighs exactly. Every rule but movement goes by it.
+_Avoid_: Nominal tonnage, base tonnage
+
+**Overtonnage**:
+How far a BattleMech's loadout weighs above its rated tonnage, which slows it. A refit allows up to 20%.
+
+**Undertonnage**:
+How far a BattleMech's loadout weighs below its rated tonnage, which makes it faster, up to 20% under.
+
 **Pending changes**:
 Loadout changes, including pending purchases, made in the hangar but not yet applied to the BattleMech. They are kept per BattleMech until applied, reset, or abandoned on leaving the hangar.
 

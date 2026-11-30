@@ -166,7 +166,7 @@ public partial class SmokeTests
         await Capture("chassis-combat-idle");
         foreach (var unit in friends) { unit.Movement = MovementMode.Run; sim.Move([unit.Id], unit.Position + Vector2.Down * 210); }
         sim.Paused = false;
-        for (var frame = 0; frame < 180; frame++) { sim.Advance(1d / 60); field._Process(1d / 60); }
+        for (var frame = 0; frame < 195; frame++) { sim.Advance(1d / 60); field._Process(1d / 60); }
         var movingModels = combatModels.Where(model => model.Position.Z > 195).ToArray();
         Check(movingModels.Length == definitions.Length && movingModels.All(model => model.RunBlend > .9f),
             "combat supplies actual speed to all chassis gait controllers");

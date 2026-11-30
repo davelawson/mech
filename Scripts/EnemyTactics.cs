@@ -90,7 +90,7 @@ public static partial class CombatRules
         var total = forward.Sum(Damage);
         if (total > 0 && forward.Where(weapon => IsLrm(weapon.Kind)).Sum(Damage) >= FireSupportShare * total)
             return TacticalRole.FireSupport;
-        return spec.Tonnage <= ScoutMaxTonnage && KilometresPerHour(spec.Run) >= ScoutMinRunKmh ? TacticalRole.Scout : TacticalRole.Line;
+        return spec.Tonnage <= ScoutMaxTonnage && KilometresPerHour(RunPoints(spec)) >= ScoutMinRunKmh ? TacticalRole.Scout : TacticalRole.Line;
     }
     /// <summary>The ammo economy a mech's MechWarrior keeps for what is left of its ammunition: the kind feeding a usable weapon with
     /// the smallest share of its full load decides.</summary>

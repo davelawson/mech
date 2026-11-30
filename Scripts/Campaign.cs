@@ -291,7 +291,7 @@ public sealed class Campaign
         if (mech.Repair is not null) throw new InvalidOperationException("A BattleMech with a repair or refit order cannot change its loadout.");
         if (bought.Count > 0 && OrbitMarket!.Shortage(bought) is { } shortage) throw new InvalidOperationException(shortage + ".");
         var estimate = Repairs.RefitEstimate(mech, plan) ?? throw new InvalidOperationException("That loadout changes nothing.");
-        if (mech.WithLoadout(plan).OverTonnage) throw new ArgumentException("The loadout is over tonnage.");
+        if (mech.WithLoadout(plan).OverTonnageLimit) throw new ArgumentException("The loadout is more than 20% over tonnage.");
         var reserved = mech.StorageChange(plan).Where(change => change.Count < 0).Select(change => change.Id).ToArray();
         if (reserved.GroupBy(id => id, StringComparer.Ordinal).Any(group => roster.Stored(group.Key) + bought.Count(id => id == group.Key) < group.Count()))
             throw new ArgumentException("Storage lacks the spares this loadout installs.");

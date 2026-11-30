@@ -93,22 +93,30 @@ public static partial class CombatRules
     public const float KmhPerMetrePerSecond = 3.6f;
     /// <summary>The slowest desired speed a player can set: 10 km/h, so a Move order always gets a mech going.</summary>
     public const float MinimumDesiredSpeed = 10 / KmhPerMetrePerSecond;
-    /// <summary>The speed gauge's full scale: 150 km/h, above every chassis's run.</summary>
+    /// <summary>The speed gauge's full scale: 150 km/h, as fast as any mech runs.</summary>
     public const float SpeedGaugeMaximum = 150 / KmhPerMetrePerSecond;
     public const int AimModifier = 3;
     public const double StepSeconds = .05;
+    /// <summary>Running speed as a multiple of walking speed. The catalog's running MP, rounded up, are not used.</summary>
+    public const float RunMultiplier = 1.5f;
+    /// <summary>Walking MP at the mech's actual mass: its engine rating (stock walk × rated tonnage) over that mass, with each ton over
+    /// the rating counted twice. A mech more than 20% under its rating gets no faster than one at 20%.</summary>
+    public static float WalkPoints(MechSpec spec) => spec.ExtraTons == 0 ? spec.Walk
+        : spec.Walk * spec.Tonnage / (spec.ExtraTons > 0 ? spec.Tonnage + 2 * spec.ExtraTons
+            : Math.Max(spec.Tonnage + spec.ExtraTons, EquipmentRules.LightestFasterTons(spec.Tonnage)));
+    public static float RunPoints(MechSpec spec) => WalkPoints(spec) * RunMultiplier;
     // Shared by combat, hangar previews and future chassis; catalog MP remain stock.
     public static float MovementSpeed(MechSpec spec, MovementMode mode) =>
-        (mode == MovementMode.Run ? spec.Run : spec.Walk) * MovementScale;
-    public static int KilometresPerHour(int movementPoints) => Mathf.RoundToInt(movementPoints * MovementScale * 3.6f);
+        (mode == MovementMode.Run ? RunPoints(spec) : WalkPoints(spec)) * MovementScale;
+    public static int KilometresPerHour(float movementPoints) => Mathf.RoundToInt(movementPoints * MovementScale * 3.6f);
     public static int JumpMetres(int jumpPoints) => Mathf.RoundToInt(jumpPoints * JumpMetresPerMp);
     /// <summary>Walk and run in km/h and jump range in metres, the jump left out without jump jets. Screens never show MP.</summary>
     public static string MovementSummary(MechSpec spec, string separator = "  ·  ") => string.Join(separator,
-        new[] { $"Walk {KilometresPerHour(spec.Walk)} km/h", $"Run {KilometresPerHour(spec.Run)} km/h" }
+        new[] { $"Walk {KilometresPerHour(WalkPoints(spec))} km/h", $"Run {KilometresPerHour(RunPoints(spec))} km/h" }
             .Concat(spec.Jump > 0 ? [$"Jump {JumpMetres(spec.Jump)} m"] : Array.Empty<string>()));
     /// <summary>The short form for small cards: "40/60 km/h · J 120 m".</summary>
     public static string CompactMovement(MechSpec spec) =>
-        $"{KilometresPerHour(spec.Walk)}/{KilometresPerHour(spec.Run)} km/h" + (spec.Jump > 0 ? $" · J {JumpMetres(spec.Jump)} m" : "");
+        $"{KilometresPerHour(WalkPoints(spec))}/{KilometresPerHour(RunPoints(spec))} km/h" + (spec.Jump > 0 ? $" · J {JumpMetres(spec.Jump)} m" : "");
     public static float Cooldown(WeaponSpec weapon) => WeaponDefinitions.Of(weapon.Kind).Cooldown;
     public static int Damage(WeaponSpec weapon) => weapon.DamageProfile.PacketDamage;
     /// <summary>Armor, structure and damage count tenths of a stock point, so every value stays whole.</summary>
@@ -358,10 +366,10 @@ public sealed partial class CombatUnit
     public float Speed => Math.Min(DesiredSpeed, RunningSpeed);
     public Gait Gait => CurrentSpeed < -.03f ? Gait.Reverse : CurrentSpeed > UnheatedWalkingSpeed + .00001f ? Gait.Running
         : Moving || Math.Abs(CurrentSpeed) > .03f ? Gait.Walking : Gait.Stopped;
-    // Nine / Walk seconds to full run, half that to stop. No independent mass modifier.
-    public float Acceleration => UnheatedRunningSpeed * Spec.Walk / 9f;
+    // Nine / walk seconds to full run, half that to stop, at the walk for the mech's actual mass.
+    public float Acceleration => UnheatedRunningSpeed * CombatRules.WalkPoints(Spec) / 9f;
     public float Braking => Acceleration * 2;
-    public float TurnRate => Mathf.DegToRad(15 * Spec.Walk) * GyroMultiplier;
+    public float TurnRate => Mathf.DegToRad(15 * CombatRules.WalkPoints(Spec)) * GyroMultiplier;
     public int ArmorLost => Locations.Values.Sum(item => item.InitialArmor - item.Armor + item.InitialRearArmor - item.RearArmor);
     public int StructureLost => Locations.Values.Sum(item => item.InitialStructure - item.Structure);
     /// <summary>Armour and structure removed by damage itself, so a shot's credited damage leaves out an arm lost with its torso.</summary>

@@ -302,15 +302,10 @@ public sealed class OwnedMech
         Spec = Loadout.Build(definition, Removed, Installed, Armor);
         Locations = Array.AsReadOnly(save.Locations.ToArray()); Equipment = Array.AsReadOnly(save.Equipment.ToArray()); Ammo = Array.AsReadOnly(save.Ammo.ToArray());
     }
-    /// <summary>Rated tonnage less the mass of removed items plus that of installed ones and of armor added (16 stock points a ton);
-    /// stock designs are taken to be exactly at their rating. Heat sinks count as a whole: a ton for each beyond the free ten, so
-    /// removing or adding one changes the mass only above ten.</summary>
-    public float Tons => Definition.Tonnage - Removed.Where(id => !HeatSink(Definition, id)).Sum(id => Loadout.Tons(Definition, id) ?? 0)
-        + Installed.Where(item => !HeatSink(Spec, item.Id)).Sum(item => Loadout.Tons(Spec, item.Id) ?? 0)
-        + EquipmentRules.HeatSinkTons(Spec) - EquipmentRules.HeatSinkTons(Definition)
-        + (Spec.ArmorTotal - Definition.ArmorTotal) / (float)(EquipmentRules.ArmorPointsPerTon * CombatRules.DamageScale);
-    private static bool HeatSink(MechSpec spec, string id) => spec.Components.Any(item => item.Id == id && item.Kind == ComponentKind.HeatSink);
-    public bool OverTonnage => Tons > Definition.Tonnage;
+    /// <summary>The loadout's mass, whatever its damage or spent ammunition.</summary>
+    public float Tons => Definition.Tonnage + Spec.ExtraTons;
+    /// <summary>Too heavy to refit to: more than 20% over the rated tonnage.</summary>
+    public bool OverTonnageLimit => Tons > EquipmentRules.MaxTons(Definition.Tonnage);
     /// <summary>A detached copy with this loadout, for previewing pending hangar changes.</summary>
     public OwnedMech WithLoadout(LoadoutPlan plan)
     {
@@ -552,7 +547,7 @@ public sealed class ForceRoster
         new(ForceName, Mechs.Select(mech => plans.TryGetValue(mech.Id, out var plan) ? mech.WithLoadout(plan) : new OwnedMech(mech.Snapshot(), mech.Definition)),
             Warriors.Select(warrior => new RosterWarrior(warrior.Snapshot())), _storage, LanceCount);
     /// <summary>Commits a mech's loadout: items taken out join storage, except destroyed ones, which are scrapped, and newly
-    /// installed items leave it. Bought items join storage first, so they install like spares. An overweight loadout, or one
+    /// installed items leave it. Bought items join storage first, so they install like spares. A loadout more than 20% over tonnage, or one
     /// needing spares storage lacks, is refused.</summary>
     public void ApplyLoadout(string mechId, LoadoutPlan plan, IEnumerable<string>? bought = null)
     {
@@ -562,7 +557,7 @@ public sealed class ForceRoster
             .ToDictionary(group => group.Key, group => group.Sum(item => item.Count), StringComparer.Ordinal);
         if (changes.Any(pair => (_storage.SingleOrDefault(item => item.Id == pair.Key)?.Count ?? 0) + pair.Value < 0))
             throw new ArgumentException("Storage lacks the spares this loadout installs.");
-        if (mech.WithLoadout(plan).OverTonnage) throw new ArgumentException("The loadout is over tonnage.");
+        if (mech.WithLoadout(plan).OverTonnageLimit) throw new ArgumentException("The loadout is more than 20% over tonnage.");
         mech.Change(plan);
         foreach (var (id, count) in changes) Store(id, count);
     }
@@ -701,7 +696,7 @@ public sealed class ForceRoster
     /// <summary>A saved refit's plan must be a loadout the mech can change to.</summary>
     private static bool ValidRefit(MechSnapshot mech, LoadoutPlan plan)
     {
-        try { return !new OwnedMech(mech).WithLoadout(plan).OverTonnage; }
+        try { return !new OwnedMech(mech).WithLoadout(plan).OverTonnageLimit; }
         catch (ArgumentException) { return false; }
     }
     /// <summary>Saves from before heat sinks and jump jets were individual items record one condition per group; each item inherits it.</summary>

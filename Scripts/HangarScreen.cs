@@ -70,7 +70,7 @@ public partial class HangarScreen : Control
     public bool SelectedHasPendingChanges => _pending.ContainsKey(SelectedMech.Id);
     /// <summary>The selected mech's whole loadout, applied and pending.</summary>
     public LoadoutPlan SelectedPlan => _pending.GetValueOrDefault(SelectedMech.Id) ?? SelectedMech.Plan;
-    public bool SelectedOverTonnage => DisplayedMech.OverTonnage;
+    public bool SelectedOverTonnageLimit => DisplayedMech.OverTonnageLimit;
     /// <summary>Company cash, against which pending purchases are checked; nothing is paid until a loadout is applied.</summary>
     public long Cash { get => _cash; set { _cash = value; ShowFunds(); } }
     private long _cash;
@@ -97,7 +97,7 @@ public partial class HangarScreen : Control
     public SystemMarket? OrbitMarket => MarketSystemId is { } system ? Campaign?.Market(system) : null;
     /// <summary>"Only 2 Medium Laser left in the market" when the selected mech's purchases exceed the market's stock.</summary>
     public string? SelectedShortage => SelectedPurchases.Count == 0 ? null : OrbitMarket is { } market ? market.Shortage(SelectedPurchases) : "No market here";
-    public bool SelectedCanApply => SelectedHasPendingChanges && !SelectedOverTonnage && SelectedAffordable && SelectedControlled && !SelectedLocked
+    public bool SelectedCanApply => SelectedHasPendingChanges && !SelectedOverTonnageLimit && SelectedAffordable && SelectedControlled && !SelectedLocked
         && SelectedShortage is null;
     /// <summary>How many of an item the market holds beyond every mech's pending purchases.</summary>
     public int MarketLeft(string storageId) => (OrbitMarket?.Stock(storageId) ?? 0) - _purchases.Keys.Sum(id => Purchases(id).Count(item => item == storageId));
@@ -119,8 +119,10 @@ public partial class HangarScreen : Control
     /// <summary>Heat sunk over the most heat the mech can generate, both per second.</summary>
     public HangarConditionBar CoolingBar { get; private set; } = null!;
     public Label TonnageText { get; private set; } = null!;
-    /// <summary>"⚠ Over Tonnage" above the blueprint while the selected mech is overweight.</summary>
-    public Label OverTonnageText { get; private set; } = null!;
+    /// <summary>"⚠ Over Tonnage" or "⚠ Under Tonnage" above the blueprint while the selected mech is off its rated tonnage: yellow, or
+    /// red when it is too heavy to apply.</summary>
+    public Label TonnageWarningText { get; private set; } = null!;
+    private CenterContainer _tonnageStrip = null!;
     public bool Compact => Size.X < CompactWidth;
     private ForceRoster _roster = null!;
     private int _selected;
@@ -166,9 +168,9 @@ public partial class HangarScreen : Control
             panel.Dropped += (id, purchase, mount) => Install(id, location, mount, purchase);
             panel.ArmorChanged += (rear, points) => ChangeArmor(location, rear, points);
         }
-        OverTonnageText = new Label { Text = "⚠ Over Tonnage", HorizontalAlignment = HorizontalAlignment.Center, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-        OverTonnageText.AddThemeColorOverride("font_color", HangarLocationPanel.Warning); OverTonnageText.AddThemeFontSizeOverride("font_size", 16);
-        AddChild(OverTonnageText);
+        _tonnageStrip = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }; AddChild(_tonnageStrip);
+        TonnageWarningText = new Label { Visible = false, MouseFilter = MouseFilterEnum.Pass };
+        TonnageWarningText.AddThemeFontSizeOverride("font_size", 16); _tonnageStrip.AddChild(TonnageWarningText);
         FundsPanel = Panel(); FundsPanel.Name = "Funds";
         FundsText = Ui.Label(FundsPanel, "", 14); FundsText.HorizontalAlignment = HorizontalAlignment.Center;
         FundsText.MouseFilter = MouseFilterEnum.Ignore;
@@ -297,7 +299,7 @@ public partial class HangarScreen : Control
             : $"{queued} · needs {Money(order.Cost)}";
     }
     /// <summary>The refit the selected mech's pending changes would order, or null when they change nothing.</summary>
-    public RepairEstimate? SelectedRefit => SelectedHasPendingChanges && !SelectedOverTonnage ? Repairs.RefitEstimate(SelectedMech, SelectedPlan) : null;
+    public RepairEstimate? SelectedRefit => SelectedHasPendingChanges && !SelectedOverTonnageLimit ? Repairs.RefitEstimate(SelectedMech, SelectedPlan) : null;
     /// <summary>The refit's work line by line, then its days and when it starts.</summary>
     public string RefitDetails(RepairEstimate estimate) => string.Join("\n", estimate.Lines.Append($"Refit · {Repairs.DaysText(estimate.Days)}")
         .Append(Campaign is { } campaign && campaign.ActiveRepairs >= RepairTuning.Bays ? "Waits for a free repair bay" : "Starts today in a repair bay"));
@@ -580,8 +582,12 @@ public partial class HangarScreen : Control
         foreach (var (location, panel) in _locations) panel.Display(mech, layout[location], mounts[location], purchased);
         _mechName.Text = spec.DisplayName;
         TonnageText.Text = TonnageSummary(mech);
-        TonnageText.AddThemeColorOverride("font_color", mech.OverTonnage ? HangarLocationPanel.Destroyed : mech.Tons < mech.Definition.Tonnage ? HangarLocationPanel.Damaged : Ui.Text);
-        OverTonnageText.Visible = mech.OverTonnage;
+        var warningColor = mech.OverTonnageLimit ? HangarLocationPanel.Destroyed : HangarLocationPanel.Warning;
+        TonnageText.AddThemeColorOverride("font_color", spec.ExtraTons == 0 ? Ui.Text : warningColor);
+        TonnageWarningText.Visible = spec.ExtraTons != 0;
+        TonnageWarningText.Text = spec.ExtraTons > 0 ? "⚠ Over Tonnage" : "⚠ Under Tonnage";
+        TonnageWarningText.AddThemeColorOverride("font_color", warningColor);
+        TonnageWarningText.TooltipText = TonnageDetails(mech);
         _mechClass.Text = $"{DefinitionText.WeightClass(spec.WeightClass).ToUpperInvariant()}  ·  {spec.Role}\n{spec.Engine}";
         _mechStatus.Text = mech.Status;
         SpeedText.Text = SpeedSummary(spec);
@@ -618,7 +624,7 @@ public partial class HangarScreen : Control
         ResetButton.FocusMode = pending ? FocusModeEnum.All : FocusModeEnum.None;
         ApplyButton.FocusMode = applicable ? FocusModeEnum.All : FocusModeEnum.None;
         var bought = SelectedPurchases.Count; var cost = SelectedPurchaseCost;
-        ApplyButton.TooltipText = mech.OverTonnage ? $"Over tonnage by {(mech.Tons - mech.Definition.Tonnage).ToString("0.##", CultureInfo.InvariantCulture)} t"
+        ApplyButton.TooltipText = mech.OverTonnageLimit ? $"More than {EquipmentRules.TonnageLeewayPercent}% over tonnage (max {Tons(EquipmentRules.MaxTons(mech.Definition.Tonnage))} t)"
             : SelectedShortage is { } shortage ? shortage
             : string.Join("\n", new[] { SelectedRefit is { } refit ? RefitDetails(refit) : "",
                 bought == 0 ? "" : $"{(SelectedAffordable ? "Buys" : "Not enough C-bills to buy")} {bought} {(bought == 1 ? "item" : "items")} · {Money(cost)}" }
@@ -657,7 +663,26 @@ public partial class HangarScreen : Control
 
     public static string SpeedSummary(MechSpec spec) => CombatRules.MovementSummary(spec, "\n");
     public static string TonnageSummary(OwnedMech mech) =>
-        $"{mech.Tons.ToString("0.##", CultureInfo.InvariantCulture)} / {mech.Definition.Tonnage} t";
+        $"{Tons(mech.Tons)} / {mech.Definition.Tonnage} t";
+    private static string Tons(float tons) => tons.ToString("0.##", CultureInfo.InvariantCulture);
+    /// <summary>How far the mech is off its rated tonnage and what that does to its speed, or "" at the rating.</summary>
+    public static string TonnageDetails(OwnedMech mech)
+    {
+        var spec = mech.Spec; var rated = mech.Definition.Tonnage; var extra = spec.ExtraTons;
+        if (extra == 0) return "";
+        var walk = CombatRules.WalkPoints(spec);
+        var lines = new List<string>
+        {
+            $"{Tons(Math.Abs(extra))} t {(extra > 0 ? "over" : "under")} tonnage ({Percent(extra / rated)})",
+            $"Speed {(extra > 0 ? "reduced" : "increased")} by {Percent(walk / spec.Walk - 1)}: "
+                + $"walk {CombatRules.KilometresPerHour(walk)} km/h (normally {CombatRules.KilometresPerHour(spec.Walk)})"
+        };
+        if (mech.OverTonnageLimit) lines.Add($"More than {EquipmentRules.TonnageLeewayPercent}% over tonnage: cannot be applied");
+        if (mech.Tons < EquipmentRules.LightestFasterTons(rated)) lines.Add($"No further speed beyond {EquipmentRules.TonnageLeewayPercent}% under tonnage");
+        return string.Join("\n", lines);
+    }
+    private static string Percent(float fraction) =>
+        Math.Abs(fraction) < .005f ? "less than 1%" : $"{Math.Round(Math.Abs(fraction) * 100)}%";
     /// <summary>The most heat per second the mech can sustain (every usable weapon firing on cooldown, while running) and the
     /// heat per second its working sinks remove.</summary>
     public static (double Generated, double Sunk) CoolingRates(OwnedMech mech) =>
@@ -727,11 +752,11 @@ public partial class HangarScreen : Control
         var compact = Compact;
         var leftWidth = compact ? 190 : 280; var rightWidth = compact ? 230 : 310;
         var top = 40f; var bottom = Size.Y - 78; var gap = compact ? 10 : 16;
-        // The funds panel takes the right of the strip above the blueprint; the over-tonnage warning is centred in the rest.
+        // The funds panel takes the right of the strip above the blueprint; the tonnage warning is centred in the rest.
         var stripLeft = 24 + leftWidth + gap; var stripWidth = Size.X - 48 - leftWidth - rightWidth - gap * 2;
         var fundsWidth = compact ? 170f : 200f;
         Ui.Place(FundsPanel, stripLeft + stripWidth - fundsWidth, 6, fundsWidth, top - 12);
-        Ui.Place(OverTonnageText, stripLeft, 0, stripWidth - fundsWidth - gap, top);
+        Ui.Place(_tonnageStrip, stripLeft, 0, stripWidth - fundsWidth - gap, top);
         // Compact windows lack room beside the roster strip, so the lance drop list takes the foot of the left column instead.
         const float pickerHeight = 34;
         Ui.Place(StoragePanel, 24, top, leftWidth, bottom - top - 8 - (compact ? pickerHeight + 6 : 0));

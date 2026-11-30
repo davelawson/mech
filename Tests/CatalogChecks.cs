@@ -23,6 +23,8 @@ internal static class CatalogChecks
     public static void Run(Action<bool, string> check)
     {
         CheckBaseline(check);
+        // Movement at an off-rating mass takes the engine rating as walk × tonnage.
+        check(DraftCatalog.AllMechs.All(mech => RepairTuning.EngineRating(mech) == mech.Walk * mech.Tonnage), "every engine's rating is walk MP × tonnage");
         CheckImmutability(check);
         CheckTextIndependence(check);
         CheckValidation(check);

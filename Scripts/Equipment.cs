@@ -17,6 +17,12 @@ public static class EquipmentRules
     public static int HeatSinkSlots(HeatSinkKind kind) => kind == HeatSinkKind.Double ? 3 : 1;
     /// <summary>Jump jet mass follows the carrying mech's weight: up to 55 t, 60–85 t, and 90 t or more.</summary>
     public static float JumpJetTons(int mechTonnage) => mechTonnage <= 55 ? .5f : mechTonnage <= 85 ? 1 : 2;
+    /// <summary>How far, in percent of the rated tonnage, a loadout may go over it, and how far under it still makes a mech faster.</summary>
+    public const int TonnageLeewayPercent = 20;
+    /// <summary>The heaviest loadout a refit can fit.</summary>
+    public static float MaxTons(int ratedTonnage) => ratedTonnage * (100 + TonnageLeewayPercent) / 100f;
+    /// <summary>The mass below which a lighter loadout makes a mech no faster. It is no limit on refits.</summary>
+    public static float LightestFasterTons(int ratedTonnage) => ratedTonnage * (100 - TonnageLeewayPercent) / 100f;
     public static int Capacity(MechLocation location) =>
         location is MechLocation.Head or MechLocation.LeftLeg or MechLocation.RightLeg ? 6 : 12;
     /// <summary>The most armor a location can carry: twice its structure, or three times for the head (9 stock points).</summary>
@@ -229,17 +235,28 @@ public static class Loadout
     }
 
     /// <summary>The design with these stock items removed and these storage items installed: each installed heat sink adds one
-    /// sink's cooling and each jump jet one jump MP. Installed weapons face forward; installed bins hold the catalog's full load.</summary>
+    /// sink's cooling and each jump jet one jump MP. Installed weapons face forward; installed bins hold the catalog's full load.
+    /// The result carries how far its mass differs from the rating, which changes its speed.</summary>
     public static MechSpec Build(MechSpec stock, IReadOnlySet<string> removed, IReadOnlyList<InstalledItem> installed, IReadOnlyList<ArmorFit>? armor = null)
     {
         var spec = Install(Strip(stock, removed), installed);
-        if (armor is null || armor.Count == 0) return spec;
-        return spec with
-        {
-            Locations = [.. spec.Locations.Select(item => armor.FirstOrDefault(fit => fit.Location == item.Location) is { } fit
-                ? item with { Armor = fit.Armor, RearArmor = fit.RearArmor } : item)]
-        };
+        if (armor is { Count: > 0 })
+            spec = spec with
+            {
+                Locations = [.. spec.Locations.Select(item => armor.FirstOrDefault(fit => fit.Location == item.Location) is { } fit
+                    ? item with { Armor = fit.Armor, RearArmor = fit.RearArmor } : item)]
+            };
+        return ReferenceEquals(spec, stock) ? stock : spec with { ExtraTons = ExtraTons(stock, spec, removed, installed) };
     }
+    /// <summary>The mass of installed items and added armor (16 stock points a ton) less that of removed items; stock designs are taken
+    /// to be exactly at their rating. Heat sinks count as a whole: a ton for each beyond the free ten, so removing or adding one
+    /// changes the mass only above ten.</summary>
+    private static float ExtraTons(MechSpec stock, MechSpec built, IEnumerable<string> removed, IEnumerable<InstalledItem> installed) =>
+        installed.Where(item => !HeatSink(built, item.Id)).Sum(item => Tons(built, item.Id) ?? 0)
+        - removed.Where(id => !HeatSink(stock, id)).Sum(id => Tons(stock, id) ?? 0)
+        + EquipmentRules.HeatSinkTons(built) - EquipmentRules.HeatSinkTons(stock)
+        + (built.ArmorTotal - stock.ArmorTotal) / (float)(EquipmentRules.ArmorPointsPerTon * CombatRules.DamageScale);
+    private static bool HeatSink(MechSpec spec, string id) => spec.Components.Any(item => item.Id == id && item.Kind == ComponentKind.HeatSink);
     /// <summary>Why these armor fits are invalid for the design, or null: each names a distinct location, differs from stock,
     /// is not negative, carries rear armor only on a torso and stays within the location's armor limit.</summary>
     public static string? ArmorProblem(MechSpec stock, IReadOnlyList<ArmorFit> armor)
@@ -290,7 +307,7 @@ public static class Loadout
         MountLayout.For(spec, installed ?? [])[location].Free.Count(item => item == type);
 
     /// <summary>Why this storage item cannot be installed in a location of the mech as shown, or null when it can. Mass is no
-    /// obstacle here: an overweight loadout can be built but not applied.</summary>
+    /// obstacle here: a loadout over <see cref="EquipmentRules.MaxTons"/> can be built but not applied.</summary>
     public static string? InstallProblem(OwnedMech mech, string storageId, MechLocation location)
     {
         if (StorageCatalog.Describe(storageId) is not { } item) return "Cannot be installed";

@@ -61,7 +61,7 @@ internal static partial class CombatChecks
         f.CurrentSpeed = -f.CurrentWalkingSpeed / 2;
         readout = sim.ReadToHit(f, gun);
         check(Names(readout) == $"Gunnery (Regular) 5, MechWarrior stressed +1, Base aim +3, Range 400 m (to 1620 m) +0.4, Heat (hot) +2, Shooter reversing ({f.GroundKmh} km/h) +1, Target running ({e.GroundKmh} km/h) {CombatRules.ModifierText(e.TargetMovementModifier)}"
-            && readout.Result == "Needs 14.1 = cannot hit", $"stress, heat and both mechs' movement have their own lines: {Text(readout)}");
+            && readout.Result == "Needs 13.9 = cannot hit", $"stress, heat and both mechs' movement have their own lines: {Text(readout)}");
         Agrees(sim, f, e, gun);
         f.Airborne = e.Airborne = true; e.JumpFrom = e.Position; e.JumpTo = e.Position + new Vector2(45, 0); e.JumpDuration = 2.25f;
         readout = sim.ReadToHit(f, gun);

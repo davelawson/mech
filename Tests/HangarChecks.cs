@@ -35,9 +35,9 @@ internal static class HangarChecks
             "armor limits are three times head structure and twice elsewhere");
         check(CombatRules.KilometresPerHour(4) == 40 && CombatRules.KilometresPerHour(6) == 60, "4/6 movement reads 40/60 km/h");
         var spec = DraftCatalog.Mech("wolverine");
-        check(HangarScreen.SpeedSummary(spec) == "Walk 50 km/h\nRun 80 km/h\nJump 225 m", "hangar lists walk and run speeds and jump range");
-        check(CombatRules.MovementSummary(spec) == "Walk 50 km/h  ·  Run 80 km/h  ·  Jump 225 m", "long movement form joins on one line");
-        check(CombatRules.CompactMovement(spec) == "50/80 km/h · J 225 m", "compact movement form for draft cards");
+        check(HangarScreen.SpeedSummary(spec) == "Walk 50 km/h\nRun 75 km/h\nJump 225 m", "hangar lists walk and run speeds and jump range");
+        check(CombatRules.MovementSummary(spec) == "Walk 50 km/h  ·  Run 75 km/h  ·  Jump 225 m", "long movement form joins on one line");
+        check(CombatRules.CompactMovement(spec) == "50/75 km/h · J 225 m", "compact movement form for draft cards");
         var grounded = DraftCatalog.Mech("victor") with { Jump = 0 };
         check(!HangarScreen.SpeedSummary(grounded).Contains("Jump") && !CombatRules.CompactMovement(grounded).Contains("Jump"),
             "mechs without jump jets show no jump range");
@@ -77,6 +77,7 @@ internal static class HangarChecks
         LoadoutChecks(check);
         FreeHeatSinkChecks(check);
         InstallChecks(check);
+        TonnageChecks(check);
         DamageNoticeChecks(check);
         check(StorageCatalog.Describe(StorageCatalog.JumpJetId(55))!.Tons == .5f && StorageCatalog.Describe(StorageCatalog.JumpJetId(60))!.Tons == 1
             && StorageCatalog.Describe(StorageCatalog.JumpJetId(90))!.Tons == 2 && StorageCatalog.Describe(StorageCatalog.HeatSinkId(HeatSinkKind.Double))!.Slots == 3,
@@ -182,16 +183,12 @@ internal static class HangarChecks
         catch (ArgumentException) { refused = true; }
         check(refused, "restore rejects an item covering an unknown mount class");
 
-        // Heat sinks add cooling and mass; an overweight loadout cannot be applied.
+        // Heat sinks add cooling and mass.
         var sinkId = StorageCatalog.HeatSinkId(stock.HeatSinkType);
         var full = roster.Mechs[1];
         var room = Enum.GetValues<MechLocation>().First(location => Free(full, location) >= EquipmentRules.HeatSinkSlots(stock.HeatSinkType));
         var heavy = full.WithLoadout(full.Plan with { Installed = [new(Loadout.NextId(full.Installed), sinkId, room)] });
-        check(heavy.Spec.HeatSinks == stock.HeatSinks + 1 && heavy.Tons == stock.Tonnage + 1 && heavy.OverTonnage, "a heat sink adds cooling and a ton");
-        refused = false;
-        try { roster.ApplyLoadout(full.Id, heavy.Plan); }
-        catch (ArgumentException) { refused = true; }
-        check(refused && full.Installed.IsEmpty, "an overweight loadout cannot be applied");
+        check(heavy.Spec.HeatSinks == stock.HeatSinks + 1 && heavy.Tons == stock.Tonnage + 1 && heavy.Spec.ExtraTons == 1, "a heat sink adds cooling and a ton");
         var other = stock.HeatSinkType == HeatSinkKind.Single ? HeatSinkKind.Double : HeatSinkKind.Single;
         check(Loadout.InstallProblem(mech, StorageCatalog.HeatSinkId(other), room) == $"Takes {DefinitionText.HeatSinks(stock.HeatSinkType)} heat sinks only",
             "heat sinks must match the mech's type");
@@ -259,6 +256,57 @@ internal static class HangarChecks
         var eleventh = fleaMech.WithLoadout(fleaMech.Plan with { Installed = [new(Loadout.NextId(fleaMech.Installed), sinkId, room)] });
         check(eleventh.Spec.HeatSinks == 11 && eleventh.Tons == flea.Tonnage + 1 && Loadout.Tons(eleventh.Spec, eleventh.Installed[0].Id) == 1,
             "an eleventh sink costs a ton");
+    }
+    /// <summary>Loadouts over and under the rated tonnage: the limit, the speed they give and what the hangar says about them.</summary>
+    private static void TonnageChecks(Action<bool, string> check)
+    {
+        var locust = DraftCatalog.Mech("locust");
+        var roster = ForceRoster.Create("Tonnage Test", [locust], TestPilots.Warriors.Take(1)); var mech = roster.Mechs[0];
+        // Locust sinks are already at the free ten, so each one added weighs a ton.
+        var places = Enum.GetValues<MechLocation>().SelectMany(location => Enumerable.Repeat(location, EquipmentRules.Capacity(location)
+            - CriticalLayout.Used(CriticalLayout.For(locust)[location]))).ToArray();
+        LoadoutPlan Sinks(int count) => mech.Plan with
+        { Installed = [.. Enumerable.Range(1, count).Select(i => new InstalledItem($"fit:{i}", StorageCatalog.HeatSinkId(locust.HeatSinkType), places[i]))] };
+        bool Refused(LoadoutPlan plan)
+        {
+            try { roster.ApplyLoadout(mech.Id, plan); return false; }
+            catch (ArgumentException) { return true; }
+        }
+        check(mech.Tons == 20 && HangarScreen.TonnageDetails(mech) == "" && CombatRules.CompactMovement(mech.Spec) == "80/120 km/h", "a stock mech is at its rating and speed");
+        var over = mech.WithLoadout(Sinks(2));
+        check(over.Tons == 22 && !over.OverTonnageLimit && Math.Abs(CombatRules.WalkPoints(over.Spec) - 160 / 24f) < 1e-4
+            && CombatRules.MovementSummary(over.Spec, "\n") == "Walk 67 km/h\nRun 100 km/h", "a 22 t Locust walks at 1600 / 24 km/h, each ton over counting twice");
+        check(HangarScreen.TonnageDetails(over) == "2 t over tonnage (10%)\nSpeed reduced by 17%: walk 67 km/h (normally 80)", "the hangar explains overtonnage");
+        var tooMuch = mech.WithLoadout(Sinks(5));
+        check(tooMuch.OverTonnageLimit && HangarScreen.TonnageDetails(tooMuch).EndsWith("\nMore than 20% over tonnage: cannot be applied", StringComparison.Ordinal)
+            && CombatRules.KilometresPerHour(CombatRules.WalkPoints(tooMuch.Spec)) == 53, "the penalty keeps growing beyond 20% over");
+        check(Refused(Sinks(5)) && mech.Installed.IsEmpty, "a loadout more than 20% over tonnage cannot be applied");
+        // The limit is exact: 24 t fits, and one armor point more does not.
+        var head = locust.Locations.Single(item => item.Location == MechLocation.Head);
+        check(mech.WithLoadout(Sinks(4)) is { Tons: 24, OverTonnageLimit: false }
+            && mech.WithLoadout(Sinks(4) with { Armor = [new(head.Location, head.Armor + 10, 0)] }).OverTonnageLimit, "exactly 20% over is within the limit");
+        check(!Refused(Sinks(4)) && mech.Tons == 24 && CombatRules.CompactMovement(mech.Spec) == "57/86 km/h", "a loadout 20% over tonnage can be applied");
+        check(ForceRoster.Restore(roster.Snapshot(), Campaign.StartDate).Mechs[0] is { Tons: 24 } loaded && loaded.Spec.ExtraTons == 4, "an overweight mech survives save and restore");
+
+        // Undertonnage: faster down to 20% under, and no limit on refits.
+        roster = ForceRoster.Create("Tonnage Test", [locust], TestPilots.Warriors.Take(1)); mech = roster.Mechs[0];
+        var bins = locust.Ammo.Select(item => item.Id).ToArray(); var laser = locust.Weapons.First(item => item.Kind == WeaponKind.MediumLaser).Id;
+        var under = mech.WithLoadout(LoadoutPlan.Removing([laser, bins[0]]));
+        check(under.Tons == 18 && CombatRules.KilometresPerHour(CombatRules.WalkPoints(under.Spec)) == 89
+            && CombatRules.KilometresPerHour(CombatRules.RunPoints(under.Spec)) == 133
+            && HangarScreen.TonnageDetails(under) == "2 t under tonnage (10%)\nSpeed increased by 11%: walk 89 km/h (normally 80)", "an 18 t Locust walks at 1600 / 18 km/h");
+        var bare = LoadoutPlan.Removing(locust.Weapons.Select(item => item.Id).Concat(bins)) with
+        { Armor = [.. locust.Locations.Where(item => item.Armor + item.RearArmor > 0).Select(item => new ArmorFit(item.Location, 0, 0))] };
+        check(mech.WithLoadout(bare).Tons < 16 && !Refused(bare) && CombatRules.CompactMovement(mech.Spec) == "100/150 km/h"
+            && HangarScreen.TonnageDetails(mech).EndsWith("\nNo further speed beyond 20% under tonnage", StringComparison.Ordinal),
+            "a stripped mech can be applied, and is no faster than one 20% under");
+        check(CombatRules.WalkPoints(locust with { ExtraTons = -4 }) == 10 && DraftCatalog.AllMechs.All(item =>
+            CombatRules.MovementSpeed(item with { ExtraTons = -item.Tonnage }, MovementMode.Run) <= CombatRules.SpeedGaugeMaximum + 1e-3f),
+            "no mech outruns the speed gauge");
+        roster = ForceRoster.Create("Tonnage Test", [DraftCatalog.Mech("atlas")], TestPilots.Warriors.Take(1)); mech = roster.Mechs[0];
+        var chip = mech.Definition.Locations.Single(item => item.Location == MechLocation.Head);
+        check(HangarScreen.TonnageDetails(mech.WithLoadout(mech.Plan with { Armor = [new(chip.Location, chip.Armor - 10, 0)] }))
+            == "0.06 t under tonnage (less than 1%)\nSpeed increased by less than 1%: walk 30 km/h (normally 30)", "a single armor point is still explained");
     }
     private static void LoadoutChecks(Action<bool, string> check)
     {
@@ -563,16 +611,35 @@ public partial class SmokeTests
         await Capture("hangar-covered-mount");
         await Click(hangar.ResetButton);
 
-        // Going over tonnage warns and disables Apply until something comes out.
+        // Going over tonnage warns in yellow, and beyond 20% in red with Apply disabled.
         var bin = roster.Storage.Select(item => item.Id).First(id => id.StartsWith("ammo:", StringComparison.Ordinal));
         var room = hangar.LocationPanels.First(pair => hangar.InstallProblem(bin, pair.Key) is null).Key;
-        Check(!hangar.OverTonnageText.Visible && hangar.Install(bin, room), "a bin installs in a location with room");
+        Color WarningColor() => hangar.TonnageWarningText.GetThemeColor("font_color");
+        Check(!hangar.TonnageWarningText.Visible && hangar.Install(bin, room), "a bin installs in a location with room");
         await Frames();
-        Check(hangar.OverTonnageText.Visible && hangar.SelectedOverTonnage && hangar.ApplyButton.Disabled && !hangar.ResetButton.Disabled
-            && hangar.ApplyButton.TooltipText == "Over tonnage by 1 t", "an overweight mech shows Over Tonnage and cannot apply");
+        Check(hangar.TonnageWarningText.Visible && hangar.TonnageWarningText.Text == "⚠ Over Tonnage" && WarningColor() == HangarLocationPanel.Warning
+            && hangar.TonnageText.GetThemeColor("font_color") == HangarLocationPanel.Warning && !hangar.ApplyButton.Disabled
+            && hangar.TonnageWarningText.TooltipText == HangarScreen.TonnageDetails(hangar.DisplayedMech)
+            && hangar.TonnageWarningText.MouseFilter != Control.MouseFilterEnum.Ignore
+            && hangar.SpeedText.Text == HangarScreen.SpeedSummary(hangar.DisplayedMech.Spec) && hangar.SpeedText.Text != HangarScreen.SpeedSummary(hangar.SelectedMech.Definition),
+            "a mech a ton over warns in yellow, shows its lower speed and can apply");
         await Capture("hangar-over-tonnage");
+        foreach (var id in roster.Storage.Select(item => item.Id).OrderByDescending(id => StorageCatalog.Describe(id)!.Tons).ToArray())
+            foreach (var location in Enum.GetValues<MechLocation>())
+                while (!hangar.SelectedOverTonnageLimit && hangar.InstallProblem(id, location) is null && hangar.Install(id, location)) { }
+        await Frames();
+        Check(hangar.SelectedOverTonnageLimit && hangar.ApplyButton.Disabled && !hangar.ResetButton.Disabled && WarningColor() == HangarLocationPanel.Destroyed
+            && hangar.TonnageText.GetThemeColor("font_color") == HangarLocationPanel.Destroyed && hangar.TonnageWarningText.Text == "⚠ Over Tonnage"
+            && hangar.ApplyButton.TooltipText.StartsWith("More than 20% over tonnage (max ", StringComparison.Ordinal),
+            "a mech more than 20% over tonnage warns in red and cannot apply");
+        await Capture("hangar-over-tonnage-limit");
         await Click(hangar.ResetButton);
-        Check(!hangar.OverTonnageText.Visible && !hangar.HasPendingChanges, "Reset clears the over-tonnage warning");
+        Check(!hangar.TonnageWarningText.Visible && !hangar.HasPendingChanges, "Reset clears the tonnage warning");
+        hangar.Remove(stock.Weapons.First(item => item.AmmoKind is null).Id); await Frames();
+        Check(hangar.TonnageWarningText.Visible && hangar.TonnageWarningText.Text == "⚠ Under Tonnage" && WarningColor() == HangarLocationPanel.Warning
+            && !hangar.ApplyButton.Disabled, "a lightened mech warns Under Tonnage in yellow and can apply");
+        await Capture("hangar-under-tonnage");
+        await Click(hangar.ResetButton);
     }
 
     /// <summary>The Inventory and Market tabs, buying by dragging from the market, paying on Apply, and no market in transit.</summary>
@@ -762,7 +829,7 @@ public partial class SmokeTests
         {
             GetWindow().Size = size; await Frames();
             var funds = hangar.FundsPanel.GetGlobalRect(); var board = hangar.Board.GetGlobalRect();
-            Control[] others = [hangar.StoragePanel, hangar.SummaryPanel, hangar.Board, hangar.OverTonnageText];
+            Control[] others = [hangar.StoragePanel, hangar.SummaryPanel, hangar.Board, hangar.TonnageWarningText];
             Check(hangar.FundsPanel.IsVisibleInTree() && hangar.GetGlobalRect().Encloses(funds) && funds.End.Y <= board.Position.Y
                 && funds.Position.X >= board.Position.X - 1 && funds.End.X <= board.End.X + 1
                 && others.All(other => !other.GetGlobalRect().Grow(-1).Intersects(funds.Grow(-1))),

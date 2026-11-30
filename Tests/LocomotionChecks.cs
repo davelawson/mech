@@ -24,13 +24,13 @@ internal static partial class CombatChecks
         check(f.CurrentSpeed > 0 && f.CurrentSpeed < f.Speed && f.Position.Y < 0,
             "aligned movement accelerates from rest instead of snapping to maximum speed");
         sim.Advance(2.95);
-        check(Math.Abs(f.CurrentSpeed - 5 * CombatRules.MovementScale) < .03f && Math.Abs(f.Position.Y + 7.5f * CombatRules.MovementScale) < .06f,
+        check(Math.Abs(f.CurrentSpeed - 4.5f * CombatRules.MovementScale) < .03f && Math.Abs(f.Position.Y + 6.75f * CombatRules.MovementScale) < .06f,
             "Awesome reaches full run in three seconds with integrated acceleration distance");
         var start = f.Position; sim.Hold([f.Id]); sim.Advance(.05);
-        check(f.Order == CombatOrder.Hold && f.CurrentSpeed > 0 && f.CurrentSpeed < 5 * CombatRules.MovementScale && f.Position.Y < start.Y,
+        check(f.Order == CombatOrder.Hold && f.CurrentSpeed > 0 && f.CurrentSpeed < 4.5f * CombatRules.MovementScale && f.Position.Y < start.Y,
             "Stop clears the order immediately but brakes existing momentum");
         sim.Advance(1.45);
-        check(Math.Abs(f.CurrentSpeed) < .03f && Math.Abs(f.Position.DistanceTo(start) - 3.75f * CombatRules.MovementScale) < .06f,
+        check(Math.Abs(f.CurrentSpeed) < .03f && Math.Abs(f.Position.DistanceTo(start) - 3.375f * CombatRules.MovementScale) < .06f,
             "Awesome brakes from full run in 1.5 seconds without excessive coasting");
         start = f.Position; sim.Advance(2);
         check(f.Position.IsEqualApprox(start) && !f.Moving, "a completed stop remains stationary");
@@ -143,7 +143,7 @@ internal static partial class CombatChecks
         sim.Move([f.Id], new(0, -900)); sim.Advance(3);
         var leg = f.Locations[MechLocation.LeftLeg]; f.ApplyDamage(MechLocation.LeftLeg, leg.Armor + leg.Structure);
         sim.Advance(4);
-        check(f.Active && Math.Abs(f.CurrentSpeed - 2.5f * CombatRules.MovementScale) < .03f, "losing one leg reduces actual running speed to half");
+        check(f.Active && Math.Abs(f.CurrentSpeed - 2.25f * CombatRules.MovementScale) < .03f, "losing one leg reduces actual running speed to half");
         leg = f.Locations[MechLocation.RightLeg]; f.ApplyDamage(MechLocation.RightLeg, leg.Armor + leg.Structure);
         position = f.Position; sim.Advance(.05);
         check(!f.Active && f.CurrentSpeed == 0 && f.AngularVelocity == 0 && f.Position == position,
@@ -161,11 +161,11 @@ internal static partial class CombatChecks
         {
             var sim = MovementBattle("wolverine"); var unit = Friendly(sim);
             check(sim.Units.All(item => Math.Abs(item.WalkingSpeed - 5 * CombatRules.MovementScale) < .003f
-                    && Math.Abs(item.RunningSpeed - 8 * CombatRules.MovementScale) < .003f),
-                $"Wolverine {mode} uses 50/80 km/h walk/run limits on both sides");
+                    && Math.Abs(item.RunningSpeed - 7.5f * CombatRules.MovementScale) < .003f),
+                $"Wolverine {mode} uses 50/75 km/h walk/run limits on both sides");
             unit.Movement = mode; sim.Move([unit.Id], new(0, -900)); sim.Advance(4);
             var before = unit.Position; sim.Advance(1);
-            var expected = (mode == MovementMode.Walk ? 5 : 8) * CombatRules.MovementScale;
+            var expected = (mode == MovementMode.Walk ? 5 : 7.5f) * CombatRules.MovementScale;
             check(Math.Abs(unit.CurrentSpeed - expected) < .03f
                 && Math.Abs(unit.Position.DistanceTo(before) - expected) < .03f,
                 $"Wolverine {mode} actually travels its limit each second at full speed");
@@ -177,7 +177,7 @@ internal static partial class CombatChecks
             "Wolverine reverse travel uses its walking limit");
         var leg = friendly.Locations[MechLocation.LeftLeg];
         friendly.ApplyDamage(MechLocation.LeftLeg, leg.Armor + leg.Structure);
-        check(Math.Abs(friendly.WalkingSpeed - 2.5f * CombatRules.MovementScale) < .003f && Math.Abs(friendly.RunningSpeed - 4 * CombatRules.MovementScale) < .003f,
+        check(Math.Abs(friendly.WalkingSpeed - 2.5f * CombatRules.MovementScale) < .003f && Math.Abs(friendly.RunningSpeed - 3.75f * CombatRules.MovementScale) < .003f,
             "Wolverine leg damage still halves both speed limits");
         check(DraftCatalog.Mech("wolverine") is { Walk: 5, Run: 8 },
             "Wolverine retains its stock catalog movement points");
@@ -190,9 +190,9 @@ internal static partial class CombatChecks
             foreach (var mode in new[] { MovementMode.Walk, MovementMode.Run })
             {
                 var sim = MovementBattle(spec.Id); var unit = Friendly(sim);
-                var expected = (mode == MovementMode.Walk ? spec.Walk : spec.Run) * CombatRules.MovementScale;
+                var expected = spec.Walk * (mode == MovementMode.Walk ? 1 : 1.5f) * CombatRules.MovementScale;
                 check(sim.Units.All(item => Math.Abs((mode == MovementMode.Walk ? item.WalkingSpeed : item.RunningSpeed) - expected) < .003f),
-                    $"{spec.Id} {mode} has MP × movement scale limits on both sides");
+                    $"{spec.Id} {mode} has walk MP × movement scale limits, half as fast again running, on both sides");
                 unit.Movement = mode; sim.Move([unit.Id], new(0, -900)); sim.Advance(9d / spec.Walk + 1);
                 var before = unit.Position; sim.Advance(1);
                 check(Math.Abs(unit.CurrentSpeed - expected) < .03f
@@ -205,8 +205,19 @@ internal static partial class CombatChecks
         var future = new CombatUnit("future", source.Spec with { Id = "future-import" }, source.Warrior, source.Side,
             source.Locations.Values.Select(loc => new LocationCondition(loc.Location, loc.Armor, loc.RearArmor, loc.Structure)),
             source.Equipment.Select(item => new EquipmentCondition(item.Key, item.Value)), source.Ammo, Vector2.Zero);
-        check(Math.Abs(future.WalkingSpeed - 7 * CombatRules.MovementScale) < .003f && Math.Abs(future.RunningSpeed - 11 * CombatRules.MovementScale) < .003f,
+        check(Math.Abs(future.WalkingSpeed - 7 * CombatRules.MovementScale) < .003f && Math.Abs(future.RunningSpeed - 10.5f * CombatRules.MovementScale) < .003f,
             "future imported chassis inherit the shared movement scale without a chassis-specific override");
+        // A refitted mech moves and handles at the walk its actual mass gives: 245 / (35 + 2 × 3.5) MP for an overweight Jenner.
+        CombatUnit Refitted(float extra) => new("refitted", source.Spec with { ExtraTons = extra }, source.Warrior, source.Side,
+            source.Locations.Values.Select(loc => new LocationCondition(loc.Location, loc.Armor, loc.RearArmor, loc.Structure)),
+            source.Equipment.Select(item => new EquipmentCondition(item.Key, item.Value)), source.Ammo, Vector2.Zero);
+        foreach (var (extra, walk) in new[] { (3.5f, 245 / 42f), (-3.5f, 245 / 31.5f), (-7, 8.75f), (-14, 8.75f) })
+        {
+            var unit = Refitted(extra);
+            check(Math.Abs(unit.WalkingSpeed - walk * CombatRules.MovementScale) < .003f && Math.Abs(unit.RunningSpeed - 1.5f * walk * CombatRules.MovementScale) < .003f
+                && Math.Abs(unit.TurnRate - Mathf.DegToRad(15 * walk)) < 1e-4f && Math.Abs(unit.RunningSpeed / unit.Acceleration - 9 / walk) < 1e-3f
+                && unit.JumpRange == source.JumpRange, $"a Jenner {extra} t off its rating walks at {walk} MP and turns and accelerates to match");
+        }
     }
 
 }
