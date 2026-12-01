@@ -34,8 +34,8 @@ public partial class SmokeTests
             "Wolverine six source SRM firing positions stay within the left-torso launcher");
         var paint = meshes.SelectMany(mesh => Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).Select(mesh.GetActiveMaterial))
             .OfType<StandardMaterial3D>().First(material => material.AlbedoTexture is not null);
-        Check(paint.AlbedoTexture.GetSize() == new Vector2(2048, 2048) && paint.NormalEnabled && paint.NormalTexture is not null,
-            "Wolverine olive paint preserves source mask resolution and normal-map detail");
+        Check(paint.AlbedoTexture.GetSize() == MechTextureSize && paint.NormalEnabled && paint.NormalTexture is not null,
+            "Wolverine olive paint has the shipped mech texture size and keeps its normal map");
         var other = MechModel.Create(DraftCatalog.Mech("wolverine"), CombatSide.Enemy);
         try
         {

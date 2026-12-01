@@ -58,7 +58,7 @@ public partial class SmokeTests
         Check(wolverine.Locations[MechLocation.RightArm].FindChild("ShoulderPivot", false, false) is Node3D shoulder && shoulder.IsAncestorOf(ac10),
             "the swapped arm cannon rides the shoulder pivot");
         var paint = ac10!.GetActiveMaterial(0) as StandardMaterial3D;
-        Check(paint?.AlbedoTexture is { } texture && texture.GetSize() == new Vector2(2048, 2048) && paint.NextPass is ShaderMaterial,
+        Check(paint?.AlbedoTexture is { } texture && texture.GetSize() == MechTextureSize && paint.NextPass is ShaderMaterial,
             "library visuals use the chassis's own weapon paint and team outline");
         var muzzle = wolverine.NextFiringMarker(cannon.Id);
         Check(muzzle is not null && muzzle.Name == "Forearm_Right_BH1_AC10_Fire00" && muzzle.GetParent() == ac10.GetParent(),

@@ -3,6 +3,7 @@ import io
 import json
 import math
 from pathlib import Path
+import re
 import struct
 
 from PIL import Image, ImageOps
@@ -133,3 +134,31 @@ def paint(glb, source, chassis, section):
     glb.g["materials"].append(material)
     return len(glb.g["materials"]) - 1
 
+
+# Godot import settings for the textures it extracts from a prepared GLB. They set the size the game ships and loads.
+TEXTURE_IMPORT = {
+    "compress/mode": "1",  # lossy
+    "compress/lossy_quality": "0.95",
+    "mipmaps/generate": "true",
+    "process/size_limit": "1024",
+    "detect_3d/compress_to": "0",  # keep these settings when a material uses the texture
+}
+NORMAL_MAP, NOT_NORMAL_MAP = "1", "2"
+
+
+def write_textures(output, glb):
+    """Writes the textures of the GLB saved at `output`, which alternate paint and normal maps, with their import settings."""
+    for i, image in enumerate(glb.g["images"]):
+        # Godot does not extract a texture that already has import settings, so the PNG is written too.
+        view = glb.g["bufferViews"][image["bufferView"]]
+        start = view["byteOffset"]
+        output.with_name(f"{output.stem}_{i}.png").write_bytes(glb.binary[start:start + view["byteLength"]])
+        settings = {**TEXTURE_IMPORT, "compress/normal_map": NORMAL_MAP if i % 2 else NOT_NORMAL_MAP}
+        path = output.with_name(f"{output.stem}_{i}.png.import")
+        # Godot fills in the rest of a new file and keeps the settings of an existing one.
+        text = path.read_text() if path.exists() else '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\n'
+        for key, value in settings.items():
+            text, found = re.subn(f"^{re.escape(key)}=.*$", f"{key}={value}", text, flags=re.MULTILINE)
+            if not found:
+                text += f"{key}={value}\n"
+        path.write_text(text)

@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import re
 
-from mech_asset_tools import Asset, Glb, paint
+from mech_asset_tools import Asset, Glb, paint, write_textures
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCATIONS = ("Head", "CenterTorso", "LeftTorso", "RightTorso", "LeftArm", "RightArm", "LeftLeg", "RightLeg")
@@ -213,6 +213,7 @@ def prepare(chassis, prefix, displayed_height, model_scale, weapons, missile_tub
     for location, name, point in markers:
         glb.node(location + "_" + name, roots[location], translation=list(game(point)))
     glb.save(output)
+    write_textures(output, glb)
 
     # The library shares the main model's space and is painted at runtime with its `<Chassis>VariantOlive` material.
     library = Glb(f"Mech {chassis} weapon library")

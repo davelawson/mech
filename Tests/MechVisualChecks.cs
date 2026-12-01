@@ -23,8 +23,8 @@ public partial class SmokeTests
         var paint = meshes.SelectMany(mesh => Enumerable.Range(0, mesh.Mesh.GetSurfaceCount())
             .Select(mesh.GetActiveMaterial)).OfType<StandardMaterial3D>()
             .FirstOrDefault(material => material.AlbedoTexture is not null);
-        Check(paint?.AlbedoTexture is { } texture && texture.GetSize() == new Vector2(2048, 2048),
-            "Awesome preserves the source GLB's 2048px paint texture");
+        Check(paint?.AlbedoTexture is { } texture && texture.GetSize() == MechTextureSize,
+            "Awesome's paint texture has the shipped mech texture size");
         var opponent = MechModel.Create(DraftCatalog.Mech("awesome"), CombatSide.Enemy);
         var friendlyEmitter = (MeshInstance3D)model.Locations[MechLocation.RightArm].FindChild("PpcEmitter", true, false);
         var enemyEmitter = (MeshInstance3D)opponent.Locations[MechLocation.RightArm].FindChild("PpcEmitter", true, false);

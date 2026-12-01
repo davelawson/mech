@@ -4,6 +4,29 @@ namespace Mech.Tests;
 
 public partial class SmokeTests
 {
+    /// <summary>The size every mech's paint and normal maps ship at (see docs/mech-models.md).</summary>
+    private static readonly Vector2 MechTextureSize = new(1024, 1024);
+
+    private void TestMechTextures()
+    {
+        foreach (var chassis in PreparedMechModels.Models.Values.Select(prepared => prepared.Chassis))
+            for (var i = 0; i < 4; i++)
+            {
+                var path = $"res://Assets/Models/{chassis}_{i}.png";
+                var import = new ConfigFile();
+                Check(import.Load(path + ".import") == Error.Ok && import.GetValue("params", "compress/mode").AsInt32() == 1
+                    && import.GetValue("params", "compress/lossy_quality").AsSingle() >= .95f
+                    && import.GetValue("params", "compress/normal_map").AsInt32() == (i % 2 == 1 ? 1 : 2)
+                    && import.GetValue("params", "process/size_limit").AsInt32() == (int)MechTextureSize.X
+                    && import.GetValue("params", "mipmaps/generate").AsBool() && import.GetValue("params", "detect_3d/compress_to").AsInt32() == 0,
+                    $"{path} has the mech texture import settings");
+                // The Rifleman's variant normal map is only 256px at the source; the limit never enlarges.
+                using var texture = ResourceLoader.Load<Texture2D>(path, "", ResourceLoader.CacheMode.Ignore);
+                Check(texture.GetSize() == (path.EndsWith("Rifleman_3.png", StringComparison.Ordinal) ? new Vector2(256, 256) : MechTextureSize),
+                    $"{path} ships at the mech texture size, not {texture.GetSize()}");
+            }
+    }
+
     private void TestSourceBeamMount(MechModel model, MechLocation location, string name)
     {
         var root = model.Locations[location];
@@ -52,8 +75,8 @@ public partial class SmokeTests
             "Jenner four source SRM firing positions stay inside the stock center-torso MH3 rack");
         var paint = meshes.SelectMany(mesh => Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).Select(mesh.GetActiveMaterial))
             .OfType<StandardMaterial3D>().First(material => material.AlbedoTexture is not null);
-        Check(paint.AlbedoTexture.GetSize() == new Vector2(2048, 2048) && paint.NormalEnabled && paint.NormalTexture is not null,
-            "Jenner olive paint preserves source mask resolution and normal detail");
+        Check(paint.AlbedoTexture.GetSize() == MechTextureSize && paint.NormalEnabled && paint.NormalTexture is not null,
+            "Jenner olive paint has the shipped mech texture size and keeps its normal map");
         var other = MechModel.Create(DraftCatalog.Mech("jenner"), CombatSide.Enemy);
         try
         {

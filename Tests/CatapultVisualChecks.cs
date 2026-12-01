@@ -16,8 +16,8 @@ public partial class SmokeTests
             "Catapult includes the extracted exterior canopy beneath its head damage location");
         var paint = meshes.SelectMany(mesh => Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).Select(mesh.GetActiveMaterial))
             .OfType<StandardMaterial3D>().First(material => material.AlbedoTexture is not null);
-        Check(paint.AlbedoTexture.GetSize() == new Vector2(2048, 2048) && paint.NormalEnabled && paint.NormalTexture is not null,
-            "Catapult olive paint retains source mask resolution and normal-map detail");
+        Check(paint.AlbedoTexture.GetSize() == MechTextureSize && paint.NormalEnabled && paint.NormalTexture is not null,
+            "Catapult olive paint has the shipped mech texture size and keeps its normal map");
         foreach (var side in new[] { MechLocation.LeftArm, MechLocation.RightArm })
         {
             var arm = model.Locations[side];

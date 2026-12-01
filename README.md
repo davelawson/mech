@@ -214,7 +214,7 @@ For each release, on `main`:
    ./scripts/mech publish
    ```
 
-   Once its exports finish it waits for the signing key's passphrase, which does not show while typed. It then uploads about 1.5 GB. The release is public once it prints `Published v<version>.`
+   Once its exports finish it waits for the signing key's passphrase, which does not show while typed. It then uploads about 0.7 GB. The release is public once it prints `Published v<version>.`
 4. Check that **Update** in an installed older version offers the new one.
 
 Don't create the release or its tag on GitHub by hand: `publish` makes both. It refuses unless the tree is clean, `HEAD` is the pushed `main`, the stamped version matches the content (if not, repeat step 2), and that version is not yet public. It exports again, signs the manifest (`update.json`), uploads everything to a draft release tagged `v<version>`, and only then makes it public. If it fails, run it again: at most a draft is left, which the next run replaces.
