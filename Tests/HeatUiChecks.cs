@@ -63,7 +63,7 @@ public partial class SmokeTests
             var unit = sim.Units.First(item => item.Side == CombatSide.Friendly); var enemy = sim.Units.First(item => item.Side == CombatSide.Enemy);
             unit.Facing = Vector2.Right; enemy.Position = unit.Position + new Vector2(400, 0); sim.RefreshDetection();
             tactical.SelectUnits([unit.Id], false); await Frames(); await Frames();
-            var rows = tactical.FindChildren("*", "CheckButton", true, false).OfType<WeaponToggle>().ToArray();
+            var rows = tactical.FindChildren("*", "Button", true, false).OfType<WeaponToggle>().ToArray();
             Check(rows.Length == unit.Weapons.Count && rows.Select(row => row.TooltipText).Distinct().Count() == rows.Length,
                 "every weapon row has a tooltip of its own");
             var index = unit.Weapons.ToList().FindIndex(weapon => weapon.Spec.Kind == WeaponKind.LRM15);
@@ -170,10 +170,17 @@ public partial class SmokeTests
                 && (label.Text.Contains("Cooling ") || label.Text.Contains("Ambient ") || label.Text.Contains("Automatic restart"))),
                 "selected details leave heat, cooling and ambient readouts to the heat bar and the card tooltip");
             Check(tactical.UnitButtons[0].TooltipText.Contains(CombatScreen.HeatReadout(friends[0])), "the card tooltip keeps the exact heat readout");
-            var toggle = tactical.FindChildren("*", "CheckButton", true, false).OfType<CheckButton>().First();
-            Check(!toggle.Disabled && toggle.Text.Contains("Thermal shutdown"), "shutdown weapon readout explains firing restriction while allowing configuration");
+            var toggle = tactical.FindChildren("*", "Button", true, false).OfType<WeaponToggle>().First();
+            Check(!toggle.Disabled && toggle.Summary.Contains("Thermal shutdown"), "shutdown weapon readout explains firing restriction while allowing configuration");
             toggle.ButtonPressed = false;
             Check(!friends[0].Weapons[0].Enabled, "weapon configuration remains editable during shutdown");
+            friends[0].Weapons[0].Enabled = true; await Delay(1.2);
+            Check(toggle.ButtonPressed, "a weapon's switch follows the weapon, whoever changed it");
+            Check(toggle.Size.Y <= WeaponToggle.RowHeight + 1 && WeaponToggle.ShortStatus("Thermal shutdown") == "Shutdown"
+                && WeaponToggle.ShortStatus("Ready in 1.2s") is null && WeaponToggle.ShortStatus("Saving ammo (+4.3 over +2)") == "Saving ammo",
+                $"a weapon's row is one line, its status shortened to fit: {toggle.Size}");
+            friends[0].Weapons[0].Remaining = CombatRules.Cooldown(friends[0].Weapons[0].Spec) / 2; await Delay(.15);
+            Check(Math.Abs(toggle.Loaded - .5f) < .05f, $"the reload bar shows the cooldown recovered: {toggle.Loaded}");
             tactical.Size = new Vector2(900, 500); await Frames();
             Check(tactical.UnitButtons.All(button => tactical.GetGlobalRect().Encloses(button.GetGlobalRect())),
                 "four long-name heat cards stay within the minimum window: " + string.Join("; ", tactical.UnitButtons.Select(button => $"{button.GetGlobalRect()} min {button.GetCombinedMinimumSize()}")));
@@ -203,9 +210,15 @@ public partial class SmokeTests
         var title = tactical.FindChildren("*", "Label", true, false).OfType<Label>().First(label => label.Text == $"{unit.Warrior.Callsign} · {unit.Spec.Chassis}");
         Check(title.HorizontalAlignment == HorizontalAlignment.Center && !tactical.SidebarScroll.IsAncestorOf(title)
             && !tactical.SidebarScroll.IsAncestorOf(tactical.Paperdoll), "the centred title and paperdoll sit outside the scrolling details");
-        Check(tactical.PilotRow.IsVisibleInTree() && tactical.PilotPortrait.Texture is not null
-            && tactical.PilotInfo.Text == CombatScreen.PilotText(unit.Warrior) && tactical.PilotInfo.Text.Contains(RosterUi.SkillLines(unit.Warrior)),
-            "the pilot block shows the portrait, callsign, name and skills");
+        Check(tactical.PilotRow.IsVisibleInTree() && tactical.PilotPortrait.Texture is not null && tactical.PilotPortrait.Size.Y <= 41
+            && tactical.PilotInfo.Text == CombatScreen.PilotBlock(unit) && tactical.PilotInfo.Text.StartsWith(unit.Warrior.Name)
+            && tactical.PilotRow.TooltipText.Contains(RosterUi.SkillLines(unit.Warrior)),
+            $"the compact pilot block shows the portrait and name, with the skills as its tooltip: {tactical.PilotInfo.Text}");
+        var readouts = tactical.Paperdoll.Readouts;
+        Check(readouts.Select(line => line.Name).Take(4).SequenceEqual(["Armor", "Internal", "Heat", "Speed"])
+            && readouts[2].Value == $"{unit.Heat:0} / {unit.HeatLimit}" && readouts.Any(line => line.Name == "Ammo"),
+            $"the sidebar doll gives its gauges as numbers: {string.Join(", ", readouts.Select(line => $"{line.Name} {line.Value}"))}");
+        Check(tactical.UnitDolls[0].Readouts.Count == 0, "card dolls carry no numbers");
         Check(!tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.IsVisibleInTree()
             && (label.Text.Contains("ARMOR / STOCK") || label.Text.Contains("Ground markers") || label.Text.Contains("Primary unit's") || label.Text.Contains("SYSTEMS ·"))),
             "the sidebar has no armour, systems, ground-marker or primary-unit text");
@@ -213,9 +226,13 @@ public partial class SmokeTests
         Check(pilotRect.Position.X - scrollRect.Position.X >= 9 && pilotRect.Position.Y - scrollRect.Position.Y >= 9,
             $"the scrolling details are padded: scroll {scrollRect} pilot {pilotRect}");
         var titleAt = title.GetGlobalRect(); var dollAt = tactical.Paperdoll.GetGlobalRect();
+        Check(!tactical.SidebarScroll.GetVScrollBar().Visible, $"the details fit the panel at the default window without scrolling: {tactical.SidebarScroll.GetVScrollBar().MaxValue} in {tactical.SidebarScroll.Size.Y}");
+        tactical.Size = new Vector2(900, 500); await Frames(); await Frames();
+        (titleAt, dollAt, pilotRect) = (title.GetGlobalRect(), tactical.Paperdoll.GetGlobalRect(), tactical.PilotRow.GetGlobalRect());
         tactical.SidebarScroll.ScrollVertical = 100000; await Frames();
         Check(title.GetGlobalRect() == titleAt && tactical.Paperdoll.GetGlobalRect() == dollAt && tactical.PilotRow.GetGlobalRect() != pilotRect,
-            "scrolling the details leaves the title and paperdoll pinned");
+            "scrolling the details on a small window leaves the title and paperdoll pinned");
+        tactical.Size = new Vector2(1440, 900); await Frames();
         tactical.SidebarScroll.ScrollVertical = 0; await Frames();
     }
 

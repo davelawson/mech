@@ -125,8 +125,8 @@ public partial class CombatViewport
             if (!InFront(stop)) continue;
             // A cross marks where the line is stopped.
             var at = Unproject(stop); var arm = new Vector2(5, 5);
-            DrawLine(at - arm, at + arm, SightBlocked, 2, true);
-            DrawLine(at + new Vector2(-arm.X, arm.Y), at + new Vector2(arm.X, -arm.Y), SightBlocked, 2, true);
+            CasedLine(at - arm, at + arm, SightBlocked, 2);
+            CasedLine(at + new Vector2(-arm.X, arm.Y), at + new Vector2(arm.X, -arm.Y), SightBlocked, 2);
         }
     }
 
@@ -157,17 +157,27 @@ public partial class CombatViewport
         }
         return enter < exit ? (from + along * enter, from + along * exit) : null;
     }
-    private void DrawWorldLine(Vector3 from, Vector3 to, Color color, float width)
+    /// <param name="cased">Whether a dark casing lies under the line; effects draw without one.</param>
+    private void DrawWorldLine(Vector3 from, Vector3 to, Color color, float width, bool cased = true)
     {
-        if (ScreenLine(from, to) is { } line) DrawLine(line.From, line.To, color, width, true);
+        if (ScreenLine(from, to) is not { } line) return;
+        if (cased) CasedLine(line.From, line.To, color, width); else DrawLine(line.From, line.To, color, width, true);
     }
-    private void DrawWorldPolyline(IEnumerable<Vector3> world, Color color, float width)
+    private void DrawWorldPolyline(IEnumerable<Vector3> world, Color color, float width, bool cased = true)
+    {
+        foreach (var run in ScreenRuns(world)) if (cased) CasedPolyline(run, color, width); else DrawPolyline(run, color, width, true);
+    }
+    /// <summary>The casing alone of a line drawn in several parts, so no part's casing lies over the one before it.</summary>
+    private void DrawWorldCasing(IEnumerable<Vector3> world, Color color, float width)
+    { foreach (var run in ScreenRuns(world)) DrawPolyline(run, CasingFor(color), width + CasingWidth, true); }
+    /// <summary>A world polyline on screen. Each stretch left after clipping is its own run.</summary>
+    private List<Vector2[]> ScreenRuns(IEnumerable<Vector3> world)
     {
         var points = world.ToArray();
-        if (ShoulderMech is null) { DrawPolyline(points.Select(Unproject).ToArray(), color, width, true); return; }
-        // Each stretch left after clipping is its own polyline.
-        var run = new List<Vector2>();
-        void Flush() { if (run.Count > 1) DrawPolyline(run.ToArray(), color, width, true); run.Clear(); }
+        if (points.Length < 2) return [];
+        if (ShoulderMech is null) return [points.Select(Unproject).ToArray()];
+        var runs = new List<Vector2[]>(); var run = new List<Vector2>();
+        void Flush() { if (run.Count > 1) runs.Add(run.ToArray()); run.Clear(); }
         for (var i = 1; i < points.Length; i++)
         {
             if (ScreenLine(points[i - 1], points[i]) is not { } line) { Flush(); continue; }
@@ -176,6 +186,7 @@ public partial class CombatViewport
             run.Add(line.To);
         }
         Flush();
+        return runs;
     }
     private void DrawWorldCircle(Vector2 center, float radius, float height, int segments, Color color, float width) =>
         DrawWorldPolyline(Enumerable.Range(0, segments + 1)

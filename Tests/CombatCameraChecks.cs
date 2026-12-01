@@ -15,6 +15,8 @@ public partial class SmokeTests
         field.CommandRequested += OnCommand;
         // Manually step keyboard navigation so speed assertions do not depend on frame timing.
         field.SetProcess(false);
+        // Framing centres on what no panel covers; here the whole view counts, so its middle is the pivot.
+        field.SafeArea = new Rect2(Vector2.Zero, field.Size);
         try
         {
             var original = field.Camera.Transform;

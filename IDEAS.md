@@ -91,8 +91,7 @@ Right clicking shouldn't go back
 
 ### Main Tactical View
 - improved the mech details panel for selections
-  - abbreviated systems list
-    - show minimum and maximum range for each weapon
+  - show minimum and maximum range on the sidebar's weapon rows
 - destroyed components should remain, but with a shitty texture
 - animation for mech falling over
 - Improve terrain features
@@ -118,6 +117,7 @@ Right clicking shouldn't go back
 - The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.
 - Maintain range should begin disabled
 - Maintain range slider should go down to 50.
+- An inspected enemy's ammo gauge shows its shots, though the rules say enemy ammunition is never known.
 
 ### Salvage Screen
 - Make the list reasonable
@@ -131,7 +131,9 @@ Right clicking shouldn't go back
 - Spacebar shouldn't press buttons
 
 ### Tactical UI
-- on pale terrain types (ie. desert) indicators aren't visible enough.  That means, selection circles, movement targets, box selection, etc.
+- A clearer PAUSED cue than the flashing pause button.
+- Alert lines can hide behind the drop, surrender and waiting banners.
+- The drop phase's opening view doesn't allow for the sidebar.
 
 ## Video
 
@@ -144,3 +146,6 @@ Right clicking shouldn't go back
 - The missions check `a patrol whose opposition is not grouped by leg is rejected` sometimes passes by chance, since it builds the patrol from a randomly generated offer; seed it
 - The combat-ui check `claiming settles the mission and the whole mech joins the reserves` failed once in several runs; find out why and make it robust
 - The `combat-ui` check "model-only contact accepts an actual mouse priority target" fails intermittently.
+- The multiplayer checks wait a fixed number of frames for the network, so a wait can run out under load (`the battle runs once both toggles are off` failed once in a full run); wait by time instead.
+- `scripts/mech capture` crashes in the NVIDIA driver (615.71) at start-up, before any game code runs.
+- The combat-ui check `rendered mechs stand at the simulation hill elevation` is unreliable in slow rendered runs.

@@ -53,6 +53,20 @@ internal static class Ui
         return button;
     }
 
+    private static ImageTexture? _emptyBox;
+    /// <summary>Gives a checkbox an outlined empty state: the theme's own is all but invisible on a dark panel.</summary>
+    public static CheckBox Outlined(CheckBox box)
+    {
+        if (_emptyBox is null)
+        {
+            var image = Image.CreateEmpty(16, 16, false, Image.Format.Rgba8);
+            for (var i = 1; i < 15; i++) foreach (var at in new[] { new Vector2I(i, 1), new Vector2I(i, 14), new Vector2I(1, i), new Vector2I(14, i) }) image.SetPixelv(at, Muted);
+            _emptyBox = ImageTexture.CreateFromImage(image);
+        }
+        box.AddThemeIconOverride("unchecked", _emptyBox);
+        return box;
+    }
+
     private const string SoundMeta = "press_sound";
 
     /// <summary>Overrides the click every button makes when pressed, such as a confirmation for committing actions.</summary>

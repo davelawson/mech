@@ -13,8 +13,8 @@ public sealed record SystemGroup(int Count, string Name, ComponentCondition Cond
 /// <summary>
 /// A shared front/rear schematic. The armor rim and internal core are independent.
 /// Compact dolls (unit cards) draw only the regions; the full doll lists each location's systems on hover.
-/// Both carry a jump-fuel bar on the left and a heat bar on the right, without text. The full doll of a friendly mech
-/// adds a draggable heat-limit handle beside its heat bar. Both also have a speed gauge and, beneath it, an ammo economy
+/// Both carry a jump-fuel bar on the left and a heat bar on the right. The full doll gives the same figures as numbers beneath
+/// its rear view, and for a friendly mech adds a draggable heat-limit handle beside its heat bar. Both also have a speed gauge and, beneath it, an ammo economy
 /// gauge along their foot, each with a pointer for a friendly mech: draggable in the sidebar, fixed and smaller on a card.
 /// </summary>
 public partial class CombatPaperdoll : Control
@@ -173,8 +173,8 @@ public partial class CombatPaperdoll : Control
     /// <summary>Each strip along the full doll's foot holds one gauge and its pointer: speed, then ammo economy.</summary>
     private const float SpeedStripHeight = 28, SpeedTrackHeight = 10, SpeedTrackTop = 4;
     private const int GaugeRows = 2;
-    /// <summary>A card's gauge strips are about half the sidebar's, scaled with the card: 20% of the doll height, 10–14 pixels.</summary>
-    private float StripHeight => Compact ? Math.Clamp(Size.Y * .2f, 10, SpeedStripHeight / 2) : SpeedStripHeight;
+    /// <summary>A card's gauge strips are less than half the sidebar's, scaled with the card: 10% of the doll height, 10–14 pixels.</summary>
+    private float StripHeight => Compact ? Math.Clamp(Size.Y * .1f, 10, SpeedStripHeight / 2) : SpeedStripHeight;
     /// <summary>The strip's size relative to the sidebar's, for the track, icon, notches and pointer.</summary>
     private float GaugeScale => StripHeight / SpeedStripHeight;
     /// <summary>A card keeps at least this much height for its schematic, or it shows no gauges.</summary>
@@ -397,6 +397,7 @@ public partial class CombatPaperdoll : Control
         if (ShowsSpeed) SpeedGauge(Unit);
         if (ShowsAmmo) AmmoGauge(AmmoUnit!);
         if (ShowsStress) StressFace(Unit);
+        if (!Compact) DrawReadouts(Unit);
     }
     private void DrawSilhouette(CombatUnit unit)
     {
@@ -410,6 +411,39 @@ public partial class CombatPaperdoll : Control
             var fill = !Detailed ? new Color("7c8480") : state.Structure > 0 && state.Armor > 0 ? ConditionColor(state.Armor, spec.Armor) : new Color("26312f");
             DrawColoredPolygon(outer, fill);
             DrawPolyline(outer.Append(outer[0]).ToArray(), new Color("101916"), 1, true);
+        }
+    }
+    /// <summary>The full doll's figures, in the order drawn: name, value and the value's colour. An inspected enemy shows neither a heat
+    /// limit nor its ammunition or jump jets.</summary>
+    public IReadOnlyList<(string Name, string Value, Color Color)> Readouts
+    {
+        get
+        {
+            if (Unit is not { } unit || Compact || Silhouette) return [];
+            static Color Level(float share) => share >= .995f ? Ui.Text : share > 2 / 3f ? LightDamage : share > 1 / 3f ? ModerateDamage : CriticalDamage;
+            static string Percent(float share) => $"{Mathf.CeilToInt(share * 100)}%";
+            var lines = new List<(string, string, Color)>
+            {
+                ("Armor", Percent(unit.ArmorFraction), Level(unit.ArmorFraction)),
+                ("Internal", Percent(unit.StructureFraction), Level(unit.StructureFraction)),
+                ("Heat", $"{unit.Heat:0}" + (DisplayedHeatLimit is { } limit ? $" / {limit}" : ""), unit.Heat < CombatRules.WarmHeat ? Ui.Text : HeatColor(unit.Heat)),
+                ("Speed", $"{Kmh(Math.Abs(unit.CurrentSpeed))}" + (DisplayedDesiredSpeed is { } wanted ? $" / {Kmh(wanted)}" : ""), Ui.Text),
+            };
+            if (ShowsAmmo && AmmoUnit!.Side == CombatSide.Friendly) lines.Add(("Ammo", $"{AmmoShots(AmmoUnit).Left}", AmmoFraction(AmmoUnit) > 0 ? Ui.Text : CriticalDamage));
+            if (ShowsFuel) lines.Add(("Jump", unit.Airborne ? "in flight" : FuelFraction(unit) >= 1 ? "ready" : Percent(FuelFraction(unit)), FuelColor));
+            return lines;
+        }
+    }
+    private void DrawReadouts(CombatUnit unit)
+    {
+        // The space under the rear view, clear of the legs.
+        var font = ThemeDB.FallbackFont; var scale = DrawScale; var size = Math.Max(10, (int)(13 * scale)); var lines = Readouts;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var (name, value, color) = lines[i];
+            var y = Origin.Y + (132 + i * 15) * scale;
+            DrawString(font, new(Origin.X + 178 * scale, y), name, HorizontalAlignment.Left, -1, size, Ui.Muted);
+            DrawString(font, new(Origin.X + FullRight * scale - font.GetStringSize(value, fontSize: size).X, y), value, HorizontalAlignment.Left, -1, size, color);
         }
     }
     /// <summary>A friendly MechWarrior's stress level, centered above the schematic. Enemy stress is never shown.</summary>

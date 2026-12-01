@@ -96,6 +96,9 @@ public partial class SmokeTests
             string[] VisibleText() => tactical.FindChildren("*", "Label", true, false).OfType<Label>()
                 .Where(label => label.IsVisibleInTree()).Select(label => label.Text).ToArray();
 
+            string[] SidebarText() => tactical.Sidebar.FindChildren("*", "Label", true, false).OfType<Label>()
+                .Where(label => label.IsVisibleInTree()).Select(label => label.Text).ToArray();
+
             foreach (var size in new[] { new Vector2I(900, 500), new Vector2I(1440, 900) })
             {
                 window.Size = size; tactical.Size = size;
@@ -126,6 +129,8 @@ public partial class SmokeTests
                     && VisibleText().Any(text => text.StartsWith($"OPPOSITION · {enemy.Spec.Tonnage}t"))
                     && !VisibleText().Any(text => text.Contains("Cooling ")),
                     $"detailed inspection shows live condition without the pilot block at {size}");
+                Check(SidebarText().Any(text => text.Contains("KNOWN WEAPONS") && enemy.Weapons.All(weapon => text.Contains(weapon.Spec.Name))
+                    && text.Contains($"{friendly.Warrior.Callsign} · 720 m · ")), $"detailed inspection lists the enemy's weapons and the selection's best shot at {size}: {string.Join(" / ", SidebarText())}");
                 await Capture($"combat-contact-details-{size.X}x{size.Y}");
                 tactical.Battlefield.InspectedEnemy = null; tactical.SelectUnits([friendly.Id], false); await Frames();
                 var sidebarPanel = tactical.Paperdoll.GetParent().GetParent<Control>();
@@ -133,7 +138,8 @@ public partial class SmokeTests
                     $"the padded sidebar, its wrapping buttons and the doll fit the window at {size}: panel {sidebarPanel.GetGlobalRect()}");
                 tactical.Battlefield.InspectedEnemy = enemy.Id; tactical.SelectUnits([friendly.Id], false); await Frames();
                 await ContactAt(1440);
-                Check(tactical.Paperdoll.Unit is null && !VisibleText().Any(text => text.Contains("Heat ")), $"model-only inspection clears detailed readouts including heat at {size}");
+                Check(tactical.Paperdoll.Unit is null && !SidebarText().Any(text => text.Contains("Heat ") || text.Contains("KNOWN WEAPONS"))
+                    && SidebarText().Any(text => text.StartsWith("YOUR BEST SHOTS")), $"model-only inspection clears detailed readouts including heat at {size}");
                 await Capture($"combat-contact-model-{size.X}x{size.Y}");
                 await ContactAt(1800);
                 Check(tactical.Battlefield.InspectedEnemy is null && tactical.Paperdoll.Unit == friendly,

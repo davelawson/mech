@@ -130,8 +130,8 @@ public partial class SmokeTests
             "right-click friendly queues Follow for the group without changing the selected leader's order");
         await Delay(.15);
         Check(!tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.IsVisibleInTree()
-            && (label.Text.Contains("Order: ") || label.Text.Contains("Priority: ") || label.Text.StartsWith("Jump "))),
-            "selected-unit details no longer list the order, priority or jump lines");
+            && label.Text.StartsWith("Jump ")) && TacticalText().Any(text => text.StartsWith("Order", StringComparison.Ordinal) && text.Contains(": ")),
+            "selected-unit details name the order, and leave jumping to the hotkey and strip");
         await Capture("combat-follow-order");
         await RightClick(destination);
         var oldSize = field.Camera.Size;
@@ -150,6 +150,16 @@ public partial class SmokeTests
         Check(tactical.Modal == CombatModal.Menu && sim.Paused, "Escape opens suspended combat menu");
         await Delay(.15); Check(sim.Elapsed == pausedAt, "combat menu freezes combat clock");
         await Capture("combat-menu");
+        var menu = tactical.ResumeButton.GetParent().GetParent().GetParent<Control>();
+        Check(menu.Size.Y < 330 && Math.Abs(menu.GetGlobalRect().GetCenter().Y - tactical.GetGlobalRect().GetCenter().Y) < 2,
+            $"the Combat menu is sized to what it holds and centred: {menu.GetGlobalRect()}");
+        Check(!tactical.PauseOnContactBox.ButtonPressed && !tactical.PauseOnCrippledBox.ButtonPressed && !tactical.PauseOnPanicBox.ButtonPressed, "auto-pause starts off");
+        await Click(tactical.PauseOnPanicBox);
+        Check(tactical.Options.PauseOnPanic && CombatOptions.Load(_settingsFile).PauseOnPanic, "an auto-pause box saves at once");
+        _app.AudioLevels.Save(_settingsFile);
+        Check(CombatOptions.Load(_settingsFile).PauseOnPanic, "saving audio levels keeps the battle options");
+        await Click(tactical.PauseOnPanicBox);
+        Check(!CombatOptions.Load(_settingsFile).PauseOnPanic, "and clears again");
         await TestMissionDetails(tactical, sim);
         await TestCombatAudioSettings(tactical, sim);
         await Click(tactical.ResumeButton);
@@ -393,7 +403,9 @@ public partial class SmokeTests
         var lances = state.Roster.Mechs.ToDictionary(mech => mech.Id, mech => mech.Lance);
         foreach (var id in lances.Keys) state.Roster.SetLance(id, null);
         await Click(tactical.MissionDetailsButton);
-        var details = string.Join("\n", TacticalText());
+        // The details panel under the menu names the company's own mechs, which may be the same models.
+        var details = string.Join("\n", tactical.FindChildren("*", "Label", true, false).OfType<Label>()
+            .Where(label => label.IsVisibleInTree() && !tactical.Sidebar.IsAncestorOf(label)).Select(label => label.Text));
         Check(strengths.Any(text => !text.EndsWith("overwhelming", StringComparison.Ordinal))
             && details.Contains($"EXPECTED OPPOSITION\n{string.Join("\n", strengths.Select(text => $"  {text}"))}")
             && offer.Opposition.All(item => !details.Contains(DraftCatalog.Mech(item.MechId).DisplayName)),
@@ -648,9 +660,10 @@ public partial class SmokeTests
     private async Task CheckMaintainRangeRow(CombatScreen tactical, CombatSimulation sim)
     {
         var slider = tactical.DistanceSlider; var toggle = tactical.MaintainRangeToggle;
-        var row = toggle.GetParent<HBoxContainer>().GetChildren().ToArray();
-        Check(row.Length == 4 && row[0] == toggle && row[1] is Label { Text: "Maintain Range" } && row[2] == slider && row[3] == tactical.DistanceValue,
-            "the row reads checkbox, Maintain Range, slider, distance");
+        var row = toggle.GetParent<HBoxContainer>().GetChildren().ToArray(); await Frames();
+        Check(row.Length == 3 && row[0] == toggle && row[1] is Label { Text: "Maintain Range" } && row[2] == tactical.DistanceValue
+            && slider.GetGlobalRect().Position.Y >= toggle.GetGlobalRect().End.Y - 1 && slider.Size.X > 240,
+            $"the row reads checkbox, Maintain Range, distance, over a slider the panel's width: {slider.GetGlobalRect()}");
         Check(slider.MinValue == 200 && slider.MaxValue == 1800 && slider.Step == 100 && !slider.Scrollable,
             "the slider covers the preferred-distance rules in 100 m steps and ignores the mouse wheel");
         Check(!tactical.FindChildren("*", "SpinBox", true, false).Any(), "the tactical view has no text entry to steal hotkeys");

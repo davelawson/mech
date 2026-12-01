@@ -38,20 +38,20 @@ public partial class SmokeTests
             field.Camera.Size = 6600; KeyPress(Key.Quoteleft);
             var middle = new Vector2((friends.Min(unit => unit.Position.X) + friends.Max(unit => unit.Position.X)) / 2,
                 (friends.Min(unit => unit.Position.Y) + friends.Max(unit => unit.Position.Y)) / 2);
-            Check(Math.Abs(field.Camera.Size - 1500) < .3 && field.GroundPoint(field.Size / 2).DistanceTo(middle) < .6,
+            Check(Math.Abs(field.Camera.Size - 1500) < .3 && field.ScreenPoint(middle).DistanceTo(field.ViewCenter) < 2,
                 "backtick with no selection restores tactical zoom and centers all friendly slots");
 
             friends[0].Position = new(-2700, -2400); friends[1].Position = new(2700, 2400);
             screen.SelectUnits([friends[0].Id, friends[1].Id], false);
             field._GuiInput(new InputEventKey { Keycode = Key.Home, Pressed = true });
             KeyPress(Key.Quoteleft);
-            Check(field.Camera.Size > 1500 && field.GroundPoint(field.Size / 2).Length() < .6,
+            Check(field.Camera.Size > 1500 && field.ScreenPoint(Vector2.Zero).DistanceTo(field.ViewCenter) < 2,
                 "backtick centers the group and widens reset zoom to fit spread-out mechs");
             Check(Math.Abs(field.Camera.Rotation.Y) < .001
                 && Math.Abs(-field.Camera.Rotation.X - Mathf.Atan2(80, 70)) < .001,
                 "selection framing resets yaw and pitch");
-            Check(friends.Take(2).All(unit => new Rect2(Vector2.One * 16, field.Size - Vector2.One * 32)
-                .HasPoint(field.ScreenPoint(unit.Position, 15 * CombatRules.BodyScale))), "selection framing keeps both widely spaced mechs within the view");
+            Check(friends.Take(2).All(unit => field.SafeArea.Grow(-16)
+                .HasPoint(field.ScreenPoint(unit.Position, 15 * CombatRules.BodyScale))), "selection framing keeps both widely spaced mechs out from under the panels");
 
             var width = field.Size.X; var camera = field.Camera.Transform;
             KeyPress(Key.Asciitilde, true, Key.Quoteleft); await Frames();
@@ -64,7 +64,7 @@ public partial class SmokeTests
                     && screen.BattleLog.Size.X > 250 && screen.BattleLog.GetGlobalRect().End.Y <= screen.UnitButtons[0].GetGlobalRect().Position.Y,
                     $"the log floats above the cards and the battlefield keeps the window at {size}");
                 KeyPress(Key.Quoteleft);
-                Check(friends.Take(2).All(unit => new Rect2(Vector2.One * 16, field.Size - Vector2.One * 32)
+                Check(friends.Take(2).All(unit => field.SafeArea.Grow(-16)
                     .HasPoint(field.ScreenPoint(unit.Position, 15 * CombatRules.BodyScale))), $"group framing fits the full-window view at {size}");
             }
             field.ReleaseFocus();

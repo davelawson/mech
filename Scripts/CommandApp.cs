@@ -117,7 +117,8 @@ public partial class CommandApp : Control
         CoopSaves = new SaveLibrary(System.IO.Path.Combine(root, "coop"), coop: true);
         SaveLibrary.ImportLegacy(ProjectSettings.GlobalizePath(LegacySavePath), SoloSaves, CoopSaves);
         Hangar = new HangarScreen { Name = "Hangar" }; AddChild(Hangar);
-        Tactical = new CombatScreen { Name = "Tactical" }; AddChild(Tactical);
+        Tactical = new CombatScreen { Name = "Tactical", Options = CombatOptions.Load(ProjectSettings.GlobalizePath(SettingsPath)) }; AddChild(Tactical);
+        Tactical.OptionsChanged += () => Tactical.Options.Save(ProjectSettings.GlobalizePath(SettingsPath));
         Drafting = new DraftScreen { Name = "InitialDraft" }; AddChild(Drafting);
         MainMenu = new MainMenuScreen { Name = "MainMenu" };
         AddChild(MainMenu);

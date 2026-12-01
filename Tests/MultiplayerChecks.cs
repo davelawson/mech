@@ -369,6 +369,14 @@ public partial class SmokeTests
         await Exchange(() => mine.All(id => battle.Unit(id).QueuedOrders.Count == 1 && tactical.Simulation!.Unit(id).QueuedOrders.Count == 1)
             && battle.Units.Where(unit => !mine.Contains(unit.Id)).All(unit => unit.QueuedOrders.Count == 0),
             "the joined player's queued orders reach the leader and come back in its state, for their lance alone", host);
+        tactical.SelectUnits([mine[0]], false); await Frames();
+        var weaponRow = tactical.Sidebar.FindChildren("*", "Button", true, false).OfType<WeaponToggle>().First();
+        Check(weaponRow.ButtonPressed, "the joined player's weapons start switched on");
+        weaponRow.ButtonPressed = false;
+        await Exchange(() => !battle.Unit(mine[0]).Weapons[0].Enabled && !tactical.Simulation!.Unit(mine[0]).Weapons[0].Enabled && !weaponRow.ButtonPressed,
+            "a joined player's weapon switch reaches the leader's battle and comes back", host);
+        weaponRow.ButtonPressed = true;
+        await Exchange(() => battle.Unit(mine[0]).Weapons[0].Enabled && tactical.Simulation!.Unit(mine[0]).Weapons[0].Enabled, "and back on again", host);
         tactical.OpenMenu(); await Frames();
         Check(tactical.EndButton.Disabled, "only the leader withdraws"); tactical.Resume(); await Frames();
         // The lightest enemy loses both legs, disabled but whole; the rest lose their center torso.

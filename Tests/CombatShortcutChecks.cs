@@ -32,18 +32,32 @@ public partial class SmokeTests
                 "the range button cycles like R, to firing arcs");
             await PressKey(Key.R);
             Check(field.Overlay == RangeOverlay.Sensors && tactical.RangeOverlayButton.Text == "Sensor range [R]", "R cycles back to sensor range");
-            var settingsRow = tactical.RangeOverlayButton.GetParent();
-            Check(settingsRow.GetChildren().IndexOf(tactical.RangeOverlayButton) == settingsRow.GetChildren().IndexOf(settingsRow.GetChildren()
-                .First(child => child.FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.Text.Contains("[F]")))) + 1,
-                "the range button sits directly beneath the firing buttons");
+            var strip = tactical.CommandStrip.GetChildren().OfType<Button>().ToArray();
+            Check(strip.Select(button => button.Text).SequenceEqual(["Stop [Z]", "Walk [X]", "Run [C]", "Jump [J]", "Sensor range [R]", "View [T]", "Log [~]", "Help [?]"])
+                && strip.All(button => tactical.GetGlobalRect().Encloses(button.GetGlobalRect()) && button.GetGlobalRect().End.Y <= tactical.UnitButtons[0].GetGlobalRect().Position.Y),
+                $"the command strip sits above the unit cards, each button with its hotkey: {string.Join(", ", strip.Select(button => button.Text))}");
+            await Click(tactical.RunButton);
+            Check(friends.All(unit => unit.Movement == MovementMode.Run) && tactical.RunButton.GetThemeColor("font_color") == Ui.Gold && tactical.WalkButton.GetThemeColor("font_color") != Ui.Gold,
+                "the strip's Run button sets Run and is marked while it holds");
+            await Click(tactical.WalkButton);
+            Check(friends.All(unit => unit.Movement == MovementMode.Walk), "the strip's Walk button sets Walk");
+            await Click(tactical.LogButton); Check(tactical.BattleLog.Visible, "the strip's Log button opens the battle log");
+            await Click(tactical.LogButton); Check(!tactical.BattleLog.Visible, "and closes it");
+            await Click(tactical.HelpButton); Check(tactical.ControlsPanel.Visible, "the strip's Help button opens the controls");
+            await Click(tactical.HelpButton); Check(!tactical.ControlsPanel.Visible, "and closes them");
+            Check(tactical.Minimap.IsVisibleInTree(), "the minimap shows");
+            await PressKey(Key.M); Check(!tactical.Minimap.Visible, "M hides the minimap");
+            await PressKey(Key.M); Check(tactical.Minimap.Visible, "M shows it again");
+            tactical.SelectUnits([], false); await PressKey(Key.Key5);
+            Check(tactical.Selected.SequenceEqual(friends.Select(unit => unit.Id)), "5 selects the whole lance");
             tactical.IssueCommand(new Vector2(0, 600), null);
             Check(friends.All(unit => unit.Order == CombatOrder.Move), "a ground command moves the group");
             await PressKey(Key.Z);
             Check(friends.All(unit => unit.Order == CombatOrder.Hold), "Z stops the selected mechs and clears their orders");
             var labels = tactical.FindChildren("*", "Button", true, false).OfType<Button>().Select(button => button.Text).ToArray();
             Check(new[] { "[F]", "[G]" }.All(key => labels.Any(text => text.Contains(key))), "firing buttons show their hotkeys");
-            Check(!labels.Any(text => text.Contains("Walk") || text.Contains("Run") || text.Contains("Jump") || text.Contains("Stop movement")),
-                $"the sidebar has no movement buttons, only hotkeys and the speed gauge: {string.Join(", ", labels)}");
+            Check(!tactical.Sidebar.FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.Text.Contains("Walk") || button.Text.Contains("Run") || button.Text.Contains("Jump") || button.Text.Contains("Stop")),
+                $"the sidebar itself has no movement buttons: {string.Join(", ", labels)}");
 
             tactical.PauseButton.GrabFocus(); tactical.UnitButtons[0].GrabFocus(); tactical.MaintainRangeToggle.GrabFocus();
             Check(GetViewport().GuiGetFocusOwner() is not BaseButton, "tactical panels never take keyboard focus");
@@ -213,7 +227,10 @@ public partial class SmokeTests
         var text = string.Join("\n", panel.FindChildren("*", "Label", true, false).OfType<Label>().Select(label => label.Text));
         Check(new[] { "Weapon toggles", "heat limit", "Maintain Range", "Walk / Run", "1x", "Pause" }.All(item => text.Contains(item)),
             "the controls panel explains weapon toggles, the heat limit and speed controls");
-        Check(panel.GetGlobalRect().Intersects(tactical.Battlefield.GetGlobalRect()) && panel.Size.Y > 200, $"the controls panel lies over the battlefield: {panel.GetGlobalRect()}");
+        Check(panel.GetGlobalRect().Intersects(tactical.Battlefield.GetGlobalRect()) && panel.Size.Y > 200
+            && !panel.GetGlobalRect().Intersects(tactical.PauseButton.GetParent().GetParent().GetParent<Control>().GetGlobalRect())
+            && !panel.GetGlobalRect().Intersects(tactical.Sidebar.GetGlobalRect()) && !panel.GetGlobalRect().Intersects(tactical.CommandStrip.GetGlobalRect()),
+            $"the controls panel lies over the battlefield, clear of the time panel, details panel and command strip: {panel.GetGlobalRect()}");
         sim.Paused = false; var before = sim.Clock;
         await Frames(); await Frames();
         Check(sim.Clock > before, "the battle keeps running with the controls panel open");

@@ -35,13 +35,21 @@ public partial class SmokeTests
                 return cardRects.Zip(cardRects.Skip(1), (left, right) => right.Position.X - left.End.X).All(between => Math.Abs(between - gap) < 1)
                     && Math.Abs(cardRects[0].Position.X - window.Position.X - gap) < 1 && cardRects[^1].End.X <= details.Position.X - gap + 1;
             }
-            // The details panel runs from the top margin to the window's foot, beside the cards.
-            bool DetailsToFoot() => tactical.Sidebar.IsVisibleInTree()
-                && Math.Abs(tactical.Sidebar.GetGlobalRect().End.Y - tactical.GetGlobalRect().End.Y) < 1;
+            // The details panel runs from the top margin to the minimap, or to the window's foot where there is no room for one.
+            bool DetailsToFoot() => tactical.Sidebar.IsVisibleInTree() && Math.Abs(tactical.Sidebar.GetGlobalRect().End.Y
+                - (tactical.Minimap.Visible ? tactical.Minimap.GetGlobalRect().Position.Y - 8 : tactical.GetGlobalRect().End.Y)) < 1;
             Check(rects.All(rect => rect.Size.X <= CombatScreen.MaxUnitCardWidth + .5f && rect.Size.X >= CombatScreen.MaxUnitCardWidth - 1)
                 && SpacedFromLeft(rects),
                 $"cards stop at their maximum width, 2% of the window apart and left-justified: bar {bar} cards {string.Join("; ", rects)} details {tactical.Sidebar.GetGlobalRect()}");
-            Check(DetailsToFoot(), $"the details panel reaches the window's foot: {tactical.Sidebar.GetGlobalRect()} in {tactical.GetGlobalRect()}");
+            Check(DetailsToFoot() && tactical.Minimap.Visible && tactical.GetGlobalRect().Encloses(tactical.Minimap.GetGlobalRect())
+                && !rects.Any(rect => rect.Intersects(tactical.Minimap.GetGlobalRect())), $"the details panel reaches the minimap in the corner: {tactical.Sidebar.GetGlobalRect()}, {tactical.Minimap.GetGlobalRect()}");
+            Check(tactical.UnitHotkeys.Select(label => label.Text).SequenceEqual(["1", "2", "3"]) && tactical.UnitReadouts.All(label => label.IsVisibleInTree())
+                && tactical.UnitReadouts[0].Text.StartsWith("Hold position\nHold fire\nHeat 0 · 100%"), $"each card shows its hotkey, order, target and condition: {tactical.UnitReadouts[0].Text}");
+            Check(cards.Select((card, i) => card.GetGlobalRect().Encloses(tactical.UnitReadouts[i].GetGlobalRect()) && tactical.UnitReadouts[i].GetGlobalRect().Position.X >= tactical.UnitDolls[i].GetGlobalRect().End.X).All(item => item),
+                "the readouts sit beside the doll, inside the card");
+            sim.Move([friends[0].Id], friends[0].Position + new Vector2(0, -400)); sim.QueueMove([friends[0].Id], friends[0].Position); await Delay(.15);
+            Check(tactical.UnitReadouts[0].Text.StartsWith("Move\n") && tactical.UnitReadouts[0].Text.Contains("+1 queued"), $"a moving mech's card says how far, and what waits: {tactical.UnitReadouts[0].Text}");
+            sim.Hold([friends[0].Id]);
             Check(tactical.UnitStatusIcons.All(icon => !icon.Visible), "an active mech on its feet shows no status glyph");
             await Capture("combat-unit-cards");
 
@@ -53,7 +61,7 @@ public partial class SmokeTests
                     && shown.Icon.ResourcePath.EndsWith($"status-{name}.svg")
                     && cards[i].GetGlobalRect().Encloses(icon.GetGlobalRect()) && icon.GetGlobalRect().End.X < cards[i].GetGlobalRect().GetCenter().X
                     && icon.GetGlobalRect().End.Y < cards[i].GetGlobalRect().GetCenter().Y,
-                    $"card {i} shows the {name} glyph in its top left corner");
+                    $"card {i} shows the {name} glyph at its top left");
             }
             CheckIcon(0, "shutdown"); CheckIcon(1, "prone"); CheckIcon(2, "fleeing");
             Check(cards[0].TooltipText.Contains("Shutdown") && cards[1].TooltipText.Contains("Prone · stands in") && cards[2].TooltipText.Contains("Fleeing"),
@@ -66,8 +74,8 @@ public partial class SmokeTests
 
             tactical.Size = new Vector2(900, 500); await Frames();
             rects = cards.Select(card => card.GetGlobalRect()).ToArray();
-            Check(rects.All(rect => tactical.GetGlobalRect().Encloses(rect)) && SpacedFromLeft(rects) && DetailsToFoot(),
-                $"on a smaller window the gap follows the window width, the row stays left-justified and the details panel reaches the foot: {string.Join("; ", rects)}");
+            Check(rects.All(rect => tactical.GetGlobalRect().Encloses(rect)) && SpacedFromLeft(rects) && DetailsToFoot() && !tactical.Minimap.Visible,
+                $"on a smaller window the gap follows the window width, the row stays left-justified and the details panel takes the minimap's place down to the foot: {string.Join("; ", rects)}");
             tactical.Size = new Vector2(640, 500); await Frames();
             rects = cards.Select(card => card.GetGlobalRect()).ToArray();
             Check(rects.All(rect => tactical.GetGlobalRect().Encloses(rect) && rect.Size.X < CombatScreen.MaxUnitCardWidth - 1) && SpacedFromLeft(rects),

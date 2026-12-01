@@ -74,8 +74,10 @@ public partial class SmokeTests
             Check(field.HoverRanges.Count == 2 && field.HoverRanges.All(range => range.Enemy == enemy
                 && Math.Abs(range.Distance - range.Friendly.Position.DistanceTo(enemy.Position)) < .001),
                 "hover range tracers cover every selected friendly with actual planar distance in metres");
+            Check(field.ShotPreviews.Count == 2 && field.ShotPreviews.All(preview => preview.Target == enemy && preview.Text.Length > 0)
+                && field.ShotPreviews.Select(preview => preview.Shooter).SequenceEqual([friendly, second]), "hovering an enemy previews each selected friendly's shot");
             field.Selection = [];
-            Check(field.HoverRanges.Count == 0, "no selection suppresses hover range tracers");
+            Check(field.HoverRanges.Count == 0 && field.ShotPreviews.Count == 0, "no selection suppresses hover range tracers and previews");
             field.Selection = [friendly.Id];
             await Capture("combat-mech-hover");
             string? selected = null; string? commanded = null;

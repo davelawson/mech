@@ -91,6 +91,7 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | Click / drag | Select friendly mechs |
 | Shift+click | Add to / remove from selection |
 | 1–4 / Shift+1–4 | Select / toggle a deployment slot |
+| 5 | Select the whole lance |
 | Right-click ground / enemy / friendly | Move / set priority target / Follow |
 | Alt+right-click / Ctrl+right-click | The same, setting the selection to Walk / Run |
 | Shift+right-click ground / friendly | Queue a Move / Follow behind the selection's other orders |
@@ -100,9 +101,10 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | Drag / click the sidebar ammo gauge | Set how sparingly the selection fires ammunition (left: freely; right: optimal shots only) |
 | J, then right-click ground | Jump there (Escape cancels) |
 | G / F | Hold fire / Fire at will |
-| R / sidebar range button | Cycle the selection's rings: sensor range, weapon range, firing arcs |
+| Command strip buttons | Stop, Walk, Run, Jump, range rings, shoulder view, battle log and controls |
+| R / command strip range button | Cycle the selection's rings: sensor range, weapon range, firing arcs |
 | Drag / click the sidebar heat bar | Set the selection's heat limit (0–60): weapons and jumps wait while heat is above it |
-| **Clear priority target** | Remove the selection's priority target |
+| **✕** beside the priority target | Remove the selection's priority target |
 | **Eject**, pressed twice | The selection's MechWarriors eject: they survive, injured, and their mechs are left disabled |
 | **Accept** / **Refuse** (surrender notice; co-op leader) | Take a surrendering enemy's pilot hostage / refuse, so an unarmed enemy flees |
 | **Maintain Range** checkbox / slider | Keep (or stop keeping) the preferred distance from the priority target / set that distance |
@@ -111,14 +113,18 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | V (co-op) | Ping the ground under the cursor for every player |
 | **Stop Waiting** (co-op leader) | End the game while a player is disconnected; the campaign resumes from the mission-start save |
 | WASD / arrows, middle-drag | Pan (hold Shift for 5× speed) |
-| Wheel | Zoom (scrolls the battle log while over it) |
+| Wheel | Zoom about the cursor (scrolls the battle log while over it) |
+| Click / drag the minimap | Carry the camera there |
+| M | Show or hide the minimap |
+| Click an alert | Carry the camera to the mech it concerns |
+| **Pause automatically on** (Combat menu) | Pause on first contact, an own mech crippled, or an own pilot panicking |
 | Right-drag, Q/E, Shift+middle-drag | Rotate |
 | Home | Arena overview |
 | Backtick (`` ` ``) | Reset camera and frame the selection |
 | T | Shoulder view of each selected mech in turn, with sight lines to detected enemies, then back to the overhead camera |
 | Shift+backtick (~) | Toggle the battle log |
 | ? (Shift+/) | Show or hide the controls panel (the battle keeps running) |
-| Hover a detected enemy | Show range lines from selected friendlies |
+| Hover a detected enemy | Show each selected mech's range to it and best shot |
 | Hover a paperdoll location | List the systems installed there by condition |
 | Escape | Combat menu (Resume, Mission Details, Audio, and End Simulation or, in a mission, Withdraw or End Battle) |
 

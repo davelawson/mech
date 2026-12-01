@@ -146,6 +146,7 @@ internal static partial class CombatChecks
         CheckTargeting(check);
         CheckExtendedRanges(check);
         CheckToHit(check);
+        CheckReadouts(check);
         CheckDetection(check);
         CheckSensors(check);
         CheckDamage(check);

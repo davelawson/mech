@@ -28,6 +28,8 @@ public sealed class AudioSettings
     public Error Save(string path)
     {
         var file = new ConfigFile();
+        // The battle options share the file; keep them.
+        file.Load(path);
         file.SetValue(Section, "master", Master); file.SetValue(Section, "music", Music);
         file.SetValue(Section, "effects", Effects); file.SetValue(Section, "interface", Interface);
         file.SetValue(Section, "muted", Muted);

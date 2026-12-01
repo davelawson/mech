@@ -33,9 +33,10 @@ public partial class CombatControlsPanel : PanelContainer
         Section("SELECTION",
             ("Click / drag", "Select a friendly mech / box-select a group"),
             ("Shift+click", "Add to or remove from the selection"),
-            ("1–4 / Shift+1–4", "Select / toggle a deployment slot (or click its card)"),
+            ("1–4 / Shift+1–4", "Select / toggle a deployment slot (or click its card, which shows its number)"),
+            ("5", "Select the whole lance"),
             ("Click an enemy", "Inspect it; the friendly selection stays as the range reference"),
-            ("Hover an enemy", "Range lines from the selected friendlies"),
+            ("Hover an enemy", "Each selected mech's range to it and best shot: the weapon, its chance to hit and how many weapons bear, or why none does"),
             ("Hover the paperdoll", "Systems installed in that location, by condition"));
         (string, string)[] orders =
         [
@@ -46,14 +47,14 @@ public partial class CombatControlsPanel : PanelContainer
             ("Shift+right-click", "Queue a Move or Follow behind the other orders (up to 20 waiting)"),
             ("Z", "Stop and clear orders"),
             ("J, then right-click", "Jump to the ground point, within each mech's range circle (Escape cancels)"),
-            ("Clear priority target", "Sidebar button: drop the selection's priority target"),
+            ("✕ by the priority", "Sidebar: drop the selection's priority target"),
         ];
         Section("ORDERS", coop ? [.. orders, ("V", "Ping the ground under the cursor for every player")] : orders);
         Section("FIRING AND WEAPONS",
             ("G / F", "Hold fire / Fire at will"),
             ("R", "Cycle the selection's rings: sensor range, weapon range (a circle per maximum range, in hangar weapon colours), "
-                + "firing arcs (a wedge per mount arc and range). The sidebar button below the firing buttons does the same."),
-            ("Weapon toggles", "The WEAPONS list in the sidebar switches each weapon of the primary selection on or off. "
+                + "firing arcs (a wedge per mount arc and range). The command strip's button does the same."),
+            ("Weapon toggles", "The WEAPONS list in the sidebar switches each weapon of the primary selection on or off, with its hit chance, shots left and a bar that fills as it reloads. "
                 + "A disabled weapon stays off whatever the orders; it is not weapon loss and comes back on when toggled."),
             ("Ammo gauge", "The yellow gauge under the speed gauge shows ammunition left. Drag its pointer to set ammo economy for the selection: "
                 + "fully left, ammo weapons fire freely; each step right accepts one less penalty modifier (range, movement, cover, heat, "
@@ -84,15 +85,25 @@ public partial class CombatControlsPanel : PanelContainer
                 + (coop ? "the leader " : "") + "Accept takes the pilot hostage (no salvage of that mech); Refuse makes an unarmed mech flee."));
         Section("CAMERA",
             ("WASD / arrows / middle-drag", "Pan (hold Shift for 5× speed)"),
-            ("Wheel", "Zoom (scrolls a panel under the cursor)"),
+            ("Wheel", "Zoom about the cursor (scrolls a panel under it)"),
+            ("Minimap", "Click or drag to carry the camera there"),
             ("Right-drag, Q/E, Shift+middle-drag", "Rotate"),
             ("T", "Shoulder view: look over the next selected mech's shoulder, then back overhead. Lines to detected enemies show "
                 + "which sight lines are clear (green) or stopped by terrain (red, with a cross). Moving the camera returns overhead."),
             ("Backtick (`)", "Frame the selection"),
             ("Home", "Arena overview"));
+        Section("BATTLEFIELD MARKS",
+            ("Bars over a mech", "Its condition: as long as the armour and structure left, coloured by the worse of head and center torso. "
+                + "Beneath it, thinner, a friendly's heat. An enemy's shows once its details are known."),
+            ("Icons", "Zoomed out, arrowheads are friendlies, diamonds enemies and crosses wrecks; click them as you would the mech"),
+            ("Edge arrows", "Mechs in the fight but off screen"));
         Section("PANELS",
             ("?", "Show or hide these controls (the battle keeps running)"),
             ("~ (Shift+`)", "Show or hide the battle log"),
+            ("M", "Show or hide the minimap"),
+            ("Command strip", "The buttons above the unit cards: Stop, Walk, Run, Jump, rings, view, log and these controls, each with its hotkey"),
+            ("Alerts", "What just happened, beside the sidebar: click a line to carry the camera there. The Combat menu can pause the battle "
+                + "on first contact, when one of your mechs is crippled, or when one of your pilots panics."),
             ("Escape", "Close these controls; otherwise open the combat menu"));
     }
 

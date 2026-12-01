@@ -11,7 +11,7 @@ public partial class CombatScreen : Control
     public CombatViewport Battlefield { get; private set; } = null!;
     public CombatModal Modal { get; private set; }
     public CombatPaperdoll Paperdoll { get; private set; } = null!;
-    /// <summary>The primary friendly's MechWarrior, laid out as in the hangar: portrait beside callsign, name and skills.</summary>
+    /// <summary>The primary friendly's MechWarrior: portrait beside name and stress, with the skills as the tooltip, and the Eject button.</summary>
     public HBoxContainer PilotRow { get; private set; } = null!;
     public TextureRect PilotPortrait { get; private set; } = null!;
     public Label PilotInfo { get; private set; } = null!;
@@ -128,7 +128,7 @@ public partial class CombatScreen : Control
     public ForceRoster Roster => _roster;
     private readonly List<string> _selected = [];
     private readonly List<string> _forceIds = [];
-    private readonly List<(CombatWeapon Weapon, CheckButton Control)> _weaponControls = [];
+    private readonly List<(CombatWeapon Weapon, WeaponToggle Control)> _weaponControls = [];
     private PanelContainer _timePanel = null!;
     private readonly Dictionary<Button, TimeControlIcon> _timeIcons = [];
     private PanelContainer _sidebar = null!;
@@ -137,10 +137,10 @@ public partial class CombatScreen : Control
     private PanelContainer _modalPanel = null!;
     private VBoxContainer _modalContent = null!;
     /// <summary>The overlays' translucent fill, which darkens the battlefield beneath without hiding it.</summary>
-    public static readonly Color HudFill = new(0, 0, 0, .55f);
+    public static readonly Color HudFill = new(0, 0, 0, .68f);
     private static readonly StyleBoxFlat HudBox = Ui.Box(HudFill, new Color(Ui.Line, .8f));
-    private static readonly StyleBoxFlat HudHoverBox = Ui.Box(new Color(.1f, .14f, .1f, .65f), Ui.Gold);
-    private static readonly StyleBoxFlat HudSelectedBox = Ui.Box(new Color(.2f, .27f, .19f, .6f), Ui.Gold);
+    private static readonly StyleBoxFlat HudHoverBox = Ui.Box(new Color(.1f, .14f, .1f, .75f), Ui.Gold);
+    private static readonly StyleBoxFlat HudSelectedBox = Ui.Box(new Color(.16f, .22f, .15f, .78f), Ui.Gold);
     /// <summary>A button drawn as a translucent overlay in every state but focus.</summary>
     private static void HudButton(Button button)
     {
@@ -157,7 +157,7 @@ public partial class CombatScreen : Control
     private readonly List<CombatPaperdoll> _contactDolls = [];
     private readonly List<TextureRect> _contactIcons = [];
     private Control _contactBar = null!;
-    public static readonly Vector2 ContactCardSize = new(64, 74);
+    public static readonly Vector2 ContactCardSize = new(86, 94);
     private const float ContactCardGap = 4;
     /// <summary>The mission's objective, floating at the top left below the contact cards.</summary>
     public Label ObjectiveLabel { get; private set; } = null!;
@@ -184,7 +184,7 @@ public partial class CombatScreen : Control
     private VBoxContainer _settings = null!;
     private VBoxContainer _weapons = null!;
     private Label _weaponsTitle = null!;
-    /// <summary>The Maintain Range row: the checkbox, the preferred-distance slider and its reading.</summary>
+    /// <summary>Maintain Range: the checkbox and its reading, over the preferred-distance slider.</summary>
     public CheckBox MaintainRangeToggle { get; private set; } = null!;
     public HSlider DistanceSlider { get; private set; } = null!;
     public Label DistanceValue { get; private set; } = null!;
@@ -206,6 +206,7 @@ public partial class CombatScreen : Control
         Battlefield = new CombatViewport(); AddChild(Battlefield);
         Battlefield.SelectionRequested += SelectUnits;
         Battlefield.CommandRequested += IssueCommand;
+        CreateHud();
         BattleLog = new CombatLogPanel(); AddChild(BattleLog);
         // The tactical view has one global focus: its panels never take keyboard focus, so hotkeys always reach the battle.
         BattleLog.FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled;
@@ -239,36 +240,56 @@ public partial class CombatScreen : Control
         _selectionTitle = RosterUi.Text(column, "Select a BattleMech", 19, Ui.Gold);
         _selectionTitle.HorizontalAlignment = HorizontalAlignment.Center;
         Paperdoll = new CombatPaperdoll { Visible = false }; column.AddChild(Paperdoll);
-        var body = RosterUi.Scroll(column, margin: 10);
+        var body = RosterUi.Scroll(column, margin: 10); body.AddThemeConstantOverride("separation", 4);
         SidebarScroll = body.GetParent().GetParent<ScrollContainer>();
-        PilotRow = new HBoxContainer(); PilotRow.AddThemeConstantOverride("separation", 8); body.AddChild(PilotRow);
-        PilotPortrait = RosterUi.Picture(PilotRow, "", new Vector2(72, 72));
-        PilotInfo = RosterUi.Text(PilotRow, "", 13); PilotInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        PilotRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass }; PilotRow.AddThemeConstantOverride("separation", 8); body.AddChild(PilotRow);
+        PilotPortrait = RosterUi.Picture(PilotRow, "", new Vector2(40, 40));
+        PilotInfo = RosterUi.Text(PilotRow, "", 12); PilotInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        // Ejecting cannot be undone, so the first press only arms the button and a second press within a few seconds ejects. It sits with the
+        // pilot, away from the buttons pressed all the time.
+        EjectButton = Ui.Button(PilotRow, "Eject"); EjectButton.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        EjectButton.CustomMinimumSize = new Vector2(74, 0); EjectButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        EjectButton.AddThemeFontSizeOverride("font_size", 12); EjectButton.AddThemeColorOverride("font_color", new Color("e7a185"));
+        EjectButton.TooltipText = "The MechWarrior ejects: they survive, injured, and the mech is left disabled. Press twice to confirm.";
+        EjectButton.Pressed += PressEject;
         // Dragging the heat bar's handle sets the limit for the whole selection, shut-down mechs included.
         Paperdoll.HeatLimitChanged += limit => Send(new HeatLimitCommand([.. _selected], limit));
         // Dragging the speed gauge's pointer sets the same desired speed for the whole selection; X, C, J and Z remain hotkeys only.
         Paperdoll.DesiredSpeedChanged += speed => Send(new SpeedCommand([.. _selected], speed));
         Paperdoll.AmmoEconomyChanged += economy => Send(new AmmoEconomyCommand(
             [.. _selected.Where(id => Simulation?.Unit(id).HasAmmoWeapons == true)], economy));
-        _unitInfo = RosterUi.Text(body, "", 13);
+        _unitInfo = RosterUi.Text(body, "", 12);
+        _orderInfo = RosterUi.Text(body, "", 12);
+        _priorityRow = new HBoxContainer { Visible = false }; _priorityRow.AddThemeConstantOverride("separation", 6); body.AddChild(_priorityRow);
+        _priorityInfo = Ui.Label(_priorityRow, "", 12, Ui.Gold);
+        ClearPriorityButton = Ui.Button(_priorityRow, "✕"); ClearPriorityButton.TooltipText = "Clear the selection's priority target";
+        var small = Ui.Box(Ui.Panel, Ui.Line); small.ContentMarginTop = small.ContentMarginBottom = 0; small.ContentMarginLeft = small.ContentMarginRight = 6;
+        ClearPriorityButton.AddThemeStyleboxOverride("normal", small); ClearPriorityButton.AddThemeFontSizeOverride("font_size", 11);
+        ClearPriorityButton.Pressed += () => Send(new PriorityCommand([.. _selected], null));
         _targetInfo = RosterUi.Text(body, "", 12, Ui.Gold);
-        _settings = new VBoxContainer(); body.AddChild(_settings);
+        _settings = new VBoxContainer(); _settings.AddThemeConstantOverride("separation", 4); body.AddChild(_settings);
         _groupInfo = RosterUi.Text(_settings, "", 12, Ui.Muted);
         var fire = new HBoxContainer(); _settings.AddChild(fire);
         _fire = Fit(Ui.Button(fire, "Fire at will")); _hold = Fit(Ui.Button(fire, "Hold fire"));
+        var firing = Ui.Box(Ui.Panel, Ui.Line); firing.ContentMarginTop = firing.ContentMarginBottom = 2; firing.ContentMarginLeft = firing.ContentMarginRight = 6;
+        foreach (var button in new[] { _fire, _hold }) { button.AddThemeFontSizeOverride("font_size", 12); button.AddThemeStyleboxOverride("normal", firing); }
         _fire.Pressed += () => Send(new FiringCommand([.. _selected], FiringMode.FireAtWill));
         _hold.Pressed += () => Send(new FiringCommand([.. _selected], FiringMode.HoldFire));
-        RangeOverlayButton = Fit(Ui.Button(_settings, ""));
-        RangeOverlayButton.Pressed += CycleRangeOverlay;
-        var range = new HBoxContainer(); range.AddThemeConstantOverride("separation", 6); _settings.AddChild(range);
-        MaintainRangeToggle = new CheckBox(); range.AddChild(MaintainRangeToggle);
+        // The slider has a line of its own, so each step is wide enough to pick.
+        var maintain = new VBoxContainer(); maintain.AddThemeConstantOverride("separation", 0); _settings.AddChild(maintain);
+        var range = new HBoxContainer(); range.AddThemeConstantOverride("separation", 6); maintain.AddChild(range);
+        MaintainRangeToggle = Ui.Outlined(new CheckBox()); range.AddChild(MaintainRangeToggle);
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" }) MaintainRangeToggle.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
         MaintainRangeToggle.Toggled += on => { if (!_refreshing) Send(new MaintainRangeCommand([.. _selected], on)); };
         var rangeLabel = Ui.Label(range, "Maintain Range", 13); rangeLabel.VerticalAlignment = VerticalAlignment.Center;
+        rangeLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         // The wheel zooms the battlefield, never the slider.
         DistanceSlider = new HSlider { MinValue = CombatRules.LowestPreferredStep, MaxValue = CombatRules.HighestPreferredStep,
             Step = CombatRules.PreferredDistanceStep, Scrollable = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        range.AddChild(DistanceSlider);
+        maintain.AddChild(DistanceSlider);
+        var slot = new StyleBoxFlat { BgColor = new Color("48544a"), ContentMarginTop = 3, ContentMarginBottom = 3 }; slot.SetCornerRadiusAll(2);
+        DistanceSlider.AddThemeStyleboxOverride("slider", slot);
         DistanceValue = Ui.Label(range, "", 13); DistanceValue.VerticalAlignment = VerticalAlignment.Center;
         DistanceValue.CustomMinimumSize = new Vector2(48, 0); DistanceValue.HorizontalAlignment = HorizontalAlignment.Right;
         DistanceSlider.DragStarted += () => _draggingDistance = true;
@@ -279,13 +300,9 @@ public partial class CombatScreen : Control
             _draggingDistance = false;
             if (changed) Send(new DistanceCommand([.. _selected], (float)DistanceSlider.Value)); else RefreshDetails();
         };
-        Fit(Ui.Button(_settings, "Clear priority target")).Pressed += () => Send(new PriorityCommand([.. _selected], null));
-        // Ejecting cannot be undone, so the first press only arms the button and a second press within a few seconds ejects.
-        EjectButton = Fit(Ui.Button(_settings, "Eject"));
-        EjectButton.TooltipText = "The MechWarrior ejects: they survive, injured, and the mech is left disabled. Press twice to confirm.";
-        EjectButton.Pressed += PressEject;
-        _weaponsTitle = RosterUi.Text(body, "WEAPONS · PRIMARY SELECTION", 12, Ui.Gold);
-        _weapons = new VBoxContainer(); body.AddChild(_weapons);
+        _weaponsTitle = RosterUi.Text(body, "WEAPONS", 12, Ui.Gold);
+        _weapons = new VBoxContainer(); _weapons.AddThemeConstantOverride("separation", 1); body.AddChild(_weapons);
+        _enemyInfo = RosterUi.Text(body, "", 12);
         _unitBar = new HBoxContainer { FocusBehaviorRecursive = FocusBehaviorRecursiveEnum.Disabled }; AddChild(_unitBar);
         WaitingBanner = new PanelContainer { Visible = false }; WaitingBanner.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, Ui.Gold, 2));
         var waiting = new HBoxContainer(); waiting.AddThemeConstantOverride("separation", 14); WaitingBanner.AddChild(waiting);
@@ -328,6 +345,7 @@ public partial class CombatScreen : Control
         Battlefield.LanceLabel = PlayerName;
         // The banner stays above force selection and the combat menu.
         AddChild(WaitingBanner);
+        _modalPanel.MinimumSizeChanged += () => { if (Modal == CombatModal.Menu) PlaceModal(); };
         Resized += Layout; Layout(); Hide();
     }
     /// <summary>Shows who the game is waiting for, or hides the banner when nobody is missing. Only the leader may stop waiting,
@@ -430,8 +448,8 @@ public partial class CombatScreen : Control
         var timePanel = _timePanel.GetCombinedMinimumSize();
         Ui.Place(_timePanel, Mathf.Round((Size.X - timePanel.X) / 2), 8, timePanel.X, timePanel.Y);
         // Unit cards shrink on short windows so the battlefield keeps its height.
-        var unitBar = _unitBarHeight = Math.Clamp(Size.Y * .13f, 78, 124);
-        var cardsTop = Size.Y - 8 - unitBar;
+        var unitBar = _unitBarHeight = Math.Clamp(Size.Y * .155f, 78, 140);
+        var cardsTop = Size.Y - 8 - unitBar; var stripTop = cardsTop - 6 - CommandStripHeight;
         // Contact cards fill rows from the top left, stopping short of the time panel.
         var contactWidth = Math.Max(ContactCardSize.X, _timePanel.Position.X - 16);
         var perRow = Math.Max(1, (int)((contactWidth + ContactCardGap) / (ContactCardSize.X + ContactCardGap)));
@@ -451,21 +469,28 @@ public partial class CombatScreen : Control
         Ui.Place(ZonePanel, 12, top, zones.X, zones.Y);
         if (ZonePanel.Visible) top += zones.Y + 8;
         var logWidth = BattleLog.Visible ? Math.Clamp(Size.X * .29f, 290, 420) : 0;
-        Ui.Place(BattleLog, 8, top, logWidth, Math.Max(0, Math.Min(cardsTop - 8 - top, 12 * 56 + 56)));
-        // The details panel floats over the battlefield's right edge, down to the window's foot.
-        Ui.Place(_sidebar, Size.X - sidebar, 8, sidebar - 12, Size.Y - 8);
-        // The controls lie beside the details panel, or at the right edge while it is hidden.
-        var controls = Math.Clamp(Size.X * .3f, 300, 440);
-        Ui.Place(ControlsPanel, (_sidebar.Visible ? Size.X - sidebar - 8 : Size.X - 12) - controls, 8, controls, cardsTop - 16);
+        Ui.Place(BattleLog, 8, top, logWidth, Math.Max(0, Math.Min(stripTop - 8 - top, 12 * 56 + 56)));
+        // The details panel floats over the battlefield's right edge, down to the minimap, or to the window's foot without it.
+        LayoutHud(cardsTop, Size.X - sidebar);
+        Ui.Place(_sidebar, Size.X - sidebar, 8, sidebar - 8, (Minimap.Visible ? Minimap.Position.Y - 8 : Size.Y) - 8);
+        // The controls lie beside the details panel, or at the right edge while it is hidden, below the time panel where they would meet it.
+        var controls = Math.Clamp(Size.X * .3f, 300, 440); var controlsLeft = (_sidebar.Visible ? Size.X - sidebar - 8 : Size.X - 12) - controls;
+        var controlsTop = controlsLeft < _timePanel.Position.X + _timePanel.Size.X + 8 ? _timePanel.Position.Y + _timePanel.Size.Y + 8 : 8;
+        Ui.Place(ControlsPanel, controlsLeft, controlsTop, controls, stripTop - 8 - controlsTop);
         // Shrink the cards first: a container never sizes below its children's current minimum.
         LayoutUnitCards();
         Ui.Place(_unitBar, UnitCardGap, cardsTop, UnitBarWidth, unitBar);
         PlaceNotice();
         if (WaitingBanner is not null) PlaceBanner();
-        // The results' tables need nearly the whole screen.
-        var results = Modal == CombatModal.Results;
-        var width = results ? Mathf.Round(Size.X * .9f) : Math.Min(760, Size.X - 48);
-        var height = results ? Mathf.Round(Size.Y * .9f) : Math.Min(650, Size.Y - 48);
+        PlaceModal();
+    }
+    private void PlaceModal()
+    {
+        // The results' tables need nearly the whole screen; the Combat menu only what it holds.
+        var results = Modal == CombatModal.Results; var menu = Modal == CombatModal.Menu;
+        var width = results ? Mathf.Round(Size.X * .9f) : Math.Min(menu ? 600 : 760, Size.X - 48);
+        if (menu) _modalPanel.Size = new Vector2(width, 0);
+        var height = results ? Mathf.Round(Size.Y * .9f) : menu ? Math.Min(_modalPanel.GetCombinedMinimumSize().Y, Size.Y - 48) : Math.Min(650, Size.Y - 48);
         Ui.Place(_modalPanel, (Size.X - width) / 2, (Size.Y - height) / 2, width, height);
     }
     private void PlaceNotice()
@@ -509,7 +534,7 @@ public partial class CombatScreen : Control
         Coop = false; Leading = true; ForceReady = false; _othersReady = false; Orders = null;
         Simulation = null; _primary = null; _selected.Clear(); SettingJump = false;
         _noticeSeconds = 0; NoticeStrip.Hide(); ObjectiveLabel.Hide(); ObjectiveLabel.Text = ""; _sidebar.Hide();
-        ShowZones(null);
+        ShowZones(null); AlertFeed.Clear(); _watch = null; Minimap.Hide(); CommandStrip.Hide();
         BattleLog.Hide(); ControlsPanel.Hide(); Layout();
         Show();
     }
@@ -665,11 +690,12 @@ public partial class CombatScreen : Control
         // A battle on screen waits for the leader to answer a surrender; a replica only shows the leader's.
         if (!simulation.Replica) simulation.PromptSurrender = true;
         _ejectArmed = 0; Battlefield.Overlay = RangeOverlay.Sensors;
-        Battlefield.Slot = Slot; Battlefield.Display(Simulation); _shade.Hide(); Modal = CombatModal.None; Battlefield.CommandsEnabled = true;
+        Battlefield.Slot = Slot; Battlefield.Display(Simulation); Minimap.Display(Simulation); CommandStrip.Show(); _shade.Hide(); Modal = CombatModal.None; Battlefield.CommandsEnabled = true;
         BattleLog.Hide(); BattleLog.Display(Simulation); Layout();
         Battlefield.MouseFilter = MouseFilterEnum.Stop;
-        RosterUi.Clear(_unitBar); UnitButtons.Clear(); UnitDolls.Clear(); UnitFaces.Clear(); UnitStatusIcons.Clear();
-        RosterUi.Clear(_contactBar); ContactButtons.Clear(); _contactIds.Clear(); _contactDolls.Clear(); _contactIcons.Clear();
+        RosterUi.Clear(_unitBar); UnitButtons.Clear(); UnitDolls.Clear(); UnitFaces.Clear(); UnitStatusIcons.Clear(); UnitReadouts.Clear(); UnitHotkeys.Clear();
+        RosterUi.Clear(_contactBar); ContactButtons.Clear(); _contactIds.Clear(); _contactDolls.Clear(); _contactIcons.Clear(); _contactRanges.Clear(); _contactMarks.Clear();
+        StartAlerts(simulation);
         ShowZones(simulation);
         foreach (var unit in OwnUnits)
         {
@@ -683,18 +709,18 @@ public partial class CombatScreen : Control
             face.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
             face.OffsetLeft = -6 - StressFaceSize; face.OffsetRight = -6; face.OffsetTop = 6; face.OffsetBottom = 6 + StressFaceSize;
             UnitFaces.Add(face);
-            // The status glyph mirrors it in the top left corner.
+            // The status glyph mirrors it at the left, beside the hotkey.
             var status = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = MouseFilterEnum.Ignore, Visible = false };
             button.AddChild(status);
             status.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
-            status.OffsetLeft = 6; status.OffsetRight = 6 + StressFaceSize; status.OffsetTop = 6; status.OffsetBottom = 6 + StressFaceSize;
+            status.OffsetLeft = 20; status.OffsetRight = 20 + StressFaceSize; status.OffsetTop = 6; status.OffsetBottom = 6 + StressFaceSize;
             UnitStatusIcons.Add(status);
             // The doll sits below the names; clicks pass through it to the card.
             var doll = new CombatPaperdoll { Compact = true };
             button.AddChild(doll);
             doll.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-            UnitButtons.Add(button); UnitDolls.Add(doll);
+            UnitButtons.Add(button); UnitDolls.Add(doll); AddCardReadouts(button, UnitButtons.Count - 1);
             button.Pressed += () => PressUnitCard(unit.Id, Input.IsKeyPressed(Key.Shift));
         }
         LayoutUnitCards();
@@ -714,9 +740,10 @@ public partial class CombatScreen : Control
     public void PressContactCard(string id)
     {
         if (Simulation is null || !Simulation.Contacts(CombatSide.Friendly).TryGetValue(id, out var contact)) return;
-        Battlefield.GlideTo(contact.Detected ? Simulation.Unit(id).Position : contact.LastKnownPosition);
         if (contact.Detected) Battlefield.InspectedEnemy = id;
+        // The details panel opens first, so the enemy comes to rest clear of it.
         RefreshDetails();
+        Battlefield.GlideTo(contact.Detected ? Simulation.Unit(id).Position : contact.LastKnownPosition);
     }
     private void AddContactCard(CombatUnit enemy)
     {
@@ -724,10 +751,19 @@ public partial class CombatScreen : Control
         _contactBar.AddChild(card);
         var doll = new CombatPaperdoll { Silhouette = true }; card.AddChild(doll);
         doll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        doll.OffsetLeft = 6; doll.OffsetRight = -6; doll.OffsetTop = 5; doll.OffsetBottom = -20;
-        var name = Ui.Label(card, enemy.Spec.Chassis, 11); name.HorizontalAlignment = HorizontalAlignment.Center;
-        name.ClipText = true; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        name.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); name.OffsetTop = -19; name.OffsetBottom = -3; name.OffsetLeft = 2; name.OffsetRight = -2;
+        // The silhouette grows with the chassis: a 100-ton mech fills the card, a 20-ton one about two thirds of it.
+        var trim = Mathf.Lerp(14, 0, Math.Clamp((enemy.Spec.Tonnage - 20) / 80f, 0, 1));
+        doll.OffsetLeft = 6; doll.OffsetRight = -6; doll.OffsetTop = 4 + trim; doll.OffsetBottom = -35;
+        Label Line(string text, float top, Color color)
+        {
+            var label = Ui.Label(card, text, 11, color); label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.ClipText = true; label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            label.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); label.OffsetTop = top; label.OffsetBottom = top + 16; label.OffsetLeft = 1; label.OffsetRight = -1;
+            return label;
+        }
+        Line(enemy.Spec.Chassis, -33, Ui.Text); _contactRanges.Add(Line("", -18, Ui.Text));
+        var mark = Ui.Label(card, "◎", 15, Ui.Gold); mark.Visible = false; mark.TooltipText = "Priority target";
+        mark.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight); mark.OffsetLeft = -20; mark.OffsetRight = -4; mark.OffsetTop = 0; mark.OffsetBottom = 20; _contactMarks.Add(mark);
         var icon = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         card.AddChild(icon); icon.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
@@ -751,9 +787,10 @@ public partial class CombatScreen : Control
             _contactIcons[i].Visible = status is not null;
             if (status is { } shown) { _contactIcons[i].Texture = shown.Icon; _contactIcons[i].SelfModulate = shown.Tint; }
             var card = ContactButtons[i];
-            card.Modulate = new Color(1, 1, 1, detected ? 1 : .45f);
+            card.Modulate = new Color(1, 1, 1, detected ? 1 : .5f);
+            RefreshContactReadouts(i, enemy, contact);
             var inspected = Battlefield.InspectedEnemy == enemy.Id;
-            card.AddThemeStyleboxOverride("normal", inspected ? HudSelectedBox : HudBox);
+            card.AddThemeStyleboxOverride("normal", AlertOn(enemy.Id) ? HudAlertBox : inspected ? HudSelectedBox : HudBox);
             card.TooltipText = (detailed ? enemy.Spec.DisplayName : enemy.Spec.Chassis) + (enemy.Defeated ? $" · {enemy.Status}" : "")
                 + (detected ? "" : " · Contact lost: last known position");
         }
@@ -854,17 +891,27 @@ public partial class CombatScreen : Control
             var width = Mathf.Floor(Math.Min(MaxUnitCardWidth, (bar - gap * (count - 1)) / count));
             foreach (var button in UnitButtons) button.CustomMinimumSize = new Vector2(width, 0);
         }
-        foreach (var doll in UnitDolls) { doll.OffsetTop = -UnitDollHeight - 4; doll.OffsetBottom = -4; doll.OffsetLeft = 6; doll.OffsetRight = -6; }
+        foreach (var doll in UnitDolls) { doll.OffsetTop = -UnitDollHeight - 4; doll.OffsetBottom = -4; doll.OffsetLeft = 6; }
+        if (count > 0) LayoutCardReadouts(UnitButtons[0].CustomMinimumSize.X);
+        // One set of boxes for every card, made again only when the cards change size.
+        (_cardBox, _cardSelectedBox, _cardAlertBox) = (CardBox(HudBox), CardBox(HudSelectedBox), CardBox(HudAlertBox));
+        var hover = CardBox(HudHoverBox);
         foreach (var button in UnitButtons)
-            foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
-                button.AddThemeStyleboxOverride(state, CardBox(button.GetThemeStylebox(state)));
+        {
+            foreach (var state in new[] { "normal", "disabled" }) button.AddThemeStyleboxOverride(state, _cardBox);
+            foreach (var state in new[] { "pressed", "hover_pressed" }) button.AddThemeStyleboxOverride(state, _cardSelectedBox);
+            button.AddThemeStyleboxOverride("hover", hover);
+        }
     }
+    private StyleBox _cardBox = null!, _cardSelectedBox = null!, _cardAlertBox = null!;
+    /// <summary>The bright half of an alerted card's flash.</summary>
+    private bool AlertOn(string id) => CardFlashing(id) && _flashClock % (2 * FlashHalfSeconds) < FlashHalfSeconds;
     /// <summary>A unit card style with its names clear of the compact paperdoll beneath them.</summary>
     private StyleBox CardBox(StyleBox style)
     {
         var box = (StyleBox)style.Duplicate();
         box.ContentMarginTop = 6; box.ContentMarginBottom = UnitDollHeight + 4;
-        box.ContentMarginLeft = StressFaceSize + 10; box.ContentMarginRight = StressFaceSize + 10;
+        box.ContentMarginLeft = StressFaceSize + 22; box.ContentMarginRight = StressFaceSize + 10;
         return box;
     }
     /// <summary>Why no selected unit can jump now, or null when at least one can.</summary>
@@ -968,13 +1015,13 @@ public partial class CombatScreen : Control
         RosterUi.Text(_modalContent, won ? "Only fleeing enemies remain. Resume to hunt them down, or end the battle now: a victory, and they all escape."
             : _mission is null ? "Resume the simulation or end it and review damage. This practice battle has no campaign consequences."
             : "Resume the battle, or withdraw and fail the mission. Damage and losses so far are kept.", 16);
-        var spacer = new Control { SizeFlagsVertical = SizeFlags.ExpandFill }; _modalContent.AddChild(spacer);
+        AddAutoPause();
         var actions = ModalActions(); ResumeButton = Ui.Button(actions, "Resume"); ResumeButton.Pressed += Resume;
         MissionDetailsButton = Ui.Button(actions, "Mission Details"); MissionDetailsButton.Pressed += OpenMissionDetails;
         AudioButton = Ui.Button(actions, "Audio"); AudioButton.Pressed += () => AudioRequested?.Invoke();
         EndButton = Ui.Button(actions, _mission is null ? "End Simulation" : won ? "End Battle" : "Withdraw"); EndButton.Pressed += EndSimulation;
         EndButton.Disabled = !Leading; EndButton.TooltipText = Leading ? "" : "Only the leader ends or withdraws from the battle.";
-        ResumeButton.CallDeferred(Control.MethodName.GrabFocus); RosterUi.TrapFocus(_shade);
+        ResumeButton.CallDeferred(Control.MethodName.GrabFocus); RosterUi.TrapFocus(_shade); PlaceModal();
     }
     /// <summary>The mission's briefing and terms, or the practice battle's opponent, and the battlefield, over the paused battle.</summary>
     public void OpenMissionDetails()
@@ -1233,8 +1280,10 @@ public partial class CombatScreen : Control
             }
             return true;
         }
+        if (code == Key.Key5) { SelectAll(); return true; }
         Action? order = code switch
         {
+            Key.M => ToggleMinimap,
             Key.Z => StopUnits,
             Key.X => () => Send(new MovementCommand([.. _selected], MovementMode.Walk)),
             Key.C => () => Send(new MovementCommand([.. _selected], MovementMode.Run)),
@@ -1263,18 +1312,21 @@ public partial class CombatScreen : Control
         if (Simulation.Outcome != CombatOutcome.Ongoing) { ShowResults(); return; }
         if (_selected.Any(id => Simulation.Unit(id).OffField)) RefreshDetails();
         SoundHeatAlarm(delta);
-        _uiElapsed += delta; _flashClock += delta;
+        _uiElapsed += delta; _flashClock += delta; AdvanceAlerts(delta);
         if (_ejectArmed > 0 && (_ejectArmed -= delta) <= 0) { _ejectArmed = 0; RefreshDetails(); }
         FadeNotice(delta);
         if (_dropNoticeSeconds > 0) _dropNoticeSeconds = Math.Max(0, _dropNoticeSeconds - delta);
-        if (_uiElapsed >= .1) { _uiElapsed = 0; RefreshDetails(); }
+        if (_uiElapsed >= .1) { _uiElapsed = 0; RefreshAlerts(); RefreshDetails(); }
     }
-    /// <summary>While a friendly mech runs hot enough for heat penalties, an alarm sounds every couple of seconds.</summary>
+    /// <summary>While one of the player's own mechs runs hot enough for heat penalties, an alarm sounds every couple of seconds; the alert feed
+    /// names the mech as it overheats and its card flashes with each alarm.</summary>
     private void SoundHeatAlarm(double delta)
     {
         _heatAlarm = Math.Max(0, _heatAlarm - delta);
         if (Simulation!.Paused || _heatAlarm > 0) return;
-        if (!Simulation.Units.Any(unit => unit.Side == CombatSide.Friendly && unit.Active && unit.Heat >= CombatRules.HotHeat)) return;
+        var hot = OwnUnits.Where(unit => unit.Active && unit.Heat >= CombatRules.HotHeat).ToArray();
+        if (hot.Length == 0) return;
+        foreach (var unit in hot) _cardFlash[unit.Id] = Math.Max(_cardFlash.GetValueOrDefault(unit.Id), 2 * FlashHalfSeconds);
         SoundPlayer.For(this)?.Play(Cue.HeatWarning);
         _heatAlarm = HeatAlarmSeconds;
     }
@@ -1312,7 +1364,8 @@ public partial class CombatScreen : Control
             var status = CombatPaperdoll.StatusIcon(friend);
             UnitStatusIcons[i].Visible = status is not null;
             if (status is { } shown) { UnitStatusIcons[i].Texture = shown.Icon; UnitStatusIcons[i].SelfModulate = shown.Tint; }
-            button.AddThemeStyleboxOverride("normal", CardBox(_selected.Contains(friend.Id) ? HudSelectedBox : HudBox));
+            button.AddThemeStyleboxOverride("normal", AlertOn(friend.Id) ? _cardAlertBox : _selected.Contains(friend.Id) ? _cardSelectedBox : _cardBox);
+            RefreshCardReadouts(i, friend);
             // A friendly card shows its MechWarrior's stress as a tinted face beside the callsign.
             UnitFaces[i].Visible = !friend.Defeated; UnitFaces[i].Texture = CombatPaperdoll.StressIcon(friend.Stress);
             UnitFaces[i].SelfModulate = CombatPaperdoll.StressColor(friend.Stress);
@@ -1327,16 +1380,21 @@ public partial class CombatScreen : Control
         var details = unit is not null || inspected is not null;
         if (_sidebar.Visible != details) { _sidebar.Visible = details; relayout = true; }
         if (relayout) Layout();
-        _settings.Visible = active.Length > 0 && inspected is null;
+        // Until the drop is made there is nothing to order yet.
+        var dropping = Simulation.Drop is not null;
+        _settings.Visible = active.Length > 0 && inspected is null && !dropping;
         _weapons.Visible = inspected is null;
         _weaponsTitle.Visible = unit is not null && inspected is null;
+        _enemyInfo.Visible = inspected is not null;
+        RefreshStrip(active);
+        if (inspected is null) RefreshOrders(active); else { _orderInfo.Hide(); _priorityRow.Hide(); }
         // A group's ammo gauge belongs to its first mech with ammo weapons and sets every such mech.
         Paperdoll.Display(unit, unit is { HasAmmoWeapons: true } ? unit : active.FirstOrDefault(item => item.HasAmmoWeapons));
         PilotRow.Visible = unit is not null && inspected is null;
-        if (unit is not null && inspected is null && PilotInfo.Text != PilotText(unit.Warrior))
+        if (unit is not null && inspected is null)
         {
-            PilotPortrait.Texture = Ui.LoadTexture(unit.Warrior.Artwork);
-            PilotInfo.Text = PilotText(unit.Warrior); PilotInfo.TooltipText = unit.Warrior.Experience;
+            PilotInfo.Text = PilotBlock(unit);
+            if (PilotRow.TooltipText != PilotTooltip(unit.Warrior)) { PilotPortrait.Texture = Ui.LoadTexture(unit.Warrior.Artwork); PilotRow.TooltipText = PilotTooltip(unit.Warrior); }
         }
         if (_primary != primary)
         {
@@ -1347,7 +1405,7 @@ public partial class CombatScreen : Control
                     var index = _weaponControls.Count; var battle = Simulation;
                     var toggle = new WeaponToggle(weapon, index, () => battle.ReadToHit(unit, weapon));
                     _weapons.AddChild(toggle); _weaponControls.Add((weapon, toggle));
-                    toggle.Toggled += value => Simulation!.Execute(new WeaponCommand(primary!, index, value), Slot);
+                    toggle.Toggled += value => Send(new WeaponCommand(primary!, index, value));
                 }
         }
         if (inspected is not null)
@@ -1356,29 +1414,30 @@ public partial class CombatScreen : Control
             var detailed = Simulation.DetailsVisible(CombatSide.Friendly, inspected);
             _selectionTitle.Text = detailed ? enemy.Spec.DisplayName : enemy.Spec.Chassis;
             _unitInfo.Text = detailed ? $"OPPOSITION · {enemy.Spec.Tonnage}t · {enemy.Status}{enemy.StanceText()}{enemy.ConductText()}"
-                : "OPPOSITION · Model identified\nClose to half detection range for its condition.";
+                : $"OPPOSITION · {enemy.Spec.Tonnage}t · Model identified\nClose to half detection range for its condition.";
             Paperdoll.Display(detailed ? enemy : null);
-            _targetInfo.Text = "";
+            _targetInfo.Text = RangeTo(enemy.Position) is { } range ? $"{range:0} m away · {CombatPaperdoll.Kmh(Math.Abs(enemy.CurrentSpeed))} km/h" : "";
+            _targetInfo.Visible = _targetInfo.Text != "";
+            _enemyInfo.Text = EnemyText(enemy, detailed);
             return;
         }
         if (unit is null) return;
         _selectionTitle.Text = _selected.Count > 1 ? $"{_selected.Count} selected · {unit.Warrior.Callsign}" : $"{unit.Warrior.Callsign} · {unit.Spec.Chassis}";
-        // Heat, cooling, jump and order state are left to the dolls, cards, controls and battlefield.
-        _unitInfo.Text = $"{unit.Spec.DisplayName} · {unit.Status}{unit.StanceText()}{StressReadout(unit)}";
+        // Heat, cooling and jump state are left to the dolls, cards, controls and battlefield.
+        _unitInfo.Text = $"{unit.Spec.DisplayName} · {unit.Spec.Tonnage}t · {unit.Status}{unit.StanceText()}";
+        _weaponsTitle.Text = _selected.Count > 1 ? $"WEAPONS · {unit.Warrior.Callsign}" : "WEAPONS";
         EjectButton.Text = _ejectArmed > 0 ? "Confirm Eject" : "Eject";
         EjectButton.Modulate = _ejectArmed > 0 ? new Color("ff9a7a") : Colors.White;
-        EjectButton.Disabled = active.All(item => item.Ejected);
+        EjectButton.Disabled = dropping || active.All(item => item.Ejected); EjectButton.Visible = active.Length > 0;
         if (active.Length > 0)
         {
             _groupInfo.Visible = active.Length > 1;
-            _groupInfo.Text = $"{active.Length} units · edits apply to group\n"
-                + $"Speed: {(active.Select(item => CombatPaperdoll.Kmh(item.DesiredSpeed)).Distinct().Count() > 1 ? "Mixed" : $"{CombatPaperdoll.Kmh(active[0].DesiredSpeed)} km/h")} · Fire: {(active.Select(item => item.Firing).Distinct().Count() > 1 ? "Mixed" : active[0].Firing == FiringMode.FireAtWill ? "At will" : "Hold")}\n"
+            _groupInfo.Text = $"{active.Length} units · Speed: {(active.Select(item => CombatPaperdoll.Kmh(item.DesiredSpeed)).Distinct().Count() > 1 ? "Mixed" : $"{CombatPaperdoll.Kmh(active[0].DesiredSpeed)} km/h")} · Fire: {(active.Select(item => item.Firing).Distinct().Count() > 1 ? "Mixed" : active[0].Firing == FiringMode.FireAtWill ? "At will" : "Hold")}\n"
                 + $"Heat limit: {(active.Select(item => item.HeatLimit).Distinct().Count() > 1 ? "Mixed" : active[0].HeatLimit.ToString())}"
                 + (active.Where(item => item.HasAmmoWeapons).Select(item => item.AmmoEconomy).Distinct().ToArray() is { Length: > 0 } economies
                     ? $" · Ammo economy: {(economies.Length > 1 ? "Mixed" : economies[0].ToString())}" : "");
             _fire.Text = (active.All(item => item.Firing == FiringMode.FireAtWill) ? "● Fire at will" : "Fire at will") + " [F]";
             _hold.Text = (active.All(item => item.Firing == FiringMode.HoldFire) ? "● Hold fire" : "Hold fire") + " [G]";
-            RangeOverlayButton.Text = RangeOverlayLabel(Battlefield.Overlay);
             _refreshing = true;
             var maintaining = active.All(item => item.MaintainRange);
             MaintainRangeToggle.SetPressedNoSignal(maintaining);
@@ -1395,6 +1454,8 @@ public partial class CombatScreen : Control
         }
         var firingTarget = Simulation.SelectAimTarget(unit);
         var target = firingTarget ?? Simulation.AimPreview(unit);
+        // A mech out of the fight, or still to drop, has no contact to look for.
+        _targetInfo.Visible = !unit.Defeated && !dropping;
         _targetInfo.Text = (target is null ? (Simulation.Patrol is not null ? "No contact · continue the patrol"
             : Simulation.TakeAndHold is not null ? $"No contact · {Simulation.TakeAndHoldObjectiveText()!.ToLowerInvariant()}" : "No contact · move toward arena center") : $"{(firingTarget is null ? "Aim preview" : "Target")}: {target.Spec.Chassis} · {unit.Position.DistanceTo(target.Position):0} m");
         if (target is not null)
@@ -1414,9 +1475,8 @@ public partial class CombatScreen : Control
             control.Disabled = unit.Defeated || !unit.WeaponUsable(weapon);
             var weaponTarget = weapon.Spec.Rear ? rearTarget : firingTarget;
             var status = weaponStatuses[i];
-            control.Text = $"{weapon.Spec.Name}{(weapon.Spec.Rear ? " (rear)" : "")} · {DraftCatalog.Abbreviation(weapon.Spec.Location)}\n"
-                + status + (weapon.Spec.AmmoKind is { } ammo ? $" · {unit.AmmoRemaining(ammo)} shots" : "") + (weaponTarget is null ? "" : $" · {CombatRules.ChanceText(Simulation.TerrainHitChance(unit, weaponTarget, weapon))} hit")
-                + (weapon.Spec.Rear && weaponTarget is not null ? $" · {weaponTarget.Spec.Chassis}" : "");
+            control.Display(status, weaponTarget is null || unit.Defeated ? null : CombatRules.ChanceText(Simulation.TerrainHitChance(unit, weaponTarget, weapon)),
+                weapon.Spec.AmmoKind is { } ammo ? unit.AmmoRemaining(ammo) : null);
         }
     }
     /// <summary>A sidebar button that shares its row's width and wraps its label, so the narrow sidebar never overflows.</summary>
@@ -1428,7 +1488,9 @@ public partial class CombatScreen : Control
     /// <summary>" · Stress: Excited (skills −1)" for a friendly MechWarrior still in the fight. Enemy stress is never shown.</summary>
     internal static string StressReadout(CombatUnit unit) => unit.Side != CombatSide.Friendly || unit.Defeated ? ""
         : $" · Stress: {unit.Stress}" + (unit.StressPenalty > 0 ? $" (skills −{unit.StressPenalty})" : "");
-    internal static string PilotText(WarriorSpec warrior) => $"“{warrior.Callsign}”\n{warrior.Name}\n{RosterUi.SkillLines(warrior)}";
+    /// <summary>The details panel's pilot: name, and stress while still in the fight.</summary>
+    internal static string PilotBlock(CombatUnit unit) => unit.Warrior.Name + StressReadout(unit).Replace(" · ", "\n");
+    internal static string PilotTooltip(WarriorSpec warrior) => $"{RosterUi.SkillLines(warrior)}\n{warrior.Experience}";
     internal static string BiomeText(CombatSimulation simulation) => simulation.Terrain.Biome is { } biome ? Biomes.Spec(biome).Name : "Test terrain";
     internal static string HeatReadout(CombatUnit unit) =>
         $"Heat {unit.Heat:0.0} · {unit.HeatBand}{(unit.Side == CombatSide.Friendly ? $" · Heat limit {unit.HeatLimit}" : "")}\n"

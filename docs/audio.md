@@ -46,7 +46,7 @@ Sounds follow what the player can see. An undetected enemy's shots, steps and je
 | Foot planted | `Footstep` | Each foot as its swing ends (`MechModel.Footfalls`). Heavier mechs thud lower and louder |
 | Jumping | `JumpJets` | Loops from the mech while airborne; `Landing` on touchdown |
 | Knockdown | `Knockdown` | When the fallen mech hits the ground; `StandUp` as it starts to rise |
-| Heat at or above 40 | `HeatWarning` | Flat alarm every 2 s while any active friendly mech is that hot and the battle runs |
+| Heat at or above 40 | `HeatWarning` | Flat alarm every 2 s while any of the player's own active mechs is that hot and the battle runs |
 
 ## Music
 
