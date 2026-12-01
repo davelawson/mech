@@ -176,26 +176,46 @@ godot --path .
 # Show the version, or start the next feature set:
 ./scripts/mech version
 ./scripts/mech version feature
-# Once: make the key that signs updates. Then, for each release: publish the committed version.
-./scripts/mech publish-key
-./scripts/mech publish
 ```
 
 **Versions** read `0.<feature>.<build>`, such as `0.01.07`, and appear in each archive's name and on the main menu. `version.cfg` holds the feature and build numbers and a hash of the exported content; commit it with each export. Every export command first compares that hash with the current content: if anything an export is built from changed (anything but tests, docs, `scripts/` and Markdown), the build number rises by one; if not, the export keeps the last version, so Linux, Windows and macOS exports of the same content share a version. The feature number rises only through `./scripts/mech version feature`, which resets the build number; the next export is `0.<feature>.01`. The first number stays 0. Each export writes its version into `project.godot` (`config/version`), where the game reads it.
-
-**Publishing** puts the committed version on [GitHub Releases](https://github.com/davelawson/mech/releases), where the game's [Update](docs/design.md#updates-confirmed-december-1-2026) finds it. It needs `gh` (logged in), `openssl`, `zip` and `sha256sum`.
-
-1. Once, run `./scripts/mech publish-key` and choose a passphrase. It writes the private key to `~/.config/mech/update-key.pem` (outside the repository; back it up, because without it installed games cannot be updated except by hand) and the public key to `Scripts/UpdateKey.cs` (commit it).
-2. Run `./scripts/mech exports` to stamp the version, then commit and push `main`.
-3. Run `./scripts/mech publish`. It refuses unless the tree is clean, `HEAD` is the pushed `main`, the stamped version matches the content, and that version is not yet public. It exports Windows and Linux, signs the manifest (asking for the passphrase), uploads everything to a draft release tagged `v<version>`, and only then makes it public. A failed publish leaves at most a draft, which the next one replaces.
-
-A broken release is fixed by publishing a higher version: the game never installs an older one. Builds before the updater (0.01.04 and earlier) need one last download by hand. AI assistants publish only when asked.
 
 - **Windows 11 (Intel/AMD x64):** `Builds/Mech-windows-x64-<version>.zip`. Extract the entire archive to a folder, then launch `Mech.exe`. Keep `Mech.pck` and the `data_Mech_windows_x86_64` runtime directory beside the executable. The runtime is bundled, so players do not install .NET separately. This is an unsigned development build without an installer.
 - **Linux:** `Builds/Mech-linux-x64-<version>.tar.gz`. Extract the entire archive, then run `./Mech.x86_64`. Keep its `data_Mech_linuxbsd_x86_64` directory beside the executable; it contains the bundled .NET runtime and game assembly.
 - **macOS 14 or newer:** `Builds/Mech-macos-universal-<version>.zip` (also left at `Builds/macOS/Mech.zip`), containing a Universal 2 `.app` with both Apple Silicon and Intel runtime payloads. Extract and open `Mech.app`. The development preset uses ad-hoc signing, without Apple notarization. macOS may require explicit approval in System Settings → Privacy & Security for downloaded development builds.
 
 The Compatibility renderer supports the 2D command screens and the procedural 3D tactical arena. Windows executable resource modification is disabled so development exports can be produced from Linux/macOS without Windows resource-editing tools. Public-release signing and macOS notarization are outside this first slice.
+
+### Creating a release
+
+A release puts the Windows and Linux archives on [GitHub Releases](https://github.com/davelawson/mech/releases), where the game's [Update](docs/design.md#updates-confirmed-december-1-2026) finds them. It needs `gh` (logged in), `openssl`, `zip` and `sha256sum`. AI assistants publish only when asked.
+
+For each release, on `main`:
+
+1. Commit every change that goes into it. The build number rises by itself; to start a new feature set instead (`0.02.07` → `0.03.01`), run `./scripts/mech version feature`.
+2. Stamp the version and build the exports, then commit and push the stamp:
+
+   ```sh
+   ./scripts/mech exports
+   git add version.cfg project.godot
+   git commit -m "version $(./scripts/mech version)"
+   git push
+   ```
+
+3. Publish:
+
+   ```sh
+   ./scripts/mech publish
+   ```
+
+   Once its exports finish it waits for the signing key's passphrase, which does not show while typed. It then uploads about 1.5 GB. The release is public once it prints `Published v<version>.`
+4. Check that **Update** in an installed older version offers the new one.
+
+Don't create the release or its tag on GitHub by hand: `publish` makes both. It refuses unless the tree is clean, `HEAD` is the pushed `main`, the stamped version matches the content (if not, repeat step 2), and that version is not yet public. It exports again, signs the manifest (`update.json`), uploads everything to a draft release tagged `v<version>`, and only then makes it public. If it fails, run it again: at most a draft is left, which the next run replaces.
+
+Fix a broken release by publishing a higher version, because the game never installs an older one. Builds before 0.01.06, the first release with the updater, need one last download by hand.
+
+**The signing key** already exists: `./scripts/mech publish-key` made it, once. Its passphrase-encrypted private half is at `~/.config/mech/update-key.pem`, outside the repository, and its public half is in `Scripts/UpdateKey.cs`. Back up the private key and passphrase, because without them installed games can only be updated by hand. To publish from another machine, copy the private key to the same place there.
 
 ### Platform verification
 
