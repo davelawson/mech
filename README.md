@@ -100,7 +100,7 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | Drag / click the sidebar speed gauge | Set the selection's desired speed (10 km/h up to run speed) |
 | Drag / click the sidebar ammo gauge | Set how sparingly the selection fires ammunition (left: freely; right: optimal shots only) |
 | J, then right-click ground | Jump there (Escape cancels) |
-| G / F | Hold fire / Fire at will |
+| F | Turn Hold fire on or off |
 | Command strip buttons | Stop, Walk, Run, Jump, range rings, shoulder view, battle log and controls |
 | R / command strip range button | Cycle the selection's rings: sensor range, weapon range, firing arcs |
 | Drag / click the sidebar heat bar | Set the selection's heat limit (0–60): weapons and jumps wait while heat is above it |

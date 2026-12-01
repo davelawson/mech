@@ -51,7 +51,7 @@ public partial class CombatControlsPanel : PanelContainer
         ];
         Section("ORDERS", coop ? [.. orders, ("V", "Ping the ground under the cursor for every player")] : orders);
         Section("FIRING AND WEAPONS",
-            ("G / F", "Hold fire / Fire at will"),
+            ("F", "Hold fire on or off"),
             ("R", "Cycle the selection's rings: sensor range, weapon range (a circle per maximum range, in hangar weapon colours), "
                 + "firing arcs (a wedge per mount arc and range). The command strip's button does the same."),
             ("Weapon toggles", "The WEAPONS list in the sidebar switches each weapon of the primary selection on or off, with its hit chance, shots left and a bar that fills as it reloads. "

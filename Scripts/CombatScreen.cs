@@ -189,8 +189,8 @@ public partial class CombatScreen : Control
     public HSlider DistanceSlider { get; private set; } = null!;
     public Label DistanceValue { get; private set; } = null!;
     private bool _draggingDistance;
-    private Button _fire = null!;
-    private Button _hold = null!;
+    /// <summary>Hold fire: ticked while every selected mech still in the fight holds its fire.</summary>
+    public CheckBox HoldFireToggle { get; private set; } = null!;
     /// <summary>Shows the battlefield's current range overlay; pressing it, or R, moves to the next.</summary>
     public Button RangeOverlayButton { get; private set; } = null!;
     private bool _refreshing;
@@ -269,17 +269,13 @@ public partial class CombatScreen : Control
         _targetInfo = RosterUi.Text(body, "", 12, Ui.Gold);
         _settings = new VBoxContainer(); _settings.AddThemeConstantOverride("separation", 4); body.AddChild(_settings);
         _groupInfo = RosterUi.Text(_settings, "", 12, Ui.Muted);
-        var fire = new HBoxContainer(); _settings.AddChild(fire);
-        _fire = Fit(Ui.Button(fire, "Fire at will")); _hold = Fit(Ui.Button(fire, "Hold fire"));
-        var firing = Ui.Box(Ui.Panel, Ui.Line); firing.ContentMarginTop = firing.ContentMarginBottom = 2; firing.ContentMarginLeft = firing.ContentMarginRight = 6;
-        foreach (var button in new[] { _fire, _hold }) { button.AddThemeFontSizeOverride("font_size", 12); button.AddThemeStyleboxOverride("normal", firing); }
-        _fire.Pressed += () => Send(new FiringCommand([.. _selected], FiringMode.FireAtWill));
-        _hold.Pressed += () => Send(new FiringCommand([.. _selected], FiringMode.HoldFire));
+        HoldFireToggle = Plain(new CheckBox { Text = "Hold fire [F]", SizeFlagsHorizontal = SizeFlags.ShrinkBegin }); _settings.AddChild(HoldFireToggle);
+        HoldFireToggle.AddThemeFontSizeOverride("font_size", 13);
+        HoldFireToggle.Toggled += on => { if (!_refreshing) SetHoldFire(on); };
         // The slider has a line of its own, so each step is wide enough to pick.
         var maintain = new VBoxContainer(); maintain.AddThemeConstantOverride("separation", 0); _settings.AddChild(maintain);
         var range = new HBoxContainer(); range.AddThemeConstantOverride("separation", 6); maintain.AddChild(range);
-        MaintainRangeToggle = Ui.Outlined(new CheckBox()); range.AddChild(MaintainRangeToggle);
-        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" }) MaintainRangeToggle.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+        MaintainRangeToggle = Plain(new CheckBox()); range.AddChild(MaintainRangeToggle);
         MaintainRangeToggle.Toggled += on => { if (!_refreshing) Send(new MaintainRangeCommand([.. _selected], on)); };
         var rangeLabel = Ui.Label(range, "Maintain Range", 13); rangeLabel.VerticalAlignment = VerticalAlignment.Center;
         rangeLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -940,6 +936,13 @@ public partial class CombatScreen : Control
         if (blocked is not null) RefuseJump(blocked);
         RefreshDetails();
     }
+    private void SetHoldFire(bool hold) => Send(new FiringCommand([.. _selected], hold ? FiringMode.HoldFire : FiringMode.FireAtWill));
+    /// <summary>F: holds fire unless every selected mech still in the fight already does.</summary>
+    private void ToggleHoldFire()
+    {
+        var active = _selected.Select(Simulation!.Unit).Where(unit => !unit.Defeated).ToArray();
+        if (active.Length > 0) SetHoldFire(active.Any(unit => unit.Firing != FiringMode.HoldFire));
+    }
     /// <summary>Why the last jump was refused or lapsed, shown as a notice for a moment; null otherwise.</summary>
     public string? JumpNotice => Notice is { } notice && notice.StartsWith("Cannot jump", StringComparison.Ordinal) ? notice : null;
     private void RefuseJump(string reason)
@@ -1287,8 +1290,7 @@ public partial class CombatScreen : Control
             Key.Z => StopUnits,
             Key.X => () => Send(new MovementCommand([.. _selected], MovementMode.Walk)),
             Key.C => () => Send(new MovementCommand([.. _selected], MovementMode.Run)),
-            Key.G => () => Send(new FiringCommand([.. _selected], FiringMode.HoldFire)),
-            Key.F => () => Send(new FiringCommand([.. _selected], FiringMode.FireAtWill)),
+            Key.F => ToggleHoldFire,
             Key.J => ToggleJump,
             Key.R => CycleRangeOverlay,
             Key.T => Battlefield.CycleShoulderView,
@@ -1432,13 +1434,13 @@ public partial class CombatScreen : Control
         if (active.Length > 0)
         {
             _groupInfo.Visible = active.Length > 1;
-            _groupInfo.Text = $"{active.Length} units · Speed: {(active.Select(item => CombatPaperdoll.Kmh(item.DesiredSpeed)).Distinct().Count() > 1 ? "Mixed" : $"{CombatPaperdoll.Kmh(active[0].DesiredSpeed)} km/h")} · Fire: {(active.Select(item => item.Firing).Distinct().Count() > 1 ? "Mixed" : active[0].Firing == FiringMode.FireAtWill ? "At will" : "Hold")}\n"
+            _groupInfo.Text = $"{active.Length} units · Speed: {(active.Select(item => CombatPaperdoll.Kmh(item.DesiredSpeed)).Distinct().Count() > 1 ? "Mixed" : $"{CombatPaperdoll.Kmh(active[0].DesiredSpeed)} km/h")} · Hold fire: {(active.Select(item => item.Firing).Distinct().Count() > 1 ? "Mixed" : active[0].Firing == FiringMode.HoldFire ? "On" : "Off")}\n"
                 + $"Heat limit: {(active.Select(item => item.HeatLimit).Distinct().Count() > 1 ? "Mixed" : active[0].HeatLimit.ToString())}"
                 + (active.Where(item => item.HasAmmoWeapons).Select(item => item.AmmoEconomy).Distinct().ToArray() is { Length: > 0 } economies
                     ? $" · Ammo economy: {(economies.Length > 1 ? "Mixed" : economies[0].ToString())}" : "");
-            _fire.Text = (active.All(item => item.Firing == FiringMode.FireAtWill) ? "● Fire at will" : "Fire at will") + " [F]";
-            _hold.Text = (active.All(item => item.Firing == FiringMode.HoldFire) ? "● Hold fire" : "Hold fire") + " [G]";
             _refreshing = true;
+            HoldFireToggle.SetPressedNoSignal(active.All(item => item.Firing == FiringMode.HoldFire));
+            HoldFireToggle.TooltipText = "While ticked, the selected mechs fire at nothing, their priority target included. Unticked, they fire at whatever they can hit.";
             var maintaining = active.All(item => item.MaintainRange);
             MaintainRangeToggle.SetPressedNoSignal(maintaining);
             // Leave a drag in progress alone; the reading follows the handle until it is let go.
@@ -1479,11 +1481,11 @@ public partial class CombatScreen : Control
                 weapon.Spec.AmmoKind is { } ammo ? unit.AmmoRemaining(ammo) : null);
         }
     }
-    /// <summary>A sidebar button that shares its row's width and wraps its label, so the narrow sidebar never overflows.</summary>
-    private static Button Fit(Button button)
+    /// <summary>A sidebar checkbox without boxes around it, so it takes the same space in every state.</summary>
+    private static CheckBox Plain(CheckBox box)
     {
-        button.AutowrapMode = TextServer.AutowrapMode.WordSmart; button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        return button;
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" }) box.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+        return Ui.Outlined(box);
     }
     /// <summary>" · Stress: Excited (skills −1)" for a friendly MechWarrior still in the fight. Enemy stress is never shown.</summary>
     internal static string StressReadout(CombatUnit unit) => unit.Side != CombatSide.Friendly || unit.Defeated ? ""

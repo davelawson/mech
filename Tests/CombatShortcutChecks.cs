@@ -4,6 +4,37 @@ namespace Mech.Tests;
 
 public partial class SmokeTests
 {
+    /// <summary>The Hold fire checkbox and F over the selected mechs, and the checkbox keeping its size under the cursor.</summary>
+    private async Task CheckHoldFire(CombatScreen tactical, CombatUnit[] friends)
+    {
+        var toggle = tactical.HoldFireToggle;
+        void All(FiringMode mode, string message) =>
+            Check(friends.All(unit => unit.Firing == mode) && toggle.ButtonPressed == (mode == FiringMode.HoldFire), message);
+        var away = tactical.Battlefield.GlobalPosition + tactical.Battlefield.Size / 2;
+        foreach (var unit in friends) unit.Firing = FiringMode.FireAtWill;
+        await PressKey(Key.F); All(FiringMode.HoldFire, "F holds fire and ticks the checkbox");
+        await PressKey(Key.F); All(FiringMode.FireAtWill, "F again lets the selected mechs fire");
+        await PressKey(Key.G); All(FiringMode.FireAtWill, "G does nothing");
+        friends[0].Firing = FiringMode.HoldFire;
+        tactical.SelectUnits(friends.Select(unit => unit.Id).ToArray(), false); await Frames();
+        Check(!toggle.ButtonPressed, "the checkbox is unticked while only some of the selection holds fire");
+        await PressKey(Key.F); All(FiringMode.HoldFire, "F makes a mixed selection hold fire");
+        await PressKey(Key.F);
+        tactical.SidebarScroll.EnsureControlVisible(toggle); await Frames();
+        async Task<Rect2> Rect(bool hovered)
+        {
+            MouseMotion(hovered ? toggle.GetGlobalRect().GetCenter() : away, Vector2.Zero); await Frames();
+            Check(toggle.IsHovered() == hovered, $"the Hold fire checkbox is {(hovered ? "" : "not ")}hovered");
+            return toggle.GetGlobalRect();
+        }
+        var rect = await Rect(false);
+        Check(await Rect(true) == rect, "hovering the unticked checkbox leaves its size alone");
+        await Click(toggle); All(FiringMode.HoldFire, "ticking the checkbox holds fire");
+        Check(await Rect(true) == rect && await Rect(false) == rect, "the ticked checkbox keeps that size, hovered or not");
+        await Click(toggle); All(FiringMode.FireAtWill, "unticking the checkbox lets the selected mechs fire");
+        MouseMotion(away, Vector2.Zero); tactical.Battlefield.GrabFocus(); await Frames();
+    }
+
     /// <summary>Order hotkeys, Alt/Ctrl right-click movement modes, the location systems tooltip and unit-card paperdolls.</summary>
     private async Task TestCombatShortcuts()
     {
@@ -19,10 +50,7 @@ public partial class SmokeTests
             Check(friends.All(unit => unit.Movement == MovementMode.Run), "C sets the selected mechs to Run");
             await PressKey(Key.X);
             Check(friends.All(unit => unit.Movement == MovementMode.Walk), "X sets the selected mechs to Walk");
-            await PressKey(Key.G);
-            Check(friends.All(unit => unit.Firing == FiringMode.HoldFire), "G sets Hold fire");
-            await PressKey(Key.F);
-            Check(friends.All(unit => unit.Firing == FiringMode.FireAtWill), "F sets Fire at will");
+            await CheckHoldFire(tactical, friends);
             Check(field.Overlay == RangeOverlay.Sensors && tactical.RangeOverlayButton.Text == "Sensor range [R]",
                 "battles start on the sensor range overlay");
             await PressKey(Key.R);
@@ -55,7 +83,8 @@ public partial class SmokeTests
             await PressKey(Key.Z);
             Check(friends.All(unit => unit.Order == CombatOrder.Hold), "Z stops the selected mechs and clears their orders");
             var labels = tactical.FindChildren("*", "Button", true, false).OfType<Button>().Select(button => button.Text).ToArray();
-            Check(new[] { "[F]", "[G]" }.All(key => labels.Any(text => text.Contains(key))), "firing buttons show their hotkeys");
+            Check(tactical.HoldFireToggle.Text == "Hold fire [F]" && !labels.Any(text => text.Contains("Fire at will") || text.Contains("[G]")),
+                "the Hold fire checkbox shows its hotkey and is the only firing control");
             Check(!tactical.Sidebar.FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.Text.Contains("Walk") || button.Text.Contains("Run") || button.Text.Contains("Jump") || button.Text.Contains("Stop")),
                 $"the sidebar itself has no movement buttons: {string.Join(", ", labels)}");
 
