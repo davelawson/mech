@@ -88,6 +88,14 @@ internal static class TerrainChecks
         const float clearance = CombatRules.UnitRadius + 1.5f;
         check(!rocks.Passable(new Vector2(60 + clearance - .5f, 0)) && rocks.Passable(new Vector2(60 + clearance + .5f, 0)), "rocks reserve space for mech radius");
         check(!rocks.ClearSight(new Vector2(-240, 0), new Vector2(240, 0)) && rocks.ClearSight(new Vector2(-240, 120), new Vector2(240, 120)), "rocks block intersecting sight and firing rays");
+        check(rocks.SightBlockedAt(new Vector2(-240, 0), new Vector2(240, 0)) is { } face && Math.Abs(face - 180 / 480f) < .001f
+            && rocks.SightBlockedAt(new Vector2(-240, 120), new Vector2(240, 120)) is null, "a blocked sight line stops at the rock's near face");
+        var pair = new BattlefieldTerrain(7, [new(TerrainKind.Rock, new Vector2(120, 0), 30, 120), new(TerrainKind.Rock, new Vector2(-120, 0), 30, 120)], []);
+        check(pair.SightBlockedAt(new Vector2(-240, 0), new Vector2(240, 0)) is { } nearer && Math.Abs(nearer - 90 / 480f) < .001f
+            && pair.SightBlockedAt(new Vector2(240, 0), new Vector2(-240, 0)) is { } back && Math.Abs(back - 90 / 480f) < .001f,
+            "with several obstructions the nearest to the viewer stops the line");
+        check(rocks.SightBlockedAt(new Vector2(-240, 0), new Vector2(240, 0), 300, 0) is { } top && top > 180 / 480f && top < 300 / 480f,
+            "a line falling onto a rock stops at its top");
         var path = rocks.FindPath(new Vector2(-240, 0), new Vector2(240, 0)); var origin = new Vector2(-240, 0);
         check(path.Count > 1, "navigation finds a detour around solid terrain");
         foreach (var waypoint in path) { check(rocks.CanTraverse(origin, waypoint), "detour segments cannot clip rock clearance"); origin = waypoint; }
@@ -97,6 +105,7 @@ internal static class TerrainChecks
         CheckSightAndFire(rocks, check);
         var hill = new BattlefieldTerrain(2, [], [new(Vector2.Zero, 240, 180)]);
         check(hill.HeightAt(Vector2.Zero) == 180 && !hill.ClearSight(new Vector2(-300, 0), new Vector2(300, 0)), "hills have actual elevation and block low sight rays");
+        check(hill.SightBlockedAt(new Vector2(-300, 0), new Vector2(300, 0)) is > .05f and < .3f, "a line into a hill stops on its slope");
         check(hill.ClearSight(new Vector2(-10, 0), new Vector2(10, 0)), "elevated viewpoints can see over the hill crest");
         check(!hill.Passable(new Vector2(120, 0)) && hill.Passable(new Vector2(360, 0)), "steep hill slopes are impassable");
         var outerHill = new BattlefieldTerrain(6, [], [new(new Vector2(2160, 2100), 240, 180)]);

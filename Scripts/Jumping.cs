@@ -59,6 +59,8 @@ public sealed partial class CombatSimulation
 {
     /// <summary>Clear sight between two mechs, from wherever each is on its jump arc.</summary>
     public bool Sight(CombatUnit from, CombatUnit to) => Terrain.ClearSight(from.Position, to.Position, from.Altitude, to.Altitude);
+    /// <summary>How far along <see cref="Sight"/> terrain first stops it, 0–1, or null when it is clear.</summary>
+    public float? SightBlockedAt(CombatUnit from, CombatUnit to) => Terrain.SightBlockedAt(from.Position, to.Position, from.Altitude, to.Altitude);
 
     /// <summary>Sends each able unit on one ballistic jump toward the point, landing on separate free ground within range.
     /// Attack and Follow orders resume on landing; a Move becomes Hold at the landing point, and queued orders

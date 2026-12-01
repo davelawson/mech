@@ -350,6 +350,7 @@ public partial class CombatViewport : Control
         foreach (var seat in _seats) { seat.Seat.QueueFree(); foreach (var puff in seat.Puffs) puff.Mesh.QueueFree(); }
         _seats.Clear(); _ejected.Clear(); _surrendered.Clear();
         _models.Clear(); _pickBounds.Clear();
+        LeaveShoulderView();
         Simulation = simulation; Simulation.ShotFired += OnShot; InspectedEnemy = null; _glideTime = -1; Selection = Array.Empty<string>();
         if (_terrainView is not null) { _world.RemoveChild(_terrainView); _terrainView.QueueFree(); }
         _terrainView = BattlefieldTerrainView.Create(simulation.Terrain); _world.AddChild(_terrainView);
@@ -1028,10 +1029,13 @@ public partial class CombatViewport : Control
         }
     }
     public static Vector3 World(Vector2 point, float height = 0) => new(point.X, height, point.Y);
-    public Vector2 ScreenPoint(Vector2 point, float height = 0) => Unproject(World(point, (Simulation?.Terrain.HeightAt(point) ?? 0) + height));
+    public Vector2 ScreenPoint(Vector2 point, float height = 0) => Unproject(Ground(point, height));
     /// <summary>A world position in this control's local coordinates; the camera itself works in sub-viewport pixels.</summary>
     public Vector2 Unproject(Vector3 world) => Camera.UnprojectPosition(world) / _surface.Density;
-    public Vector2 GroundPoint(Vector2 screen)
+    /// <summary>The ground under a screen point, or the arena's edge in its direction under the overhead camera.</summary>
+    public Vector2 GroundPoint(Vector2 screen) => GroundUnder(screen) ?? FocusPoint;
+    /// <summary>The ground under a screen point; null in the shoulder view's sky or beyond the arena.</summary>
+    public Vector2? GroundUnder(Vector2 screen)
     {
         var from = Camera.ProjectRayOrigin(screen * _surface.Density); var direction = Camera.ProjectRayNormal(screen * _surface.Density);
         if (Simulation?.Terrain.RayDistance(from, direction, Camera.Far) is { } distance)
@@ -1039,6 +1043,7 @@ public partial class CombatViewport : Control
             var hit = from + direction * distance;
             return CombatRules.Clamp(new Vector2(hit.X, hit.Z));
         }
+        if (ShoulderMech is not null) return null;
         var point = from + direction * (-from.Y / direction.Y);
         return CombatRules.Clamp(new Vector2(point.X, point.Z));
     }
@@ -1070,7 +1075,9 @@ public partial class CombatViewport : Control
         if (!CommandsEnabled || !IsVisibleInTree() || !_windowFocused) { CancelDrag(); return; }
         if (input is InputEventMouseMotion motion)
         {
-            if (_rightDragging)
+            if (_rightDragging && ShoulderMech is not null)
+                Look(-motion.ScreenRelative.X * OrbitSensitivity, -motion.ScreenRelative.Y * OrbitSensitivity);
+            else if (_rightDragging)
             {
                 _yaw -= motion.ScreenRelative.X * OrbitSensitivity;
                 _pitch = Math.Clamp(_pitch - motion.ScreenRelative.Y * OrbitSensitivity,
@@ -1102,7 +1109,8 @@ public partial class CombatViewport : Control
                 var at = GetGlobalTransformWithCanvas().AffineInverse() * mouse.Position;
                 var target = PickMech(at);
                 MovementMode? mode = mouse.CtrlPressed ? MovementMode.Run : mouse.AltPressed ? MovementMode.Walk : null;
-                CommandRequested?.Invoke(GroundPoint(at), target?.Id, mode, mouse.ShiftPressed);
+                // A click on the shoulder view's sky orders nothing, unless a mech stands against it.
+                if ((GroundUnder(at) ?? target?.Position) is { } ground) CommandRequested?.Invoke(ground, target?.Id, mode, mouse.ShiftPressed);
             }
             GetViewport().SetInputAsHandled();
         }
@@ -1110,16 +1118,24 @@ public partial class CombatViewport : Control
     }
     private void UpdateCamera()
     {
-        var horizontal = OrbitRadius * Mathf.Cos(_pitch);
-        Camera.Position = _focus + new Vector3(Mathf.Sin(_yaw) * horizontal,
-            OrbitRadius * Mathf.Sin(_pitch), Mathf.Cos(_yaw) * horizontal);
-        Camera.LookAt(_focus); QueueRedraw();
-        _audio?.Listen(Camera, _focus);
+        if (ShoulderMech is not null) PlaceShoulderCamera();
+        else
+        {
+            var horizontal = OrbitRadius * Mathf.Cos(_pitch);
+            Camera.Position = _focus + new Vector3(Mathf.Sin(_yaw) * horizontal,
+                OrbitRadius * Mathf.Sin(_pitch), Mathf.Cos(_yaw) * horizontal);
+            Camera.LookAt(_focus);
+        }
+        QueueRedraw(); Listen();
         if (_maskViewport is not null) SyncOutline();
     }
+    /// <summary>The ear is the camera itself in the shoulder view. Overhead it hangs above the ground focus, higher as the view zooms out.</summary>
+    private void Listen() => _audio?.Listen(Camera.GlobalBasis,
+        ShoulderMech is not null ? Camera.GlobalPosition : _focus + Vector3.Up * Camera.Size * .4f);
     public void ResetToSelection()
     {
         if (Simulation is null) return;
+        LeaveShoulderView();
         CancelDrag(); SyncModels(); _glideTime = -1;
         var group = Simulation.Units.Where(unit => unit.Side == CombatSide.Friendly && Selection.Contains(unit.Id)).ToArray();
         if (group.Length == 0) group = Simulation.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
@@ -1158,13 +1174,14 @@ public partial class CombatViewport : Control
             if (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right)) pan.X++;
             var speed = Input.IsPhysicalKeyPressed(Key.Shift) ? FastPanMultiplier : 1;
             if (pan != Vector2.Zero) Pan(pan.Normalized() * (float)delta * Camera.Size * .5f * speed);
-            if (Input.IsPhysicalKeyPressed(Key.Q)) { _yaw -= (float)delta; UpdateCamera(); }
-            if (Input.IsPhysicalKeyPressed(Key.E)) { _yaw += (float)delta; UpdateCamera(); }
+            if (Input.IsPhysicalKeyPressed(Key.Q)) Rotate(-(float)delta);
+            if (Input.IsPhysicalKeyPressed(Key.E)) Rotate((float)delta);
         }
         AdvanceGlide(delta);
         // Walk cycles keep pace with the battle speed.
         SyncModels(!Simulation.Paused && Simulation.Outcome == CombatOutcome.Ongoing ? (float)(delta * Simulation.TimeScale) : 0);
-        _audio.Listen(Camera, _focus);
+        AdvanceShoulderView(delta);
+        Listen();
         // A destroyed shooter's beam vanishes at once. Bursts fire their due rounds first so their duration is current.
         foreach (var effect in _effects) FireRounds(effect);
         for (var i = _effects.Count - 1; i >= 0; i--)
@@ -1189,6 +1206,7 @@ public partial class CombatViewport : Control
     public void GlideTo(Vector2 point)
     {
         if (Simulation is null) return;
+        LeaveShoulderView();
         var half = CombatRules.ArenaHalfSize;
         var clamped = new Vector2(Math.Clamp(point.X, -half, half), Math.Clamp(point.Y, -half, half));
         _glideFrom = _focus; _glideTo = World(clamped, Simulation.Terrain.HeightAt(clamped)); _glideTime = 0;
@@ -1207,8 +1225,14 @@ public partial class CombatViewport : Control
     // Panning moves the camera across a level plane, so the view keeps a steady pace over slopes.
     // The pivot then slides along the view axis onto the ground under the view's centre; with an
     // orthographic camera that slide leaves the picture unchanged.
+    private void Rotate(float yaw)
+    {
+        if (ShoulderMech is not null) { Look(yaw, 0); return; }
+        _yaw += yaw; UpdateCamera();
+    }
     private void Pan(Vector2 amount)
     {
+        LeaveShoulderView();
         _glideTime = -1;
         var rotated = amount.Rotated(-_yaw);
         var half = CombatRules.ArenaHalfSize;
@@ -1384,7 +1408,12 @@ public partial class CombatViewport : Control
         {
             GrabFocus();
             if (mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && mouse.Pressed)
-            { Camera.Size = Math.Clamp(Camera.Size * (mouse.ButtonIndex == MouseButton.WheelUp ? .85f : 1.18f), MinimumZoom, 8400); AcceptEvent(); }
+            {
+                var factor = mouse.ButtonIndex == MouseButton.WheelUp ? .85f : 1.18f;
+                if (ShoulderMech is not null) ZoomShoulder(factor);
+                else Camera.Size = Math.Clamp(Camera.Size * factor, MinimumZoom, 8400);
+                AcceptEvent();
+            }
             if (mouse.ButtonIndex == MouseButton.Middle)
             { _panning = mouse.Pressed && !mouse.ShiftPressed; _rotating = mouse.Pressed && mouse.ShiftPressed; SetHovered(null); AcceptEvent(); }
             if (mouse.ButtonIndex == MouseButton.Left)
@@ -1411,7 +1440,7 @@ public partial class CombatViewport : Control
                         InspectedEnemy = null;
                         var rect = new Rect2(_dragStart, mouse.Position - _dragStart).Abs();
                         SelectionRequested?.Invoke(Simulation.Units.Where(unit => unit.Side == CombatSide.Friendly && !unit.OffField
-                            && rect.HasPoint(ScreenPoint(unit.Position, 15))).Select(unit => unit.Id).ToArray(), mouse.ShiftPressed);
+                            && InFront(Ground(unit.Position, 15)) && rect.HasPoint(ScreenPoint(unit.Position, 15))).Select(unit => unit.Id).ToArray(), mouse.ShiftPressed);
                     }
                 }
                 AcceptEvent();
@@ -1428,13 +1457,13 @@ public partial class CombatViewport : Control
         {
             if (_selecting) _dragEnd = motion.Position;
             if (_panning) Pan(-motion.Relative * Camera.Size / Math.Max(1, Size.Y));
-            if (_rotating) { _yaw -= motion.Relative.X * .008f; UpdateCamera(); }
+            if (_rotating) Rotate(-motion.Relative.X * .008f);
         }
         // Arrow navigation belongs to the camera, not Control's directional focus traversal.
         if (input is InputEventKey { Pressed: true, Keycode: Key.Up or Key.Down or Key.Left or Key.Right }) AcceptEvent();
     }
     /// <summary>Home: frame the whole arena from the default angle.</summary>
-    public void ResetToArena() { CancelDrag(); _glideTime = -1; FocusOn(Vector2.Zero); _yaw = 0; _pitch = DefaultPitch; Camera.Size = 6600; UpdateCamera(); }
+    public void ResetToArena() { LeaveShoulderView(); CancelDrag(); _glideTime = -1; FocusOn(Vector2.Zero); _yaw = 0; _pitch = DefaultPitch; Camera.Size = 6600; UpdateCamera(); }
     private CombatUnit? RangeTarget => Simulation is not null && InspectedEnemy is { } id && Simulation.Detected(CombatSide.Friendly, id) ? Simulation.Unit(id) : null;
     public IReadOnlyList<(CombatUnit Observer, float Identification, float? Detail)> DetectionRanges
     {
@@ -1480,16 +1509,16 @@ public partial class CombatViewport : Control
     /// <summary>A ground outline in the hangar colours of its weapon classes, alternating in dashes when several share it.</summary>
     private void DrawClassOutline(IReadOnlyList<Vector2> ground, HardpointClass[] classes)
     {
-        var points = ground.Select(point => ScreenPoint(point)).ToArray();
+        var points = ground.Select(point => Ground(point)).ToArray();
         Color ColorOf(int index) => new(HangarLocationPanel.MountColor(classes[index % classes.Length]), .7f);
-        if (classes.Length == 1) { DrawPolyline(points, ColorOf(0), 1, true); return; }
+        if (classes.Length == 1) { DrawWorldPolyline(points, ColorOf(0), 1); return; }
         // Dashes run about 60 m along the ground whatever the outline's size.
-        var dashes = new List<Vector2> { points[0] }; var dash = 0; var travelled = 0f;
+        var dashes = new List<Vector3> { points[0] }; var dash = 0; var travelled = 0f;
         for (var i = 1; i < ground.Count; i++)
         {
             dashes.Add(points[i]); travelled += ground[i].DistanceTo(ground[i - 1]);
             if (travelled < 60 && i < ground.Count - 1) continue;
-            DrawPolyline(dashes.ToArray(), ColorOf(dash++), 1, true);
+            DrawWorldPolyline(dashes, ColorOf(dash++), 1);
             dashes = [points[i]]; travelled = 0;
         }
     }
@@ -1518,9 +1547,8 @@ public partial class CombatViewport : Control
         foreach (var arc in CircleUnion.Boundary(circles))
         {
             var segments = Math.Max(1, Mathf.CeilToInt((arc.End - arc.Start) * 96 / Mathf.Tau));
-            DrawPolyline(Enumerable.Range(0, segments + 1).Select(segment => ScreenPoint(arc.Center
-                + Vector2.FromAngle(Mathf.Lerp(arc.Start, arc.End, (float)segment / segments)) * arc.Radius)).ToArray(),
-                new Color(color, .45f), 1, true);
+            DrawWorldPolyline(Enumerable.Range(0, segments + 1).Select(segment => Ground(arc.Center
+                + Vector2.FromAngle(Mathf.Lerp(arc.Start, arc.End, (float)segment / segments)) * arc.Radius)), new Color(color, .45f), 1);
         }
     }
     /// <summary>While jump targeting is armed: each able selected mech's range circle and its landing point under the pointer.</summary>
@@ -1529,16 +1557,16 @@ public partial class CombatViewport : Control
         if (Simulation is null || !JumpArmed) return;
         var color = new Color("ffb36b");
         var pointer = GetLocalMousePosition();
-        var aim = new Rect2(Vector2.Zero, Size).HasPoint(pointer) ? GroundPoint(pointer) : (Vector2?)null;
+        var aim = new Rect2(Vector2.Zero, Size).HasPoint(pointer) ? GroundUnder(pointer) : null;
         foreach (var unit in Selection.Select(Simulation.Unit).Where(item => item.JumpUnavailableReason is null))
         {
             var range = unit.JumpRange;
-            DrawPolyline(Enumerable.Range(0, 73).Select(segment => ScreenPoint(unit.Position + Vector2.FromAngle(segment * Mathf.Tau / 72) * range, 1.5f)).ToArray(),
-                new Color(color, .8f), 2, true);
+            DrawWorldCircle(unit.Position, range, 1.5f, 72, new Color(color, .8f), 2);
             if (aim is not { } point) continue;
             var landing = unit.Position + (point - unit.Position).LimitLength(range);
-            var from = ScreenPoint(unit.Position); var to = ScreenPoint(landing);
-            DrawDashedLine(from, to, new Color(color, .85f), 2, 8, true);
+            if (ScreenLine(Ground(unit.Position), Ground(landing)) is { } path) DrawDashedLine(path.From, path.To, new Color(color, .85f), 2, 8, true);
+            if (!InFront(Ground(landing))) continue;
+            var to = ScreenPoint(landing);
             DrawArc(to, 9, 0, Mathf.Tau, 24, color, 2, true);
             DrawString(ThemeDB.FallbackFont, to + new Vector2(12, 4), FormattableString.Invariant($"{unit.Position.DistanceTo(landing):0} m"),
                 HorizontalAlignment.Left, -1, 12, color);
@@ -1557,8 +1585,8 @@ public partial class CombatViewport : Control
             var color = extraction ? new Color(ExtractionColor, patrol.AllVisited ? 1 : .5f)
                 : i < patrol.Visited ? PatrolVisited : i == patrol.Visited ? Ui.Gold : new Color(Ui.Muted, .6f);
             var center = layout.Locations[i];
-            var ring = Enumerable.Range(0, 65).Select(segment => ScreenPoint(center + Vector2.FromAngle(segment * Mathf.Tau / 64) * radius, .6f)).ToArray();
-            DrawPolyline(ring, color, i == patrol.Visited || extraction && patrol.AllVisited ? 3 : 2, true);
+            DrawWorldCircle(center, radius, .6f, 64, color, i == patrol.Visited || extraction && patrol.AllVisited ? 3 : 2);
+            if (!InFront(Ground(center, 2))) continue;
             var text = extraction ? "EXTRACTION" : $"PATROL {i + 1}" + (i < patrol.Visited ? " ✓" : "");
             var at = ScreenPoint(center, 2) + new Vector2(-font.GetStringSize(text, fontSize: 13).X / 2, 4);
             DrawStringOutline(font, at, text, HorizontalAlignment.Left, -1, 13, 4, new Color("101820"));
@@ -1569,8 +1597,8 @@ public partial class CombatViewport : Control
     private void DrawControlZone(ControlZone zone, Font font)
     {
         var color = zone.Contested ? Ui.Gold : zone.Owner == CombatSide.Friendly ? ControlZoneBar.CompanyColor : ControlZoneBar.OppositionColor;
-        var ring = Enumerable.Range(0, 97).Select(segment => ScreenPoint(zone.Center + Vector2.FromAngle(segment * Mathf.Tau / 96) * zone.Radius, .6f)).ToArray();
-        DrawPolyline(ring, color, zone.Contested ? 3 : 2, true);
+        DrawWorldCircle(zone.Center, zone.Radius, .6f, 96, color, zone.Contested ? 3 : 2);
+        if (!InFront(Ground(zone.Center + Vector2.Up * zone.Radius, 2))) return;
         var text = $"{zone.Name} {Math.Floor(zone.Control * 100):0}%";
         var at = ScreenPoint(zone.Center + Vector2.Up * zone.Radius, 2) + new Vector2(-font.GetStringSize(text, fontSize: 13).X / 2, -6);
         DrawStringOutline(font, at, text, HorizontalAlignment.Left, -1, 13, 4, new Color("101820"));
@@ -1641,13 +1669,14 @@ public partial class CombatViewport : Control
         if (Simulation.Drop is { } drop) DrawDrop(drop, font);
         foreach (var zone in Simulation.ControlZones) DrawControlZone(zone, font);
         if (Simulation.Patrol is { } patrol) DrawPatrol(patrol, font);
-        else if (Simulation.ControlZones.Count == 0)
+        else if (Simulation.ControlZones.Count == 0 && InFront(Ground(Vector2.Zero)))
         {
             var center = ScreenPoint(Vector2.Zero);
             DrawString(font, center + new Vector2(-42, -8), "ARENA CENTER", HorizontalAlignment.Left, -1, 12, new Color(Ui.Muted, .7f));
         }
         foreach (var ping in _pings)
         {
+            if (!InFront(Ground(ping.Point))) continue;
             // Two rings pulse outward from the marked ground while the marker fades.
             var age = (float)(Now - ping.Placed); var fade = 1 - age / (float)PingSeconds; var at = ScreenPoint(ping.Point);
             for (var ring = 0; ring < 2; ring++)
@@ -1667,38 +1696,41 @@ public partial class CombatViewport : Control
         {
             var friendly = unit.Side == CombatSide.Friendly;
             if (!Shown(unit)) continue;
-            var at = ScreenPoint(unit.Position);
+            var ground = Ground(unit.Position);
             var color = MechModel.TeamColor(unit.Side, unit.Lance);
             var baseRadius = _models[unit.Id].Scale.X * .95f;
-            DrawPolyline(Enumerable.Range(0, 49).Select(segment => ScreenPoint(unit.Position
-                + Vector2.FromAngle(segment * Mathf.Tau / 48) * baseRadius, .45f)).ToArray(), new Color(color, .7f), 1, true);
+            DrawWorldCircle(unit.Position, baseRadius, .45f, 48, new Color(color, .7f), 1);
             if (!unit.Active) color = Ui.Muted;
             if (Selection.Contains(unit.Id))
             {
-                DrawArc(at, Math.Max(10, 17.25f * CombatRules.BodyScale * Size.Y / Camera.Size), 0, Mathf.Tau, 32, Ui.Gold, 2, true);
-                DrawCircle(at, 3, Ui.Gold);
+                const float ring = 17.25f * CombatRules.BodyScale;
+                // Seen from the shoulder the ring lies on the ground; overhead it keeps its shape and a least size on screen.
+                if (ShoulderMech is not null) DrawWorldCircle(unit.Position, ring, .45f, 48, Ui.Gold, 2);
+                else DrawArc(ScreenPoint(unit.Position), Math.Max(10, ring * Size.Y / Camera.Size), 0, Mathf.Tau, 32, Ui.Gold, 2, true);
+                Dot(ground, 3, Ui.Gold);
                 var to = unit.Order == CombatOrder.Move ? unit.Destination : unit.Order == CombatOrder.Follow && unit.FollowTarget is { } leader
                     ? Simulation.Unit(leader).Position : unit.AttackTarget is { } id
                     && Simulation.Contacts(unit.Side).TryGetValue(id, out var contact) ? contact.LastKnownPosition : unit.Position;
-                if (to.DistanceTo(unit.Position) > 12) { var end = ScreenPoint(to); DrawLine(at, end, new Color(Ui.Gold, .65f), 1, true); DrawArc(end, 5, 0, Mathf.Tau, 16, Ui.Gold); }
+                if (to.DistanceTo(unit.Position) > 12) { DrawWorldLine(ground, Ground(to), new Color(Ui.Gold, .65f), 1); Ring(Ground(to), 5, Ui.Gold); }
                 // Queued orders carry the line on from point to point.
-                var leg = ScreenPoint(to);
+                var leg = Ground(to);
                 foreach (var stop in QueuedPoints(unit))
                 {
-                    var end = ScreenPoint(stop);
-                    DrawLine(leg, end, new Color(Ui.Gold, .4f), 1, true); DrawArc(end, 4, 0, Mathf.Tau, 16, new Color(Ui.Gold, .7f));
+                    var end = Ground(stop);
+                    DrawWorldLine(leg, end, new Color(Ui.Gold, .4f), 1); Ring(end, 4, new Color(Ui.Gold, .7f));
                     leg = end;
                 }
-                if (unit.Airborne) DrawArc(ScreenPoint(unit.JumpTo), 9, 0, Mathf.Tau, 24, new Color("ffb36b"), 2, true);
+                if (unit.Airborne) Ring(Ground(unit.JumpTo), 9, new Color("ffb36b"), 2, true);
                 if (unit.PriorityTarget is { } priority && Simulation.Contacts(unit.Side).TryGetValue(priority, out var preferred))
-                    DrawArc(ScreenPoint(preferred.LastKnownPosition), 16, 0, Mathf.Tau, 24, Ui.Gold, 1, true);
+                    Ring(Ground(preferred.LastKnownPosition), 16, Ui.Gold, 1, true);
             }
-            var forward = ScreenPoint(unit.Position + unit.Facing * 22.5f * CombatRules.BodyScale);
-            DrawLine(at, forward, color, 2, true);
-            var torso = ScreenPoint(unit.Position + unit.TorsoFacing * 31.5f * CombatRules.BodyScale);
-            DrawLine(at, torso, Ui.Gold, 2, true);
-            DrawCircle(torso, 2.5f, Ui.Gold);
-            var label = ScreenPoint(unit.Position, _models[unit.Id].Height + 4.5f * CombatRules.BodyScale);
+            DrawWorldLine(ground, Ground(unit.Position + unit.Facing * 22.5f * CombatRules.BodyScale), color, 2);
+            var torso = Ground(unit.Position + unit.TorsoFacing * 31.5f * CombatRules.BodyScale);
+            DrawWorldLine(ground, torso, Ui.Gold, 2);
+            Dot(torso, 2.5f, Ui.Gold);
+            var over = Ground(unit.Position, _models[unit.Id].Height + 4.5f * CombatRules.BodyScale);
+            if (!InFront(over)) continue;
+            var label = Unproject(over);
             // Friendlies show only their callsign over a heat bar; enemies show their chassis.
             var text = friendly ? unit.Warrior.Callsign
                 : InspectedEnemy == unit.Id && Simulation.DetailsVisible(CombatSide.Friendly, unit.Id) ? unit.Spec.DisplayName : unit.Spec.Chassis;
@@ -1726,8 +1758,10 @@ public partial class CombatViewport : Control
             }
         }
         DrawJumpTargeting();
+        DrawSightLines();
         foreach (var contact in Simulation.Contacts(CombatSide.Friendly).Values.Where(item => !item.Detected))
         {
+            if (!InFront(Ground(contact.LastKnownPosition))) continue;
             var at = ScreenPoint(contact.LastKnownPosition);
             DrawArc(at, 10, 0, Mathf.Tau, 16, Ui.Muted, 1, true);
             DrawString(font, at + new Vector2(13, 4), $"? Last seen {Math.Max(0, Simulation.Elapsed - contact.LastSeenAt):0}s", HorizontalAlignment.Left, -1, 12, Ui.Muted);
@@ -1735,8 +1769,8 @@ public partial class CombatViewport : Control
         var rangeIndex = 0;
         foreach (var (friendly, enemy, distance) in HoverRanges)
         {
-            var from = ScreenPoint(friendly.Position, BattlefieldTerrain.EyeHeight);
-            var to = ScreenPoint(enemy.Position, BattlefieldTerrain.EyeHeight);
+            if (ScreenLine(Ground(friendly.Position, BattlefieldTerrain.EyeHeight), Ground(enemy.Position, BattlefieldTerrain.EyeHeight)) is not { } line) continue;
+            var (from, to) = line;
             var color = new Color("9cdae3");
             DrawDashedLine(from, to, new Color(color, .9f), 2, 7, true);
             var label = (from + to) / 2 + new Vector2(6, -6 - rangeIndex++ * 16);
@@ -1759,13 +1793,16 @@ public partial class CombatViewport : Control
             }
             if (effect.Shell is not null || effect.Salvo is not null || effect.Ppc || effect.Rounds is not null) continue;
             var color = new Color(shot.Hit ? Ui.Gold : Ui.Muted, 1 - age / ShotLife);
-            DrawLine(Unproject(from), Unproject(to), color, 1, true);
+            DrawWorldLine(from, to, color, 1);
             if (shot.Hit) ImpactRing(to, age, Ui.Gold);
         }
+        void Dot(Vector3 at, float radius, Color color) { if (InFront(at)) DrawCircle(Unproject(at), radius, color); }
+        void Ring(Vector3 at, float radius, Color color, float width = -1, bool smooth = false)
+        { if (InFront(at)) DrawArc(Unproject(at), radius, 0, Mathf.Tau, 24, color, width, smooth); }
         void ImpactRing(Vector3 at, float age, Color color)
         {
             var fade = 1 - age / ShotLife;
-            if (age >= 0 && fade > 0) DrawArc(Unproject(at), (1 - fade) * 14 + 3, 0, Mathf.Tau, 16, new Color(color, fade), 2, true);
+            if (age >= 0 && fade > 0 && InFront(at)) DrawArc(Unproject(at), (1 - fade) * 14 + 3, 0, Mathf.Tau, 16, new Color(color, fade), 2, true);
         }
         if (_selecting && _dragStart.DistanceTo(_dragEnd) > 5)
         { var rect = new Rect2(_dragStart, _dragEnd - _dragStart).Abs(); DrawRect(rect, new Color(Ui.Gold, .12f)); DrawRect(rect, Ui.Gold, false); }

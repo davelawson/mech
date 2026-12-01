@@ -1241,7 +1241,8 @@ public partial class CombatScreen : Control
             Key.F => () => Send(new FiringCommand([.. _selected], FiringMode.FireAtWill)),
             Key.J => ToggleJump,
             Key.R => CycleRangeOverlay,
-            Key.V => () => PingRequested?.Invoke(Battlefield.GroundPoint(Battlefield.GetLocalMousePosition())),
+            Key.T => Battlefield.CycleShoulderView,
+            Key.V => () => { if (Battlefield.GroundUnder(Battlefield.GetLocalMousePosition()) is { } point) PingRequested?.Invoke(point); },
             _ => null
         };
         if (order is not null) { order(); return true; }

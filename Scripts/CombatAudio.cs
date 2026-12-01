@@ -21,15 +21,15 @@ internal sealed class CombatAudio(Func<SoundPlayer?> sound, Node3D world)
         _jets.Clear();
     }
 
-    /// <summary>The ear hangs above the camera's ground focus, higher as the view zooms out, facing as the camera does.</summary>
-    public void Listen(Camera3D camera, Vector3 focus)
+    /// <summary>Places the ear, facing as the camera does.</summary>
+    public void Listen(Basis facing, Vector3 ear)
     {
         if (_listener is null)
         {
             _listener = new AudioListener3D(); world.AddChild(_listener);
             _listener.MakeCurrent();
         }
-        _listener.GlobalTransform = new Transform3D(camera.GlobalBasis, focus + Vector3.Up * camera.Size * .4f);
+        _listener.GlobalTransform = new Transform3D(facing, ear);
     }
 
     public static Cue FireCue(WeaponKind kind) => kind switch

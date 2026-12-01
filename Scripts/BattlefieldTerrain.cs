@@ -642,23 +642,36 @@ public sealed partial class BattlefieldTerrain
         return enter <= exit;
     }
     /// <summary>Sight between eyes raised this far above the ground at each end, as a jumping mech's are.</summary>
-    public bool ClearSight(Vector2 from, Vector2 to, float fromLift = 0, float toLift = 0)
+    public bool ClearSight(Vector2 from, Vector2 to, float fromLift = 0, float toLift = 0) =>
+        SightObstruction(from, to, fromLift, toLift, nearest: false) is null;
+    /// <summary>How far along <see cref="ClearSight"/> the first obstruction stands, 0–1, or null when sight is clear.</summary>
+    public float? SightBlockedAt(Vector2 from, Vector2 to, float fromLift = 0, float toLift = 0) =>
+        SightObstruction(from, to, fromLift, toLift, nearest: true);
+    /// <param name="nearest">Finds the obstruction nearest <paramref name="from"/> rather than the first one met.</param>
+    private float? SightObstruction(Vector2 from, Vector2 to, float fromLift, float toLift, bool nearest)
     {
-        if (_flat) return true;
+        if (_flat) return null;
+        float? obstruction = null;
         var startHeight = HeightAt(from) + EyeHeight + fromLift; var endHeight = HeightAt(to) + EyeHeight + toLift;
         foreach (var solid in _solids)
         {
             if (!SegmentSolid(from, to, solid, out var enter, out var exit)) continue;
             var low = Mathf.Lerp(startHeight, endHeight, enter); var high = Mathf.Lerp(startHeight, endHeight, exit);
-            if (Math.Min(low, high) <= solid.Top && Math.Max(low, high) >= solid.Bottom) return false;
+            if (Math.Min(low, high) > solid.Top || Math.Max(low, high) < solid.Bottom) continue;
+            // The line may pass over the edge and come down through the top, or rise through the bottom.
+            var reach = low > solid.Top ? (low - solid.Top) / (low - high) : low < solid.Bottom ? (solid.Bottom - low) / (high - low) : 0;
+            var at = Mathf.Lerp(enter, exit, reach);
+            if (!nearest) return at;
+            obstruction = Math.Min(obstruction ?? 1, at);
         }
         var steps = Math.Max(1, (int)MathF.Ceiling(from.DistanceTo(to) / 6));
         for (var i = 1; i < steps; i++)
         {
             var t = i / (float)steps;
-            if (HeightAt(from.Lerp(to, t)) >= Mathf.Lerp(startHeight, endHeight, t)) return false;
+            if (t >= obstruction) break;
+            if (HeightAt(from.Lerp(to, t)) >= Mathf.Lerp(startHeight, endHeight, t)) return t;
         }
-        return true;
+        return obstruction;
     }
     /// <summary>Nearest rock or building along a normalized ray.</summary>
     public float? SolidRayDistance(Vector3 origin, Vector3 direction, float maximum)

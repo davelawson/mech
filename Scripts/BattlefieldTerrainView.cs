@@ -68,11 +68,15 @@ public static class BattlefieldTerrainView
     private const string StarSkyShader = """
         shader_type sky;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        // The battlefield camera is orthographic, so every pixel shares one eye direction: place stars on the screen.
+        uniform bool perspective = false;
         void sky()
         {
-            vec2 cell = floor(SCREEN_UV * vec2(480.0, 300.0));
+            // The overhead camera is orthographic, so every pixel shares one eye direction: place stars on the screen.
+            // The shoulder view's perspective camera fixes them in the sky, above the horizon.
+            vec2 cell = floor(perspective ? vec2(atan(EYEDIR.x, EYEDIR.z) * 200.0, asin(clamp(EYEDIR.y, -1.0, 1.0)) * 300.0)
+                : SCREEN_UV * vec2(480.0, 300.0));
             float star = step(0.9965, hash(cell)) * hash(cell + 3.1);
+            if (perspective) star *= step(0.0, EYEDIR.y);
             COLOR = vec3(0.004, 0.006, 0.012) + vec3(star * 1.4);
         }
         """;
@@ -131,6 +135,10 @@ public static class BattlefieldTerrainView
         };
         return (sun, environment);
     }
+
+    /// <summary>Draws a star sky for a perspective camera, or for the orthographic overhead one. Other skies serve both.</summary>
+    public static void SetPerspectiveSky(Godot.Environment? environment, bool perspective) =>
+        (environment?.Sky?.SkyMaterial as ShaderMaterial)?.SetShaderParameter("perspective", perspective);
 
     private static MeshInstance3D Ground(BattlefieldTerrain terrain, Palette palette)
     {

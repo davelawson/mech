@@ -86,6 +86,8 @@ public partial class CombatControlsPanel : PanelContainer
             ("WASD / arrows / middle-drag", "Pan (hold Shift for 5× speed)"),
             ("Wheel", "Zoom (scrolls a panel under the cursor)"),
             ("Right-drag, Q/E, Shift+middle-drag", "Rotate"),
+            ("T", "Shoulder view: look over the next selected mech's shoulder, then back overhead. Lines to detected enemies show "
+                + "which sight lines are clear (green) or stopped by terrain (red, with a cross). Moving the camera returns overhead."),
             ("Backtick (`)", "Frame the selection"),
             ("Home", "Arena overview"));
         Section("PANELS",

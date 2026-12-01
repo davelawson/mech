@@ -254,7 +254,8 @@ public partial class SmokeTests
         await Exchange(() => sam.Battle!.FastPicks.Contains(0), "the leader's 4x pick reaches the other player", client: sam);
         sam.Send(new TimeScaleCommand(CombatSimulation.FastTimeScale));
         await Exchange(() => battle.TimeScale == 4 && sam.Battle!.TimeScale == 4, "the battle runs at 4x once both players pick it", client: sam);
-        await Frames();
+        // The time buttons refresh every tenth of a second.
+        await Delay(.15);
         Check(!tactical.FastForwardFlashing && tactical.FastForwardButton.TooltipText.Contains("Selected by Sam"),
             "a fast-forwarding battle's button stops flashing and names the other player");
         await PressKey(Key.Comma);

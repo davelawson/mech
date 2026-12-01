@@ -80,6 +80,7 @@ Right clicking shouldn't go back
 ### Balance
 - Give weapons their own maximum-range penalties instead of the shared +4, with some suffering much less at long range than others (i.e. lasers, LRMs).
 - Weapons fire at any chance above zero. If mechs waste heat or ammunition on hopeless shots, add a minimum chance.
+- Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.
 
 ### Main Tactical View
 - improved the mech details panel for selections
@@ -95,7 +96,6 @@ Right clicking shouldn't go back
 - enemy pilots should tend to be better in bigger mechs
 - enhanced cooling while in water
 - Withdrawing during the three-second wind-down of a won battle still fails the mission.
-- add a key that anchors the camera to a specific mech and shows a sort of 3rd person over the shoulder view for LOS visualization
 - add a rolling window for evasiveness
 - add an evasiveness indicator in the 3d view
 - add an evasiveness indicator in the mech details with tooltips
@@ -103,6 +103,9 @@ Right clicking shouldn't go back
 - A fled enemy's "? Last seen" marker stays on the battlefield for the rest of the battle; remove it once the mech has fled.
 - Backtick with nothing selected still fits the view to mechs that have left the battlefield.
 - Allow removing a single queued order, and queuing jumps.
+- Shoulder view: show on each sight line whether the enemy is in weapon range and firing arc, and the distance.
+- Shoulder view: trees and other mechs can block the camera; fade whatever stands between it and the followed mech.
+- Shoulder view: with a rock or wall right behind the mech, the camera rises over it and loses it from the picture.
 
 ### Mech Details Panel
 - The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.
@@ -132,6 +135,5 @@ Right clicking shouldn't go back
 
 ## Testing
 - The missions check `a patrol whose opposition is not grouped by leg is rejected` sometimes passes by chance, since it builds the patrol from a randomly generated offer; seed it
-- The multiplayer check `a fast-forwarding battle's button stops flashing and names the other player` fails about half of runs, even run alone; likely because it waits only a few frames while the time panel refreshes every 0.1 s. Make it robust to timing
 - The combat-ui check `claiming settles the mission and the whole mech joins the reserves` failed once in several runs; find out why and make it robust
 - The `combat-ui` check "model-only contact accepts an actual mouse priority target" fails intermittently.

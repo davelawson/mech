@@ -129,6 +129,7 @@ public partial class CombatViewport
     {
         if (_maskViewport.Size != _viewport.Size) _maskViewport.Size = _viewport.Size;
         _maskCamera.GlobalTransform = Camera.GlobalTransform;
+        _maskCamera.Projection = Camera.Projection; _maskCamera.Fov = Camera.Fov;
         _maskCamera.Size = Camera.Size; _maskCamera.Near = Camera.Near; _maskCamera.Far = Camera.Far;
         _outlineMaterial.SetShaderParameter("far_plane", Camera.Far);
         _outlineMaterial.SetShaderParameter("hovered", HoveredMech is { } id && _models.TryGetValue(id, out var model) ? model.SilhouetteId : 0);

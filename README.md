@@ -114,6 +114,7 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | Right-drag, Q/E, Shift+middle-drag | Rotate |
 | Home | Arena overview |
 | Backtick (`` ` ``) | Reset camera and frame the selection |
+| T | Shoulder view of each selected mech in turn, with sight lines to detected enemies, then back to the overhead camera |
 | Shift+backtick (~) | Toggle the battle log |
 | ? (Shift+/) | Show or hide the controls panel (the battle keeps running) |
 | Hover a detected enemy | Show range lines from selected friendlies |

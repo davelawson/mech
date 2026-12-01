@@ -45,10 +45,11 @@ public partial class SmokeTests : Node
         new("finance", Setup.Menu, TestCampaignUi),
         new("combat-layout", Setup.None, TestCombatLayouts, InFullRun: false),
         new("shot-effects", Setup.Drafted, TestShotEffects, InFullRun: false),
+        new("shoulder-view", Setup.Drafted, TestShoulderView, InFullRun: false),
         new("combat-ui", Setup.Drafted, async () =>
         {
             await TestCombatLayouts(); await TestBattlefieldPicking(); await TestBattlefieldOutline(); await TestDetectionOverlay(); await TestShotEffects();
-            await TestCombatUi(); await TestQuickLaunchUi(); await TestSalvageUi(); await TestCombatJumping(); await TestPatrolUi(); await TestTakeAndHoldUi(); await TestStressUi(); await TestUnitCardsUi(); await TestCombatHud();
+            await TestCombatUi(); await TestQuickLaunchUi(); await TestSalvageUi(); await TestCombatJumping(); await TestPatrolUi(); await TestTakeAndHoldUi(); await TestStressUi(); await TestUnitCardsUi(); await TestCombatHud(); await TestShoulderView();
         }),
         new("mech-visuals", Setup.None, async () =>
         {
