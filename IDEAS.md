@@ -4,6 +4,13 @@ This file serves as a repository for ideas that await implementation or further 
 ## Lobby
 Right click shouldn't go back a screen here.
 
+## Main Menu
+- Smaller updates: split the models into their own pack, separate the Linux pack from its executable, and download only files whose hash changed.
+- Check for a newer version at launch, so the button can read "Update available".
+- Show release notes in the Update dialog.
+- Update on Linux and macOS: install on both, and publish a macOS archive.
+- Refuse to install an update while a second copy of the game is running from the same folder.
+
 ## Strategy Layer
 ### Drafting Interface
 Right clicking shouldn't go back

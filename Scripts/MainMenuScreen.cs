@@ -12,6 +12,8 @@ public partial class MainMenuScreen : Control
     [Signal] public delegate void HostRequestedEventHandler();
     [Signal] public delegate void JoinRequestedEventHandler();
     [Signal] public delegate void AudioRequestedEventHandler();
+    [Signal] public delegate void UpdateRequestedEventHandler();
+    public Button UpdateButton { get; private set; } = null!;
     public Button AudioButton { get; private set; } = null!;
     public Button HostButton { get; private set; } = null!;
     public Button JoinButton { get; private set; } = null!;
@@ -29,7 +31,7 @@ public partial class MainMenuScreen : Control
         background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(background);
         _menu = new VBoxContainer();
-        _menu.AddThemeConstantOverride("separation", 20);
+        _menu.AddThemeConstantOverride("separation", 16);
         AddChild(_menu);
         var title = Ui.Label(_menu, "M E C H", 48, Ui.Gold);
         title.HorizontalAlignment = HorizontalAlignment.Center;
@@ -49,9 +51,11 @@ public partial class MainMenuScreen : Control
         JoinButton.Pressed += () => EmitSignal(SignalName.JoinRequested);
         AudioButton = Ui.Button(_menu, "Audio");
         AudioButton.Pressed += () => EmitSignal(SignalName.AudioRequested);
+        UpdateButton = Ui.Button(_menu, "Update");
+        UpdateButton.Pressed += () => EmitSignal(SignalName.UpdateRequested);
         QuitButton = Ui.Button(_menu, "Quit");
         QuitButton.Pressed += () => EmitSignal(SignalName.QuitRequested);
-        foreach (var button in new[] { ResumeButton, NewButton, LoadButton, HostButton, JoinButton, AudioButton, QuitButton }) button.CustomMinimumSize = new Vector2(0, 48);
+        foreach (var button in new[] { ResumeButton, NewButton, LoadButton, HostButton, JoinButton, AudioButton, UpdateButton, QuitButton }) button.CustomMinimumSize = new Vector2(0, 48);
         Resized += Layout;
         Layout();
     }

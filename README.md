@@ -24,7 +24,7 @@ export GODOT_BIN="$HOME/tools/Godot_v4.7.2-stable_mono_linux_x86_64/Godot_v4.7.2
 
 The script verifies the Godot version, builds C#, and imports assets before running. It also discovers the tools installed for this rewrite under `~/.local/share/mech-tools/`, without changing your existing Godot or shell configuration. Personal editor setup is left to you.
 
-All artwork and the stock mech catalog are packaged locally. Running the game requires no network connection or separate .NET installation. The map source link optionally opens the original PDF in the system browser.
+All artwork and the stock mech catalog are packaged locally. Running the game requires no network connection or separate .NET installation; only **Update** on the main menu contacts a server, when clicked. The map source link optionally opens the original PDF in the system browser.
 
 Co-op games connect directly to the leader's computer on UDP port 24525 (changeable in the lobby). On a local network nothing else is needed. Over the internet, the game asks the leader's router to forward that port over UPnP; if the router does not, the leader forwards it by hand. The host menu shows the leader's internet address when the router supports UPnP, along with their local-network address. Every player must run the same build.
 
@@ -39,6 +39,7 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | Escape | Return toward the office; in the office, open the main menu |
 | Header **Main menu** | Open the main menu |
 | **Audio** (main menu) | Set master, music, effects and interface volume, or mute all sound |
+| **Update** (main menu) | Check for a newer version; Windows builds download and install it, other builds open the download page |
 | **Initial draft** | |
 | Click candidate | Select it for that pool |
 | **…** | Inspect the full record without selecting |
@@ -131,7 +132,7 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 ./scripts/mech capture [group...]
 ```
 
-Tests are split into screen-sized groups (`menu`, `draft`, `office`, `map`, `roster`, `hangar`, `missions`, `finance`, `catalog`, `combat-sim`, `combat-ui`, `mech-visuals`, `multiplayer`, `layout`), plus `combat-layout`, a quick subset of `combat-ui` that the full run skips. With no group named, the full suite runs. Groups run in parallel processes (`MECH_TEST_JOBS`, default 4) with their logs in `TestResults/test-logs/`. `catalog` and `combat-sim` are unit tests only. See [testing](docs/testing.md) for what each group covers and when to run the full suite.
+Tests are split into screen-sized groups (`menu`, `draft`, `office`, `map`, `roster`, `hangar`, `missions`, `finance`, `catalog`, `combat-sim`, `combat-ui`, `mech-visuals`, `multiplayer`, `layout`, `update`), plus `combat-layout`, a quick subset of `combat-ui` that the full run skips. With no group named, the full suite runs. Groups run in parallel processes (`MECH_TEST_JOBS`, default 4) with their logs in `TestResults/test-logs/`. `catalog` and `combat-sim` are unit tests only. See [testing](docs/testing.md) for what each group covers and when to run the full suite.
 
 `unit` runs the engine-free model checks with `dotnet test --project Tests.Unit`, without Godot; CI runs it on every push. `test` runs the unit classes for the named groups too. `test` runs a C# headless Godot test scene with a nonzero exit code on failure. It checks all ten tactical acceptance scenarios, campaign isolation, deployment eligibility, simultaneous fire, location damage, shared detection, pursuit, targeting, AI, and actual combat controls, heat and climate, jumping, terrain and biomes, alongside star routing, system owners, travel, quarterly finances, saves, missions, reputation, Quick Launch and mission settlement, drafting, assignments, loadouts and market purchases, health, navigation and resizing, and co-op sessions played over ENet loopback. Tests use isolated temporary saves. `capture` runs the same checks with a graphical display and saves deployment, combat, damage reports, draft, rolodex, hangar, office, mission, map, menu, finance, and payment screenshots to `TestResults/`.
 
@@ -175,9 +176,20 @@ godot --path .
 # Show the version, or start the next feature set:
 ./scripts/mech version
 ./scripts/mech version feature
+# Once: make the key that signs updates. Then, for each release: publish the committed version.
+./scripts/mech publish-key
+./scripts/mech publish
 ```
 
 **Versions** read `0.<feature>.<build>`, such as `0.01.07`, and appear in each archive's name and on the main menu. `version.cfg` holds the feature and build numbers and a hash of the exported content; commit it with each export. Every export command first compares that hash with the current content: if anything an export is built from changed (anything but tests, docs, `scripts/` and Markdown), the build number rises by one; if not, the export keeps the last version, so Linux, Windows and macOS exports of the same content share a version. The feature number rises only through `./scripts/mech version feature`, which resets the build number; the next export is `0.<feature>.01`. The first number stays 0. Each export writes its version into `project.godot` (`config/version`), where the game reads it.
+
+**Publishing** puts the committed version on [GitHub Releases](https://github.com/davelawson/mech/releases), where the game's [Update](docs/design.md#updates-confirmed-december-1-2026) finds it. It needs `gh` (logged in), `openssl`, `zip` and `sha256sum`.
+
+1. Once, run `./scripts/mech publish-key` and choose a passphrase. It writes the private key to `~/.config/mech/update-key.pem` (outside the repository; back it up, because without it installed games cannot be updated except by hand) and the public key to `Scripts/UpdateKey.cs` (commit it).
+2. Run `./scripts/mech exports` to stamp the version, then commit and push `main`.
+3. Run `./scripts/mech publish`. It refuses unless the tree is clean, `HEAD` is the pushed `main`, the stamped version matches the content, and that version is not yet public. It exports Windows and Linux, signs the manifest (asking for the passphrase), uploads everything to a draft release tagged `v<version>`, and only then makes it public. A failed publish leaves at most a draft, which the next one replaces.
+
+A broken release is fixed by publishing a higher version: the game never installs an older one. Builds before the updater (0.01.04 and earlier) need one last download by hand. AI assistants publish only when asked.
 
 - **Windows 11 (Intel/AMD x64):** `Builds/Mech-windows-x64-<version>.zip`. Extract the entire archive to a folder, then launch `Mech.exe`. Keep `Mech.pck` and the `data_Mech_windows_x86_64` runtime directory beside the executable. The runtime is bundled, so players do not install .NET separately. This is an unsigned development build without an installer.
 - **Linux:** `Builds/Mech-linux-x64-<version>.tar.gz`. Extract the entire archive, then run `./Mech.x86_64`. Keep its `data_Mech_linuxbsd_x86_64` directory beside the executable; it contains the bundled .NET runtime and game assembly.
@@ -192,6 +204,8 @@ The Compatibility renderer supports the 2D command screens and the procedural 3D
 | Linux x64 | Verified | Verified |
 | Windows 11 x64 | Verified x64 executable, resource pack, bundled runtime, and ZIP integrity | Pending Windows environment |
 | macOS Apple Silicon and Intel | Verified Universal 2 bundle and both runtimes | Pending Mac hardware |
+
+The Windows updater is **unverified on real Windows**. Under Wine 11 (from Proton), a Windows export updated itself to another over a local server, and put the old version back when a file was locked. Wine lacks the key import behind the signature check, so that check was verified on Linux only. The first live trial is one version installed by hand and the next through Update.
 
 The native acceptance loop is: launch without a separately installed .NET runtime → open the wall map → pan/zoom with mouse and keyboard → resize the window → return to the office and reopen the map. Producing and inspecting a cross-platform export on Linux does not establish native runtime verification.
 

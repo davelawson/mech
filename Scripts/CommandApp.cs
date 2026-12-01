@@ -21,6 +21,11 @@ public partial class CommandApp : Control
     public CalendarPanel Calendar { get; private set; } = null!;
     public LobbyScreen Lobby { get; private set; } = null!;
     public AudioPanel AudioOptions { get; private set; } = null!;
+    public UpdatePanel Update { get; private set; } = null!;
+    /// <summary>What updates are checked against. Tests substitute a local server.</summary>
+    public Updater Updates { get; set; } = null!;
+    /// <summary>Exits so that the started new version can replace this one. Tests substitute a counter.</summary>
+    public Action QuitForUpdate { get; set; } = () => { };
     public SoundPlayer Sound { get; private set; } = null!;
     public AudioSettings AudioLevels { get; private set; } = new();
     /// <summary>Volume levels for this machine, outside any save.</summary>
@@ -121,6 +126,9 @@ public partial class CommandApp : Control
         Calendar = new CalendarPanel { Name = "Calendar" }; AddChild(Calendar);
         Lobby = new LobbyScreen { Name = "Lobby" }; AddChild(Lobby);
         AudioOptions = new AudioPanel { Name = "Audio" }; AddChild(AudioOptions);
+        QuitForUpdate = () => GetTree().Quit();
+        Updates ??= new Updater(UpdateBuild.Settings());
+        Update = new UpdatePanel { Name = "Update", Updater = Updates }; AddChild(Update);
         Dialog = new CampaignDialog { Name = "CampaignDialog" };
         AddChild(Dialog);
         Saves = new SaveBrowser { Name = "SaveSlots" }; AddChild(Saves);
@@ -138,6 +146,10 @@ public partial class CommandApp : Control
         AudioOptions.Changed += () => { AudioLevels.Apply(); AudioLevels.Save(ProjectSettings.GlobalizePath(SettingsPath)); };
         AudioOptions.Closed += CloseAudio;
         MainMenu.ResumeRequested += ResumeCampaign;
+        MainMenu.UpdateRequested += ShowUpdate;
+        Update.Closed += CloseUpdate;
+        Update.RestartRequested += RestartToUpdate;
+        Update.ReadyToExit += () => QuitForUpdate();
         MainMenu.HostRequested += () => ConfirmUnsaved("Host a co-op campaign?", "Continue", ShowHostLobby);
         MainMenu.JoinRequested += () => ConfirmUnsaved("Join a co-op campaign?", "Continue", ShowJoinLobby);
         Lobby.HostRequested += (name, port, players, resume, scenario) =>
@@ -211,6 +223,7 @@ public partial class CommandApp : Control
         Layout();
         RefreshCampaign();
         ShowMainMenu();
+        FinishUpdate();
     }
 
     private void Layout()
@@ -242,6 +255,7 @@ public partial class CommandApp : Control
         Navigation.Register(CommandScreen.Saves, Saves, null, true, () => Saves.FocusTarget, CloseSaves);
         Navigation.Register(CommandScreen.SaveDialog, SaveDialog, null, true, () => SaveDialog.NameInput ?? DialogFocus(SaveDialog), SaveDialog.RequestBack);
         Navigation.Register(CommandScreen.Audio, AudioOptions, null, true, () => AudioOptions.MasterSlider, CloseAudio);
+        Navigation.Register(CommandScreen.Update, Update, null, true, () => Update.Buttons.FirstOrDefault(), Update.RequestBack);
         Navigation.Register(CommandScreen.UnsavedDialog, UnsavedDialog, null, true, () => DialogFocus(UnsavedDialog), UnsavedDialog.RequestBack);
     }
 
@@ -264,6 +278,9 @@ public partial class CommandApp : Control
     {
         MainMenu.LoadButton.Disabled = !SoloSaves.Any();
         MainMenu.HostButton.Visible = MainMenu.JoinButton.Visible = !InSession;
+        // A large download would compete with the game's own traffic, and restarting ends the game for everyone.
+        MainMenu.UpdateButton.Disabled = InSession;
+        MainMenu.UpdateButton.TooltipText = InSession ? "Not available during a co-op game." : "";
         Navigation.ShowMainMenu(!State.RequiresDraft && !State.Bankrupt && !Navigation.Contains(CommandScreen.Tactical));
         MainMenu.ResumeButton.Visible = Navigation.CanResume;
         Navigation.RestoreFocus();
@@ -280,11 +297,47 @@ public partial class CommandApp : Control
 
     private void CloseAudio() => Navigation.Close(CommandScreen.Audio);
 
+    /// <summary>Checks for a newer version; a Windows build then downloads it and offers to restart into it.</summary>
+    public void ShowUpdate()
+    {
+        if (Navigation.CurrentScreen != CommandScreen.MainMenu || InSession) return;
+        Update.Begin();
+        Navigation.Push(CommandScreen.Update, MainMenu.UpdateButton);
+    }
+
+    private void CloseUpdate() => Navigation.Close(CommandScreen.Update);
+
+    /// <summary>Keeping unsaved changes returns to the menu; the prepared update stays on disk.</summary>
+    private void RestartToUpdate()
+    {
+        CloseUpdate();
+        ConfirmUnsaved("Restart to update?", "Restart Without Saving", () =>
+        {
+            Navigation.Push(CommandScreen.Update, MainMenu.UpdateButton);
+            Update.StartInstall();
+        });
+    }
+
+    /// <summary>At startup, clears away a finished update's files, or says why the last one was undone.</summary>
+    public void FinishUpdate()
+    {
+        if (Updates.Settings.Install is not { } install) return;
+        var folder = new UpdateFolder(install);
+        if (!System.IO.Directory.Exists(folder.Root)) return;
+        if (folder.TakeFailure() is { } message)
+        {
+            Update.ShowInstallFailure(message);
+            Navigation.Push(CommandScreen.Update, MainMenu.UpdateButton);
+        }
+        var current = Updates.Settings.Current;
+        Updates.Cleanup = Task.Run(() => folder.CleanUp(current, TimeSpan.FromSeconds(30)));
+    }
+
     /// <summary>Menu screens, the strategic company, and a battle in progress each have their own track.</summary>
     private MusicContext CurrentMusic() => Navigation.CurrentScreen switch
     {
         _ when Navigation.Contains(CommandScreen.Tactical) && Tactical.Simulation is { Outcome: CombatOutcome.Ongoing } => MusicContext.Combat,
-        CommandScreen.MainMenu or CommandScreen.Audio or CommandScreen.Lobby or CommandScreen.Draft => MusicContext.Menu,
+        CommandScreen.MainMenu or CommandScreen.Audio or CommandScreen.Update or CommandScreen.Lobby or CommandScreen.Draft => MusicContext.Menu,
         _ when Navigation.Contains(CommandScreen.MainMenu) => MusicContext.Menu,
         _ => MusicContext.Strategy
     };

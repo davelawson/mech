@@ -56,6 +56,11 @@ public partial class SmokeTests : Node
             await TestMechVisuals(); await TestChassisVisuals(); await TestAdditionalChassis(); await TestFinalChassis(); await TestAdditionalBatch(); await TestWeaponMounts(); await TestJumpVisuals(); await TestStandUpVisuals(); await TestRunningGaits();
         }),
         new("layout", Setup.Drafted, TestResizing),
+        new("update", Setup.Menu, async () =>
+        {
+            await TestUpdateUi();
+            await StopApp(); await StartApp(false); await TestUpdateInSession();
+        }),
         new("audio", Setup.Menu, async () => { await TestAudioUi(); await TestCombatAudio(); }),
         new("multiplayer", Setup.Menu, async () =>
         {

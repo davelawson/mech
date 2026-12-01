@@ -10,7 +10,7 @@
 
 # First interface slice
 
-- Open at a main menu with New Company, Load Game, and Quit, and the build version under the title (exported builds only; see README.md). New companies enter a painted captain’s office aboard a worn mercenary DropShip.
+- Open at a main menu with New Company, Load Game, [Update](#updates-confirmed-december-1-2026) and Quit, and the build version under the title (exported builds only; see README.md). New companies enter a painted captain’s office aboard a worn mercenary DropShip.
 - Standalone Windows 11 x64, Linux x64, and macOS (Apple Silicon and Intel) applications are the initial targets, built with Godot and C#. Resizing keeps the complete office image and its hotspots aligned. Strategic screens have no header bar; the date shows on the office calendar and the current location on a strip along the bottom of the wall chart.
 - Every office hotspot (wall chart, calendar, safe, filing cabinet, rolodex, phone, hangar porthole and jacket) responds only within a polygon traced around its painted object, and hover or keyboard focus outlines that shape in gold. The jacket on the wall opens the main menu.
 - Sound: every button and hotspot ticks on hover and clicks when pressed. Committing actions confirm, and back actions (including right-click and Escape) sound a back tone. Menu, strategic screens and battles each have their own looping music track, crossfaded on change. Main menu **Audio** sets Master, Music, Effects and Interface volume and a mute, saved per machine outside every save. See [audio](audio.md).
@@ -133,6 +133,19 @@ The user confirmed shared understanding of this design on October 24, 2026. The 
 - Tune prices, salaries, future detailed overhead, repair costs and durations, travel fares, and contract rewards. The current slice fixes starting cash at 2,500,000 C-bills (500,000 when just starting out), the quarterly charge at 100,000 C-bills and salaries at 5,000 C-bills a quarter per skill point.
 - Author route data, market inventory, mission templates, and outcome examples. The first draft configuration is authored in the roster slice.
 
+
+## Updates (confirmed December 1, 2026)
+
+Main menu **Update** checks for a newer version, and a Windows build installs it. It is on the menu of every build, and disabled during a co-op game, because a large download would compete with the game's traffic. Nothing is asked of any server until it is clicked.
+
+- **Check.** The latest GitHub release's `update.json` holds the version and the Windows archive's name, size and SHA-256 hash, signed with ECDSA P-256. A manifest not signed by the key whose public half is in `Scripts/UpdateKey.cs` is ignored. Only a higher version counts, compared by number; there is one release channel and no going back to an older version.
+- **Builds that cannot install.** Linux and development builds say the newer version's number and offer **Open download page**. macOS says the version is *not yet for macOS*. A Windows build that is not laid out as its archive (a renamed `Mech.exe`, say) counts as one of these.
+- **Download.** A Windows build downloads the whole archive at once into `update` in its own folder, showing the versions, the progress and the size, over the main menu, with **Cancel**. First the folder must be writable and its drive have 2.5 times the archive free; nothing asks for administrator rights. An interrupted download continues the next time while that version is still the latest, and is discarded otherwise. Silence for 30 s counts as interrupted. A download whose hash is wrong is deleted.
+- **Restart.** The verified archive is unpacked, and the player chooses **Restart now** or **Cancel**; after Cancel the next Update goes straight back to this choice unless a newer version has appeared. Restart now first asks about unsaved changes; keeping them returns to the menu. Then the unpacked new `Mech.exe` starts without a window, and the game exits only once it says it is running. If it does not within 20 s it is stopped, and the game stays open with an error.
+- **Install.** The new version waits up to 60 s for the old one to exit, copies itself, moves `Mech.exe`, `Mech.pck` and `data_Mech_windows_x86_64` to `update/backup`, moves the copies in, and starts the installed game. Other files in the folder are left alone. The started version deletes the `update` folder; if files are still in use, the next start does.
+- **Failure.** If any step of the install fails, the old files are put back and the old version starts and says why. Every failure message names the log (`update.log` in the per-user data folder) and, except on macOS, offers **Open download page**. An install cut off midway leaves the backup and a `README.txt` explaining how to restore it in `update`.
+
+A development build takes another release address from `-- --update-url=<address>`; exported builds ignore it.
 
 ## Roster and initial draft interface (confirmed October 24, 2026)
 

@@ -53,6 +53,29 @@ if [[ "${1:-}" == version ]]; then
   exit 0
 fi
 
+# The key that signs updates. The private half stays on the publisher's machine, encrypted; the public half is in the game.
+update_key="${MECH_UPDATE_KEY:-$HOME/.config/mech/update-key.pem}"
+update_key_source=Scripts/UpdateKey.cs
+if [[ "${1:-}" == publish-key ]]; then
+  if [[ -e "$update_key" ]]; then echo "$update_key already exists. Games already released only trust the key they were built with." >&2; exit 1; fi
+  if grep -q 'BEGIN PUBLIC KEY' "$update_key_source"; then echo "$update_key_source already holds a public key; restore its private half to $update_key." >&2; exit 1; fi
+  mkdir -p "$(dirname "$update_key")"
+  echo 'Choose a passphrase; it is asked for each time an update is published.'
+  (umask 077; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -aes-256-cbc -out "$update_key.new")
+  echo 'Once more, to read the public key:'
+  public="$(openssl pkey -in "$update_key.new" -pubout)"
+  mv "$update_key.new" "$update_key"
+  {
+    printf '%s\n' 'namespace Mech;' '' \
+      '/// <summary>The public half of the key that signs updates, written by <c>scripts/mech publish-key</c>.</summary>' \
+      'internal static class UpdateKey' '{' '    public const string Public = """'
+    printf '%s\n' "$public" | sed 's/^/        /'
+    printf '%s\n' '        """;' '}'
+  } > "$update_key_source"
+  echo "Wrote $update_key (back it up) and $update_key_source (commit it)."
+  exit 0
+fi
+
 # Engine-free unit tests need only dotnet. See docs/testing.md.
 if [[ "${1:-}" == unit ]]; then shift; exec dotnet test --project Tests.Unit "$@"; fi
 
@@ -109,6 +132,50 @@ export_windows() {
   (cd Builds/Windows && zip -q -r "$archive" .)
 }
 
+# The signed manifest the game's Update reads: a base64 payload and its signature in one file. See docs/design.md.
+write_manifest() {
+  local archive="$1" out="$2" work; work="$(mktemp -d)"
+  printf '{"format":1,"version":"%s","windows":{"file":"%s","size":%s,"sha256":"%s"}}' "$version" "$(basename "$archive")" \
+    "$(wc -c < "$archive" | tr -d ' ')" "$(sha256sum < "$archive" | cut -d' ' -f1)" > "$work/payload"
+  sed -n '/BEGIN PUBLIC KEY/,/END PUBLIC KEY/p' "$update_key_source" | sed 's/^ *//' > "$work/public.pem"
+  if ! openssl dgst -sha256 -sign "$update_key" -out "$work/signature" "$work/payload" \
+    || ! openssl dgst -sha256 -verify "$work/public.pem" -signature "$work/signature" "$work/payload" >/dev/null; then
+    rm -rf "$work"; echo "The manifest was not signed by the key in $update_key_source." >&2; return 1
+  fi
+  printf '{"payload":"%s","signature":"%s"}\n' "$(base64 < "$work/payload" | tr -d '\n')" "$(base64 < "$work/signature" | tr -d '\n')" > "$out"
+  rm -rf "$work"
+}
+# Publishes the committed version to GitHub Releases, where players' Update finds it. Nothing is public until every file is uploaded.
+publish() {
+  local problem='' tool file tag state
+  for tool in gh openssl zip sha256sum; do command -v "$tool" >/dev/null 2>&1 || { echo "Install $tool to publish." >&2; return 1; }; done
+  version="$(format_version)"; tag="v$version"
+  git fetch -q origin main
+  if [[ -n "$(git status --porcelain)" ]]; then problem='The working tree has uncommitted changes.'
+  elif [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then problem='HEAD is not the pushed main branch.'
+  elif [[ "$(content_hash)" != "$(version_key content)" ]] || ! grep -qx "config/version=\"$version\"" project.godot; then
+    problem='The game changed since its version was stamped. Run scripts/mech exports, then commit and push.'
+  elif ! grep -q 'BEGIN PUBLIC KEY' "$update_key_source"; then problem="$update_key_source holds no public key. Run scripts/mech publish-key."
+  elif [[ ! -f "$update_key" ]]; then problem="The signing key is not at $update_key."
+  fi
+  if [[ -n "$problem" ]]; then echo "$problem" >&2; return 1; fi
+  # A draft left by a failed publish is replaced; a public release never is.
+  state="$(gh release list --limit 200 --json tagName,isDraft --jq ".[] | select(.tagName == \"$tag\") | .isDraft")"
+  if [[ "$state" == *false* ]]; then echo "$tag is already published." >&2; return 1; fi
+  build; export_linux; export_windows
+  # Godot's export succeeds even when the .NET build inside it fails, leaving a game without its assembly.
+  for file in Linux/Mech.x86_64 Linux/data_Mech_linuxbsd_x86_64/Mech.dll Windows/Mech.exe Windows/Mech.pck Windows/data_Mech_windows_x86_64/Mech.dll; do
+    [[ -s "Builds/$file" ]] || { echo "The export is missing Builds/$file." >&2; return 1; }
+  done
+  if [[ -n "$(git status --porcelain)" ]]; then echo 'Building changed tracked files. Commit them, then publish again.' >&2; return 1; fi
+  write_manifest "Builds/Mech-windows-x64-$version.zip" Builds/update.json
+  if [[ -n "$state" ]]; then gh release delete "$tag" --yes; fi
+  gh release create "$tag" --draft --target "$(git rev-parse HEAD)" --title "Mech $version" --notes "" \
+    "Builds/Mech-windows-x64-$version.zip" "Builds/Mech-linux-x64-$version.tar.gz" Builds/update.json
+  gh release edit "$tag" --draft=false --latest
+  echo "Published $tag."
+}
+
 # Test groups are named arguments; none runs the full suite. See docs/testing.md.
 test_args() {
   local IFS=,
@@ -125,6 +192,7 @@ unit_classes() {
     missions) echo Missions Reputation SalvageAndInsurance ;;
     finance) echo Campaign ;;
     catalog) echo Catalog ;;
+    update) echo Updates ;;
     combat-sim) echo Combat Patrol TakeAndHold Tactics 'Terrain*' ;;
     multiplayer) echo 'Network*' ;;
   esac
@@ -200,6 +268,7 @@ case "$command" in
   export-linux) stamp_version; build; export_linux ;;
   export-macos) stamp_version; build; export_macos ;;
   export-windows) stamp_version; build; export_windows ;;
+  publish) publish ;;
   exports) stamp_version; build; export_linux; export_macos; export_windows ;;
-  *) echo "Usage: $0 {run|editor|build|unit|test [--list|group...]|capture [group...]|export-linux|export-macos|export-windows|exports|version [feature]}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {run|editor|build|unit|test [--list|group...]|capture [group...]|export-linux|export-macos|export-windows|exports|version [feature]|publish-key|publish}" >&2; exit 2 ;;
 esac
