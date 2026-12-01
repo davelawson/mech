@@ -1,17 +1,16 @@
 namespace Mech;
 
 /// <summary>The <c>update</c> folder inside the installation, where an update is downloaded, unpacked and swapped in.</summary>
-public sealed class UpdateFolder(string install)
+public sealed class UpdateFolder(string install, UpdatePlatform platform)
 {
     public const string Name = "update";
     private const string StagedName = "staged";
-    public const string Executable = "Mech.exe";
-    public const string Pack = "Mech.pck";
-    public const string Runtime = "data_Mech_windows_x86_64";
-    /// <summary>Everything in the installation that belongs to the game and is replaced whole. Other files are the player's.</summary>
-    public static readonly string[] GameFiles = [Executable, Pack, Runtime];
 
     public string Install => install;
+    public UpdatePlatform Platform => platform;
+    /// <summary>The installed game's executable, and the unpacked new version's.</summary>
+    public string Executable => Path.Combine(install, platform.Executable);
+    public string StagedExecutable => Path.Combine(Staged, platform.Executable);
     public string Root { get; } = Path.Combine(install, Name);
     /// <summary>The new version, unpacked. Its game does the replacing, so these files are in use until it exits.</summary>
     public string Staged => Path.Combine(Root, StagedName);
@@ -30,18 +29,14 @@ public sealed class UpdateFolder(string install)
     public string Archive(UpdateManifest manifest) => Path.Combine(Root, manifest.File);
 
     /// <summary>The installation whose update folder holds this staged game; null when the game is not a staged one.</summary>
-    public static UpdateFolder? OfStaged(string stagedDirectory)
+    public static UpdateFolder? OfStaged(string stagedDirectory, UpdatePlatform platform)
     {
         var staged = new DirectoryInfo(Path.TrimEndingDirectorySeparator(stagedDirectory));
-        return staged.Name == StagedName && staged.Parent is { Name: Name, Parent: { } parent } ? new(parent.FullName) : null;
+        return staged.Name == StagedName && staged.Parent is { Name: Name, Parent: { } parent } ? new(parent.FullName, platform) : null;
     }
 
-    /// <summary>A folder holds a whole game that can be replaced.</summary>
-    public static bool HoldsGame(string directory) => File.Exists(Path.Combine(directory, Executable))
-        && File.Exists(Path.Combine(directory, Pack)) && Directory.Exists(Path.Combine(directory, Runtime));
-
     private static string MarkerText(UpdateManifest manifest) => $"{manifest.Version} {manifest.Sha256}";
-    public bool IsStaged(UpdateManifest manifest) => ReadText(StagedMarker) == MarkerText(manifest) && HoldsGame(Staged);
+    public bool IsStaged(UpdateManifest manifest) => ReadText(StagedMarker) == MarkerText(manifest) && platform.HoldsGame(Staged);
     public void MarkStaged(UpdateManifest manifest) => File.WriteAllText(StagedMarker, MarkerText(manifest));
 
     /// <summary>Removes whatever is left of other versions' downloads, keeping this one's partial or staged files.</summary>

@@ -4,7 +4,7 @@ namespace Mech;
 
 public enum UpdatePhase { Closed, Checking, UpToDate, Available, Preparing, Ready, Starting, Failed }
 
-/// <summary>Main menu Update: checks for a newer version and, in a Windows build, downloads it and offers to restart into it.</summary>
+/// <summary>Main menu Update: checks for a newer version and, in a Windows or Linux build, downloads it and offers to restart into it.</summary>
 public partial class UpdatePanel : Control
 {
     public event Action? Closed;
@@ -119,8 +119,8 @@ public partial class UpdatePanel : Control
         _manifest = manifest;
         var close = new DialogAction("Close", Close);
         if (manifest is null) ShowPhase(UpdatePhase.UpToDate, $"This is the latest version, {Updater.Settings.Current}.", close);
-        else if (!Updater.Settings.HasDownload) ShowPhase(UpdatePhase.Available, $"Version {manifest.Version} is available, but not yet for macOS.", close);
-        else if (Updater.Settings.Install is null)
+        else if (Updater.Settings.Platform is null) ShowPhase(UpdatePhase.Available, $"Version {manifest.Version} is available, but not yet for macOS.", close);
+        else if (Updater.Settings.Folder is null)
             ShowPhase(UpdatePhase.Available, $"Version {manifest.Version} is available. This build can't update itself.", close, PageAction());
         else
         {
@@ -146,11 +146,11 @@ public partial class UpdatePanel : Control
     /// <summary>Starts the unpacked new version without a window; once it says it is running, this game may exit.</summary>
     public void StartInstall()
     {
-        var folder = new UpdateFolder(Updater.Settings.Install!);
+        var folder = Updater.Settings.Folder!;
         var token = Guid.NewGuid().ToString("N");
         ShowPhase(UpdatePhase.Starting, $"Starting version {_manifest!.Version}…");
         int pid;
-        try { pid = StartProcess(System.IO.Path.Combine(folder.Staged, UpdateFolder.Executable), UpdateInstaller.Arguments(System.Environment.ProcessId, token)); }
+        try { pid = StartProcess(folder.StagedExecutable, UpdateInstaller.Arguments(System.Environment.ProcessId, token)); }
         catch (Exception error) when (UpdateFolder.IsFileError(error)) { pid = -1; }
         Updater.Settings.Log.Write($"Started the installer as process {pid}.");
         if (pid <= 0) { Fail(NotStarted); return; }
@@ -161,7 +161,7 @@ public partial class UpdatePanel : Control
 
     private void PollHelper()
     {
-        if (System.IO.File.Exists(new UpdateFolder(Updater.Settings.Install!).Ready(_helper.Token)))
+        if (System.IO.File.Exists(Updater.Settings.Folder!.Ready(_helper.Token)))
         {
             Updater.Settings.Log.Write("The new version is running; exiting.");
             Phase = UpdatePhase.Closed; ReadyToExit?.Invoke();
@@ -182,7 +182,7 @@ public partial class UpdatePanel : Control
         Updater.Settings.Log.Write($"Shown: {message}");
         var close = new DialogAction("Close", Close);
         var body = $"{message}\n\nDetails are in {Updater.Settings.Log.Path}";
-        if (Updater.Settings.HasDownload) ShowPhase(UpdatePhase.Failed, body, close, PageAction());
+        if (Updater.Settings.Platform is not null) ShowPhase(UpdatePhase.Failed, body, close, PageAction());
         else ShowPhase(UpdatePhase.Failed, body, close);
     }
 

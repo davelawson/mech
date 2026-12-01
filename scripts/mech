@@ -110,7 +110,10 @@ export_linux() {
   mkdir -p Builds/Linux
   rm -rf Builds/Linux/*  # nothing stale from an earlier export is packed
   "$engine" --headless --path . --export-release 'Linux x64' Builds/Linux/Mech.x86_64
-  tar -czf "Builds/Mech-linux-x64-$version.tar.gz" -C Builds/Linux .
+  # The archive does not name its builder as the files' owner.
+  local owner=(--uid 0 --gid 0 --uname '' --gname '')
+  if tar --version | grep -q 'GNU tar'; then owner=(--owner=0 --group=0 --numeric-owner); fi
+  tar "${owner[@]}" -czf "Builds/Mech-linux-x64-$version.tar.gz" -C Builds/Linux .
 }
 export_macos() {
   mkdir -p Builds/macOS
@@ -132,11 +135,14 @@ export_windows() {
   (cd Builds/Windows && zip -q -r "$archive" .)
 }
 
+manifest_archive() {
+  printf '{"file":"%s","size":%s,"sha256":"%s"}' "$(basename "$1")" "$(wc -c < "$1" | tr -d ' ')" "$(sha256sum < "$1" | cut -d' ' -f1)"
+}
 # The signed manifest the game's Update reads: a base64 payload and its signature in one file. See docs/design.md.
 write_manifest() {
-  local archive="$1" out="$2" work; work="$(mktemp -d)"
-  printf '{"format":1,"version":"%s","windows":{"file":"%s","size":%s,"sha256":"%s"}}' "$version" "$(basename "$archive")" \
-    "$(wc -c < "$archive" | tr -d ' ')" "$(sha256sum < "$archive" | cut -d' ' -f1)" > "$work/payload"
+  local out="$1" work; work="$(mktemp -d)"
+  printf '{"format":1,"version":"%s","windows":%s,"linux":%s}' "$version" \
+    "$(manifest_archive "Builds/Mech-windows-x64-$version.zip")" "$(manifest_archive "Builds/Mech-linux-x64-$version.tar.gz")" > "$work/payload"
   sed -n '/BEGIN PUBLIC KEY/,/END PUBLIC KEY/p' "$update_key_source" | sed 's/^ *//' > "$work/public.pem"
   if ! openssl dgst -sha256 -sign "$update_key" -out "$work/signature" "$work/payload" \
     || ! openssl dgst -sha256 -verify "$work/public.pem" -signature "$work/signature" "$work/payload" >/dev/null; then
@@ -168,7 +174,7 @@ publish() {
     [[ -s "Builds/$file" ]] || { echo "The export is missing Builds/$file." >&2; return 1; }
   done
   if [[ -n "$(git status --porcelain)" ]]; then echo 'Building changed tracked files. Commit them, then publish again.' >&2; return 1; fi
-  write_manifest "Builds/Mech-windows-x64-$version.zip" Builds/update.json
+  write_manifest Builds/update.json
   if [[ -n "$state" ]]; then gh release delete "$tag" --yes; fi
   gh release create "$tag" --draft --target "$(git rev-parse HEAD)" --title "Mech $version" --notes "" \
     "Builds/Mech-windows-x64-$version.zip" "Builds/Mech-linux-x64-$version.tar.gz" Builds/update.json

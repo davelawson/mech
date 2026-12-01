@@ -4,7 +4,8 @@ namespace Mech;
 
 /// <summary>
 /// Replaces the installed game's files with the staged ones. It runs in the staged new version's own process, started without a
-/// window by the old game, because a running game's files cannot be replaced on Windows. Engine-free.
+/// window by the old game, because a running game's files cannot be replaced on Windows. Linux could,
+/// but shares the steps: a new version that cannot run then never replaces anything. Engine-free.
 /// </summary>
 public sealed class UpdateInstaller(UpdateFolder folder, UpdateLog log)
 {
@@ -37,7 +38,7 @@ public sealed class UpdateInstaller(UpdateFolder folder, UpdateLog log)
         // Held open before signalling, so the number cannot come to mean another process.
         using var old = Find(pid);
         File.WriteAllText(folder.Ready(token), version.ToString());
-        if (old is not null && !old.WaitForExit(ExitPatience))
+        if (old is not null && !Exited(old))
         {
             log.Write("The old version did not exit; nothing was replaced.");
             return false;
@@ -61,29 +62,42 @@ public sealed class UpdateInstaller(UpdateFolder folder, UpdateLog log)
         catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return null; }
     }
 
+    private bool Exited(Process old)
+    {
+        if (!OperatingSystem.IsLinux()) return old.WaitForExit(ExitPatience);
+        // A game whose launcher has not collected it yet still counts as a process, but it runs nothing.
+        var until = DateTime.UtcNow + ExitPatience;
+        while (true)
+        {
+            if (UpdateFolder.ReadText($"/proc/{old.Id}/stat") is not { Length: > 0 } stat || stat[(stat.LastIndexOf(')') + 1)..].TrimStart() is ['Z' or 'X', ..]) return true;
+            if (DateTime.UtcNow >= until) return false;
+            Thread.Sleep(100);
+        }
+    }
+
     /// <summary>Swaps the staged game in, or puts everything back and throws.</summary>
     public void Replace(BuildVersion version)
     {
-        if (!UpdateFolder.HoldsGame(folder.Staged)) throw new UpdateException("The downloaded update is missing game files.");
+        if (!folder.Platform.HoldsGame(folder.Staged)) throw new UpdateException("The downloaded update is missing game files.");
         // Copying is the slow part, and disturbs nothing; the swap after it only renames.
         UpdateFolder.DeleteDirectory(folder.Incoming);
-        foreach (var name in UpdateFolder.GameFiles) CopyAny(Path.Combine(folder.Staged, name), Path.Combine(folder.Incoming, name));
+        foreach (var name in folder.Platform.GameFiles) CopyAny(Path.Combine(folder.Staged, name), Path.Combine(folder.Incoming, name));
         File.Delete(folder.InstalledMarker);
         UpdateFolder.DeleteDirectory(folder.Backup);
         Directory.CreateDirectory(folder.Backup);
-        File.WriteAllText(folder.Readme, ReadmeText);
+        File.WriteAllText(folder.Readme, ReadmeText(folder.Platform));
         var saved = new List<string>();
         var placed = new List<string>();
         try
         {
-            foreach (var name in UpdateFolder.GameFiles)
+            foreach (var name in folder.Platform.GameFiles)
             {
                 var installed = Path.Combine(folder.Install, name);
                 if (!Exists(installed)) continue;
                 UpdateFolder.Retry(() => Move(installed, Path.Combine(folder.Backup, name)), FilePatience);
                 saved.Add(name);
             }
-            foreach (var name in UpdateFolder.GameFiles)
+            foreach (var name in folder.Platform.GameFiles)
             {
                 UpdateFolder.Retry(() => Move(Path.Combine(folder.Incoming, name), Path.Combine(folder.Install, name)), FilePatience);
                 placed.Add(name);
@@ -118,11 +132,11 @@ public sealed class UpdateInstaller(UpdateFolder folder, UpdateLog log)
             CopyAny(file, Path.Combine(to, Path.GetRelativePath(from, file)));
     }
 
-    private const string ReadmeText = """
+    private static string ReadmeText(UpdatePlatform platform) => $"""
         Mech was replacing its files when this was written. If the game starts, you can delete this "update" folder.
 
-        If the game does not start, the update was interrupted. To go back to the old version, do this for each of Mech.exe, Mech.pck and
-        data_Mech_windows_x86_64 that is in the "backup" folder:
+        If the game does not start, the update was interrupted. To go back to the old version, do this for each of these that is in the
+        "backup" folder: {string.Join(", ", platform.GameFiles)}
           1. In the folder above this one, delete the one with the same name, if there is one.
           2. Move the one in "backup" to the folder above this one.
 

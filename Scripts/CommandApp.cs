@@ -297,7 +297,7 @@ public partial class CommandApp : Control
 
     private void CloseAudio() => Navigation.Close(CommandScreen.Audio);
 
-    /// <summary>Checks for a newer version; a Windows build then downloads it and offers to restart into it.</summary>
+    /// <summary>Checks for a newer version; a Windows or Linux build then downloads it and offers to restart into it.</summary>
     public void ShowUpdate()
     {
         if (Navigation.CurrentScreen != CommandScreen.MainMenu || InSession) return;
@@ -321,8 +321,7 @@ public partial class CommandApp : Control
     /// <summary>At startup, clears away a finished update's files, or says why the last one was undone.</summary>
     public void FinishUpdate()
     {
-        if (Updates.Settings.Install is not { } install) return;
-        var folder = new UpdateFolder(install);
+        if (Updates.Settings.Folder is not { } folder) return;
         if (!System.IO.Directory.Exists(folder.Root)) return;
         if (folder.TakeFailure() is { } message)
         {

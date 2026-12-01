@@ -14,7 +14,7 @@ public partial class Startup : Node
         var arguments = OS.GetCmdlineUserArgs();
         if (!arguments.Contains(UpdateInstaller.Flag)) { GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Scenes/Command.tscn"); return; }
         var log = UpdateBuild.Log;
-        _folder = UpdateBuild.Exported ? UpdateFolder.OfStaged(UpdateBuild.Directory) : null;
+        _folder = UpdateBuild.Exported && UpdateBuild.Platform is { } platform ? UpdateFolder.OfStaged(UpdateBuild.Directory, platform) : null;
         if (_folder is not { } folder || UpdateInstaller.Parse(arguments) is not { } request || !BuildVersion.TryParse(MainMenuScreen.Version, out var version))
         {
             log.Write("Asked to install an update, but this is not an unpacked one.");
@@ -31,7 +31,7 @@ public partial class Startup : Node
         // This process leaves its own folder so that the new version can delete it.
         System.IO.Directory.SetCurrentDirectory(_folder.Install);
         if (install is { IsCompletedSuccessfully: true, Result: true }
-            && UpdateBuild.Start(System.IO.Path.Combine(_folder.Install, UpdateFolder.Executable)) <= 0)
+            && UpdateBuild.Start(_folder.Executable) <= 0)
             UpdateBuild.Log.Write("The installed game could not be started.");
         GetTree().Quit();
     }

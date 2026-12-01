@@ -42,7 +42,7 @@ public partial class SmokeTests
         Check(pages.SequenceEqual([$"{server.Releases}/latest"]), "Open download page opens the latest release");
         await PressKey(Key.Escape);
         Check(!_app.Update.Visible && menu.Visible, "Escape closes Update");
-        UseUpdates(box.Settings(server) with { Install = null, HasDownload = false });
+        UseUpdates(box.Settings(server) with { Platform = null, Install = null });
         await Click(menu.UpdateButton); await UpdateReaches(UpdatePhase.Available);
         Check(_app.Update.Body == "Version 0.01.05 is available, but not yet for macOS." && _app.Update.Buttons.Count == 1, "macOS has no download yet");
         await RightClick(new Vector2(20, 20));
@@ -132,6 +132,20 @@ public partial class SmokeTests
         await Click(_app.MainMenu.UpdateButton); await UpdateReaches(UpdatePhase.Failed);
         Check(_app.Update.Body.Contains("no update key"), "a build without a key trusts nothing");
         await Click(UpdateButton("Close"));
+
+        using (var linux = new UpdateChecks.Sandbox(UpdatePlatform.Linux))
+        using (var linuxServer = new UpdateServer())
+        {
+            var before = _app.Update.StartProcess; string? started = null;
+            _app.Update.StartProcess = (file, _) => { started = file; return -1; };
+            linuxServer.Publish("0.01.05", UpdateServer.GameArchive(UpdatePlatform.Linux, "new"), platform: UpdatePlatform.Linux);
+            UseUpdates(linux.Settings(linuxServer));
+            await Click(_app.MainMenu.UpdateButton); await UpdateReaches(UpdatePhase.Ready);
+            await Click(UpdateButton("Restart now")); await UpdateReaches(UpdatePhase.Failed);
+            Check(started == System.IO.Path.Combine(linux.Folder.Staged, "Mech.x86_64"), "a Linux build starts its own unpacked game");
+            await Click(UpdateButton("Close"));
+            _app.Update.StartProcess = before;
+        }
 
         UseUpdates(box.Settings(server));
         System.IO.File.WriteAllText(box.Folder.Failure, "It did not work.");

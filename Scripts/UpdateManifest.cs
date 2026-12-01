@@ -26,7 +26,7 @@ public readonly record struct BuildVersion(int Major, int Feature, int Build) : 
 /// <summary>An update that cannot go on, with a message for the player.</summary>
 public sealed class UpdateException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>The latest published build: its version and the Windows archive's name, size and hash.</summary>
+/// <summary>The latest published build: its version and one platform's archive: its name, size and hash.</summary>
 public sealed record UpdateManifest(BuildVersion Version, string File, long Size, string Sha256)
 {
     /// <summary>The name a release gives its manifest; <c>scripts/mech publish</c> uploads it.</summary>
@@ -34,15 +34,14 @@ public sealed record UpdateManifest(BuildVersion Version, string File, long Size
     private const int Format = 1;
 
     private sealed record Envelope(string? Payload, string? Signature);
-    private sealed record Payload(int Format, string? Version, Archive? Windows);
+    private sealed record Payload(int Format, string? Version, Archive? Windows, Archive? Linux);
     private sealed record Archive(string? File, long Size, string? Sha256);
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
-    public static string ArchiveName(BuildVersion version) => $"Mech-windows-x64-{version}.zip";
-
     /// <summary>Reads a published manifest: a base64 payload and its base64 ECDSA P-256 signature, in one file so the two always
-    /// match. Nothing in the payload is trusted before its signature is checked against <paramref name="publicKey"/>.</summary>
-    public static UpdateManifest Read(byte[] data, string publicKey)
+    /// match. Nothing in the payload is trusted before its signature is checked against <paramref name="publicKey"/>.
+    /// Without a platform only the version is read.</summary>
+    public static UpdateManifest Read(byte[] data, string publicKey, UpdatePlatform? platform)
     {
         if (publicKey.Length == 0) throw new UpdateException("This build has no update key, so it cannot check for updates.");
         byte[] payload;
@@ -63,9 +62,13 @@ public sealed record UpdateManifest(BuildVersion Version, string File, long Size
         try
         {
             var read = JsonSerializer.Deserialize<Payload>(payload, Json);
-            if (read is { Format: Format, Windows: { File: { } file, Size: > 0, Sha256: { Length: 64 } hash } archive }
-                && BuildVersion.TryParse(read.Version, out var version) && file == ArchiveName(version) && hash.All(char.IsAsciiHexDigit))
-                return new(version, file, archive.Size, hash.ToLowerInvariant());
+            if (read is { Format: Format } && BuildVersion.TryParse(read.Version, out var version))
+            {
+                if (platform is null) return new(version, "", 0, "");
+                var archive = platform == UpdatePlatform.Linux ? read.Linux : read.Windows;
+                if (archive is { File: { } file, Size: > 0, Sha256: { Length: 64 } hash } && file == platform.ArchiveName(version) && hash.All(char.IsAsciiHexDigit))
+                    return new(version, file, archive.Size, hash.ToLowerInvariant());
+            }
         }
         catch (JsonException error) { throw new UpdateException("The update information could not be read.", error); }
         throw new UpdateException("The update information is in a form this build does not understand. Download the new version by hand.");

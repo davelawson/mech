@@ -39,7 +39,7 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | Escape | Return toward the office; in the office, open the main menu |
 | Header **Main menu** | Open the main menu |
 | **Audio** (main menu) | Set master, music, effects and interface volume, or mute all sound |
-| **Update** (main menu) | Check for a newer version; Windows builds download and install it, other builds open the download page |
+| **Update** (main menu) | Check for a newer version; Windows and Linux builds download and install it, other builds open the download page |
 | **Initial draft** | |
 | Click candidate | Select it for that pool |
 | **…** | Inspect the full record without selecting |
@@ -205,7 +205,7 @@ The Compatibility renderer supports the 2D command screens and the procedural 3D
 | Windows 11 x64 | Verified x64 executable, resource pack, bundled runtime, and ZIP integrity | Pending Windows environment |
 | macOS Apple Silicon and Intel | Verified Universal 2 bundle and both runtimes | Pending Mac hardware |
 
-The Windows updater is **unverified on real Windows**. Under Wine 11 (from Proton), a Windows export updated itself to another over a local server, and put the old version back when a file was locked. Wine lacks the key import behind the signature check, so that check was verified on Linux only. The first live trial is one version installed by hand and the next through Update.
+The Windows updater is **unverified on real Windows**. Under Wine 11 (from Proton), a Windows export updated itself to another over a local server, and put the old version back when a file was locked. Wine lacks the key import behind the signature check, so that check was verified on Linux only. On Linux, an export updated itself to another over a local server with the signature check, put the old version back when a file could not be moved, and updated with a second copy running. The first live trial, on each platform, is one version installed by hand and the next through Update.
 
 The native acceptance loop is: launch without a separately installed .NET runtime → open the wall map → pan/zoom with mouse and keyboard → resize the window → return to the office and reopen the map. Producing and inspecting a cross-platform export on Linux does not establish native runtime verification.
 

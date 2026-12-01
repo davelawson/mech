@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
@@ -32,26 +33,51 @@ internal sealed class UpdateServer : IDisposable
     }
 
     /// <summary>A small archive laid out as a Windows export.</summary>
-    public static byte[] GameArchive(string content, params (string Name, string Text)[] extra)
+    public static byte[] GameArchive(string content, params (string Name, string Text)[] extra) => GameArchive(UpdatePlatform.Windows, content, extra);
+
+    /// <summary>A small archive laid out as a platform's export. Padding makes it long enough to interrupt, and a name ending in "@" is a link.</summary>
+    public static byte[] GameArchive(UpdatePlatform platform, string content, params (string Name, string Text)[] extra)
     {
+        var files = new[] { (platform.Executable, "exe " + content) }
+            .Concat(platform.GameFiles[1..^1].Select(name => (name, "pck " + content)))
+            .Append((platform.Runtime + "/Mech.dll", "dll " + content + new string('x', 400_000))).Append((platform.Runtime + "/empty.txt", "")).Concat(extra).ToArray();
         using var memory = new MemoryStream();
-        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, true))
-            foreach (var (name, text) in new[] { ("Mech.exe", "exe " + content), ("Mech.pck", "pck " + content), ("data_Mech_windows_x86_64/Mech.dll", "dll " + content) }.Concat(extra))
+        if (platform == UpdatePlatform.Windows)
+        {
+            using var zip = new ZipArchive(memory, ZipArchiveMode.Create, true);
+            foreach (var (name, text) in files)
             {
-                // Padding, so an archive is long enough to interrupt.
                 using var writer = new StreamWriter(zip.CreateEntry(name, CompressionLevel.NoCompression).Open());
-                writer.Write(text); if (name == "Mech.pck") writer.Write(new string('x', 400_000));
+                writer.Write(text);
             }
+        }
+        else
+        {
+            using var zipped = new GZipStream(memory, CompressionLevel.NoCompression, true);
+            using var tar = new TarWriter(zipped, TarEntryFormat.Gnu);
+            tar.WriteEntry(new GnuTarEntry(TarEntryType.Directory, "./"));
+            tar.WriteEntry(new GnuTarEntry(TarEntryType.Directory, $"./{platform.Runtime}/"));
+            foreach (var (name, text) in files)
+                tar.WriteEntry(name.EndsWith('@') ? new GnuTarEntry(TarEntryType.SymbolicLink, "./" + name[..^1]) { LinkName = text }
+                    : new GnuTarEntry(TarEntryType.RegularFile, "./" + name)
+                    {
+                        DataStream = new MemoryStream(Encoding.UTF8.GetBytes(text)),
+                        // As an export's archive has them: the executable for everyone, the rest writable by the group.
+                        Mode = (UnixFileMode)(name == platform.Executable ? 0b111_111_101 : 0b110_110_100),
+                    });
+        }
         return memory.ToArray();
     }
 
-    public UpdateManifest Publish(string version, byte[] archive, byte[]? claimed = null)
+    public UpdateManifest Publish(string version, byte[] archive, byte[]? claimed = null, UpdatePlatform? platform = null)
     {
+        platform ??= UpdatePlatform.Windows;
         BuildVersion.TryParse(version, out var parsed);
-        var file = UpdateManifest.ArchiveName(parsed);
+        var file = platform.ArchiveName(parsed);
         var hash = Convert.ToHexStringLower(SHA256.HashData(claimed ?? archive));
         var size = (claimed ?? archive).Length;
-        PublishPayload($$"""{"format":1,"version":"{{version}}","windows":{"file":"{{file}}","size":{{size}},"sha256":"{{hash}}"} }""");
+        var key = platform == UpdatePlatform.Linux ? "linux" : "windows";
+        PublishPayload($$"""{"format":1,"version":"{{version}}","{{key}}":{"file":"{{file}}","size":{{size}},"sha256":"{{hash}}"} }""");
         lock (_files) _files[$"/download/v{version}/{file}"] = archive;
         return new(parsed, file, size, hash);
     }
@@ -93,7 +119,7 @@ internal sealed class UpdateServer : IDisposable
             if (start > 0) await Head("206 Partial Content", body.Length - start, $"Content-Range: bytes {start}-{body.Length - 1}/{body.Length}\r\n");
             else await Head("200 OK", body.Length);
             var rest = body.AsMemory(start);
-            var cut = path.EndsWith(".zip") ? CutAfter : null;
+            var cut = path.StartsWith("/download/") ? CutAfter : null;
             await stream.WriteAsync(cut is { } limit && limit < rest.Length ? rest[..limit] : rest, _stop.Token);
             await stream.FlushAsync(_stop.Token);
             if (cut is not null && Stalls) await Task.Delay(Timeout.Infinite, _stop.Token);

@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
@@ -6,13 +7,15 @@ using System.Security.Cryptography;
 
 namespace Mech;
 
-/// <summary>What this build checks updates against. <paramref name="Install"/> is the folder to replace, or null when this build
-/// cannot replace itself; <paramref name="HasDownload"/> is false where releases hold nothing for this platform.</summary>
-public sealed record UpdateSettings(string Releases, string PublicKey, BuildVersion Current, string? Install, UpdateLog Log, bool HasDownload = true)
+/// <summary>What this build checks updates against. <paramref name="Platform"/> is null where releases hold nothing for this
+/// one. <paramref name="Install"/> is the folder to replace, or null when this build cannot replace itself.</summary>
+public sealed record UpdateSettings(string Releases, string PublicKey, BuildVersion Current, UpdatePlatform? Platform, string? Install, UpdateLog Log)
 {
     /// <summary>Where releases are published. Changing the host takes one more build published at the old one.</summary>
     public const string DefaultReleases = "https://github.com/davelawson/mech/releases";
     public string ManifestUrl => $"{Releases}/latest/download/{UpdateManifest.FileName}";
+    /// <summary>The update folder of an installation that can be replaced.</summary>
+    public UpdateFolder? Folder => Install is { } install && Platform is { } platform ? new(install, platform) : null;
     public string PageUrl => $"{Releases}/latest";
     /// <summary>The archive is asked for by its own release, so a newer one published meanwhile cannot swap it.</summary>
     public string ArchiveUrl(UpdateManifest manifest) => $"{Releases}/download/v{manifest.Version}/{manifest.File}";
@@ -78,7 +81,7 @@ public sealed class Updater(UpdateSettings settings)
                 }
                 return kept.ToArray();
             }, cancel);
-            var manifest = UpdateManifest.Read(data, settings.PublicKey);
+            var manifest = UpdateManifest.Read(data, settings.PublicKey, settings.Platform);
             settings.Log.Write($"The latest version is {manifest.Version}.");
             return manifest.Version.CompareTo(settings.Current) > 0 ? manifest : null;
         }
@@ -91,7 +94,7 @@ public sealed class Updater(UpdateSettings settings)
         Progress = (UpdateStep.Downloading, 0, manifest.Size);
         try
         {
-            var folder = new UpdateFolder(settings.Install ?? throw new UpdateException("This build cannot update itself."));
+            var folder = settings.Folder ?? throw new UpdateException("This build cannot update itself.");
             await Cleanup.WaitAsync(cancel);
             RequireWritable(folder);
             folder.DiscardOthers(manifest);
@@ -202,37 +205,75 @@ public sealed class Updater(UpdateSettings settings)
     private void Unpack(UpdateFolder folder, UpdateManifest manifest, CancellationToken cancel)
     {
         folder.DiscardStaged();
+        Directory.CreateDirectory(folder.Staged);
         try
         {
-            using var archive = ZipFile.OpenRead(folder.Archive(manifest));
-            var total = archive.Entries.Sum(entry => entry.Length);
-            var root = Path.GetFullPath(folder.Staged) + Path.DirectorySeparatorChar;
-            var buffer = new byte[1 << 17];
-            long done = 0;
-            Directory.CreateDirectory(folder.Staged);
-            foreach (var entry in archive.Entries)
-            {
-                var target = Path.GetFullPath(Path.Combine(folder.Staged, entry.FullName));
-                if (!target.StartsWith(root, StringComparison.Ordinal) && target + Path.DirectorySeparatorChar != root)
-                    throw new InvalidDataException($"{entry.FullName} is outside the archive.");
-                if (entry.FullName.EndsWith('/')) { Directory.CreateDirectory(target); continue; }
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                using var from = entry.Open();
-                using var to = File.Create(target);
-                int read;
-                while ((read = from.Read(buffer)) > 0)
-                {
-                    cancel.ThrowIfCancellationRequested();
-                    to.Write(buffer, 0, read); done += read;
-                    Progress = (UpdateStep.Unpacking, done, total);
-                }
-            }
+            if (folder.Platform == UpdatePlatform.Linux) UnpackTar(folder, manifest, cancel);
+            else UnpackZip(folder, manifest, cancel);
         }
-        catch (InvalidDataException error)
+        catch (Exception error) when (error is InvalidDataException or EndOfStreamException)
         {
             throw new UpdateException("The downloaded update could not be unpacked.", error);
         }
-        if (!UpdateFolder.HoldsGame(folder.Staged)) throw new UpdateException("The downloaded update is missing game files.");
+        if (!folder.Platform.HoldsGame(folder.Staged)) throw new UpdateException("The downloaded update is missing game files.");
+    }
+
+    private void UnpackZip(UpdateFolder folder, UpdateManifest manifest, CancellationToken cancel)
+    {
+        using var archive = ZipFile.OpenRead(folder.Archive(manifest));
+        var total = archive.Entries.Sum(entry => entry.Length);
+        long done = 0;
+        foreach (var entry in archive.Entries)
+        {
+            var target = Target(folder, entry.FullName);
+            if (entry.FullName.EndsWith('/')) { Directory.CreateDirectory(target); continue; }
+            using var from = entry.Open();
+            Unpack(from, target, read => Progress = (UpdateStep.Unpacking, done += read, total), cancel);
+        }
+    }
+
+    /// <summary>Unpacks folders and plain files, with their permissions; links and anything else are refused.</summary>
+    private void UnpackTar(UpdateFolder folder, UpdateManifest manifest, CancellationToken cancel)
+    {
+        using var file = File.OpenRead(folder.Archive(manifest));
+        using var unzipped = new GZipStream(file, CompressionMode.Decompress);
+        using var archive = new TarReader(unzipped);
+        // Tar holds no total, so progress goes by the compressed bytes.
+        while (archive.GetNextEntry() is { } entry)
+        {
+            var target = Target(folder, entry.Name);
+            if (entry.EntryType is TarEntryType.Directory) { Directory.CreateDirectory(target); continue; }
+            if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile)) throw new InvalidDataException($"{entry.Name} is not a plain file.");
+            Unpack(entry.DataStream ?? Stream.Null, target, _ => Progress = (UpdateStep.Unpacking, file.Position, file.Length), cancel);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(target, entry.Mode & ReadOnlyToOthers | UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    private const UnixFileMode ReadOnlyToOthers = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+        | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+
+    /// <summary>Where an archive's entry goes, always inside the staged folder.</summary>
+    private static string Target(UpdateFolder folder, string name)
+    {
+        var root = Path.GetFullPath(folder.Staged) + Path.DirectorySeparatorChar;
+        var target = Path.GetFullPath(Path.Combine(folder.Staged, name));
+        if (!target.StartsWith(root, StringComparison.Ordinal) && target + Path.DirectorySeparatorChar != root)
+            throw new InvalidDataException($"{name} is outside the archive.");
+        return target;
+    }
+
+    private static void Unpack(Stream from, string target, Action<int> progress, CancellationToken cancel)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        using var to = File.Create(target);
+        var buffer = new byte[1 << 17];
+        int read;
+        while ((read = from.Read(buffer)) > 0)
+        {
+            cancel.ThrowIfCancellationRequested();
+            to.Write(buffer, 0, read);
+            progress(read);
+        }
     }
 
     /// <summary>Cancels when the player does, or when nothing has arrived for <see cref="Patience"/>.</summary>
