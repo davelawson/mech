@@ -377,6 +377,17 @@ public partial class SmokeTests : Node
         Check(_app.Missions.MissionName.Text == oldest.Name && board.Current is null && _app.Missions.MissionButtons.Count == MissionTuning.BoardSize,
             "the oldest of ten offers opens first without accepting it");
         Check(_app.Missions.TermsText.Contains($"BIOME  {StarChart.Instance[oldest.SystemId].BiomeText}"), "mission terms show the host system's biome");
+        Check(_app.Missions.TermsText.Contains($"\nEXPECTED OPPOSITION\n{MissionsPanel.OppositionLines(oldest, _app.State.Roster!.LanceTonnage)}\n"),
+            "mission terms rate the opposition's relative strength");
+        for (var i = 0; i < board.Available.Count; i++)
+        {
+            _app.Missions.MissionButtons[i].EmitSignal(BaseButton.SignalName.Pressed);
+            var offer = board.Available[i]; var terms = _app.Missions.TermsText;
+            Check(_app.Missions.MissionName.Text == offer.Name && !terms.Contains($"{offer.OppositionTonnage} t")
+                && offer.Opposition.All(item => !terms.Contains(DraftCatalog.Mech(item.MechId).DisplayName) && !terms.Contains($"{item.Rank}")),
+                $"the offer does not tell the mechs, pilot ranks or tonnage to be faced:\n{terms}");
+        }
+        _app.Missions.MissionButtons[0].EmitSignal(BaseButton.SignalName.Pressed);
         Check(_app.Missions.ReputationLabels.Select(label => label.Text).SequenceEqual(Factions.All.Select(faction => $"{faction.Name} · Neutral 0")),
             "the phone lists a neutral standing with each faction");
         Check(_app.Missions.TermsText.StartsWith($"EMPLOYER  {oldest.Employer.Name}") && _app.Missions.TermsText.Contains($"\nOPPONENT  {oldest.Opponent.Name}")

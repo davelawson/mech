@@ -21,7 +21,7 @@ Right clicking shouldn't go back
 
 ### Briefing Interface
 - While in the briefing, give access to view the battlefield in the actual 3d view, so the player can explore it and come up with ideas and strategies.  Some missions might prohibit this, and sometimes the map could be wrong.
-- Don't show exactly what mechs you're going up against.
+- Relative strength ignores pilot ranks, so a force of Captains reads the same as a force of Corporals; consider weighting it by rank, as the reward already is.
 
 ### Hangar Interface
 - Add control for selling systems from inventory

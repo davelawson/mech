@@ -372,6 +372,12 @@ public partial class SmokeTests
         Check(tactical.Visible && tactical.MissionMode && tactical.Modal == CombatModal.ForceSelection && tactical.BiomePicker.Disabled
             && tactical.BiomePicker.Selected == 1 + Biomes.All.ToList().FindIndex(spec => spec.Biome == biome) && tactical.LaunchButton.Text == "Launch mission",
             "Quick Launch goes straight to force selection on the mission system's biome");
+        var strengths = MissionsPanel.OppositionStrengths(offer, state.Roster!.LanceTonnage).ToArray();
+        // Force selection lists the company's own mechs, so only the text about the mission is checked.
+        var about = TacticalText().Single(text => text.Contains("Choose 1–4 BattleMechs"));
+        Check(about.Contains($"Expected opposition: {string.Join(" · ", strengths)}")
+            && offer.Opposition.All(item => !about.Contains(DraftCatalog.Mech(item.MechId).DisplayName)),
+            $"force selection rates the opposition's relative strength without naming its mechs ({about})");
         await PressKey(Key.Escape);
         Check(hangar.Visible && state.Missions.Current == offer && hangar.QuickLaunchButton.HasFocus(), "backing out keeps the mission and restores focus");
 
@@ -383,6 +389,17 @@ public partial class SmokeTests
         var friend = sim.Units.First(unit => unit.Side == CombatSide.Friendly); friend.ApplyDamage(MechLocation.LeftArm, 20);
         await PressKey(Key.Escape);
         Check(tactical.EndButton.Text == "Withdraw", "the combat menu offers withdrawal from a mission");
+        // With nothing in lances everything is overwhelming, so a rating made now would differ.
+        var lances = state.Roster.Mechs.ToDictionary(mech => mech.Id, mech => mech.Lance);
+        foreach (var id in lances.Keys) state.Roster.SetLance(id, null);
+        await Click(tactical.MissionDetailsButton);
+        var details = string.Join("\n", TacticalText());
+        Check(strengths.Any(text => !text.EndsWith("overwhelming", StringComparison.Ordinal))
+            && details.Contains($"EXPECTED OPPOSITION\n{string.Join("\n", strengths.Select(text => $"  {text}"))}")
+            && offer.Opposition.All(item => !details.Contains(DraftCatalog.Mech(item.MechId).DisplayName)),
+            $"Mission Details keeps the relative strengths from launch, without naming the mechs:\n{details}");
+        foreach (var (id, lance) in lances) state.Roster.SetLance(id, lance);
+        await Click(tactical.MissionDetailsBackButton);
         await Click(tactical.EndButton);
         Check(tactical.Modal == CombatModal.Results && TacticalText().Any(text => text.Contains("Mission failed"))
             && TacticalText().Any(text => text.Contains("No payment") && text.Contains("Insurance") && text.Contains(state.DateText)),

@@ -61,8 +61,11 @@ public sealed record MissionOffer(string Id, string Name, string Briefing, strin
     [JsonIgnore] public int OppositionTonnage => Opposition.Sum(item => DraftCatalog.Mech(item.MechId).Tonnage);
     /// <summary>Reinforcement waves on a Take and Hold, after its garrison.</summary>
     [JsonIgnore] public int ReinforcementWaves => Kind == MissionKind.TakeAndHold && Opposition.Length > 0 ? Opposition.Max(item => item.Wave ?? 0) : 0;
-    /// <summary>The garrison's mechs on a Take and Hold.</summary>
-    [JsonIgnore] public int GarrisonSize => Kind == MissionKind.TakeAndHold ? Opposition.Count(item => item.Wave == 0) : 0;
+    /// <summary>What a briefing tells of the opposition: each part that fights apart, in order, and its tonnage. A patrol's parts are
+    /// its enemy groups, a Take and Hold's its garrison and each wave, and a raid or a defense has one.</summary>
+    [JsonIgnore] public IReadOnlyList<(string Name, int Tonnage)> OppositionParts => Opposition
+        .GroupBy(item => item.Group is { } group ? $"Group {group + 1}" : item.Wave is 0 ? "Garrison" : item.Wave is { } wave ? $"Wave {wave}" : "Opposing force")
+        .Select(part => (part.Key, part.Sum(item => DraftCatalog.Mech(item.MechId).Tonnage))).ToArray();
     /// <summary>The opposition's tonnage as a multiple of the offer's challenge rating: half as much again on a patrol, half for the
     /// garrison and half for each wave on a Take and Hold.</summary>
     [JsonIgnore] public double ChallengeShare => Kind switch
@@ -78,6 +81,23 @@ public sealed record MissionOffer(string Id, string Name, string Briefing, strin
     /// <summary>An offer from an older save, given the kind its raid flag implied.</summary>
     internal MissionOffer Upgraded() => Kind != 0 || LegacyRaid is not { } raid ? this
         : this with { Kind = raid ? MissionKind.Raid : MissionKind.Defense, LegacyRaid = null };
+}
+
+/// <summary>How a briefing words part of an opposition's tonnage against the company's tonnage in lances.</summary>
+public static class RelativeStrength
+{
+    // Each adjective covers the shares below its percentage and no lower one; Beyond covers the rest.
+    private static readonly (int BelowPercent, string Adjective)[] Scale =
+        [(50, "trivial"), (75, "easy"), (90, "manageable"), (110, "close fought"), (125, "challenging"), (150, "long shot")];
+    private const string Beyond = "overwhelming";
+
+    /// <summary>With nothing in lances, anything is overwhelming.</summary>
+    public static string Adjective(int tonnage, int companyTonnage)
+    {
+        foreach (var (percent, adjective) in Scale)
+            if (tonnage * 100L < percent * (long)companyTonnage) return adjective;
+        return Beyond;
+    }
 }
 
 /// <summary>Numbers for mission generation, recorded in docs/design.md.</summary>

@@ -112,6 +112,8 @@ public partial class CombatScreen : Control
     public bool SettingJump { get; private set; }
     private ForceRoster _roster = null!;
     private MissionOffer? _mission;
+    /// <summary>The company's tonnage in lances when the battle began, which Mission Details rates the opposition against.</summary>
+    private int _launchTonnage;
     private Func<CombatSimulation, SalvageClaim[], string>? _settle;
     private string? _settlement;
     /// <summary>A won mission's salvage, offered on the results before the leader settles; empty otherwise.</summary>
@@ -554,8 +556,7 @@ public partial class CombatScreen : Control
             RosterUi.Text(_modalContent, $"Choose 1–4 BattleMechs. They deploy as they stand, and the battle's damage, losses and result are settled into your campaign.\n"
                 + (_mission.Kind == MissionKind.Patrol ? $"Patrol: {MissionsPanel.PatrolText(_mission)}.\n" : "")
                 + (_mission.Kind == MissionKind.TakeAndHold ? $"Take and Hold: {MissionsPanel.TakeAndHoldText(_mission)}.\n" : "")
-                + $"Opposition ({_mission.OppositionTonnage} t): "
-                + string.Join(", ", _mission.Opposition.Select(item => $"{DraftCatalog.Mech(item.MechId).DisplayName} ({item.Rank})")), 14);
+                + $"Expected opposition: {string.Join(" · ", MissionsPanel.OppositionStrengths(_mission, _roster.LanceTonnage))}", 14);
         else if (Opponent == SimulationOpponent.Patrol)
             RosterUi.Text(_modalContent, "Choose 1–4 BattleMechs. They keep their current condition. The patrol's points, groups and opposition are rolled at launch from your reputation. Your campaign will be preserved.", 14);
         else if (Opponent == SimulationOpponent.TakeAndHold)
@@ -660,7 +661,7 @@ public partial class CombatScreen : Control
     /// <summary>Shows a battle: one launched here, or a replica of the leader's.</summary>
     public void Begin(CombatSimulation simulation)
     {
-        Simulation = simulation;
+        Simulation = simulation; _launchTonnage = _roster.LanceTonnage;
         // A battle on screen waits for the leader to answer a surrender; a replica only shows the leader's.
         if (!simulation.Replica) simulation.PromptSurrender = true;
         _ejectArmed = 0; Battlefield.Overlay = RangeOverlay.Sensors;
@@ -1009,7 +1010,7 @@ public partial class CombatScreen : Control
     {
         if (_mission is { } offer)
             return $"{offer.Briefing}\n\nOBJECTIVE\n{offer.Objective}\n\n{MissionsPanel.ContractTerms(offer)}"
-                + $"\nOPPOSITION  {offer.OppositionTonnage} t\nEXPECTED OPPOSITION\n{MissionsPanel.OppositionLines(offer)}";
+                + $"\nEXPECTED OPPOSITION\n{MissionsPanel.OppositionLines(offer, _launchTonnage)}";
         return Opponent switch
         {
             SimulationOpponent.Mirror => "A simulated battle against a mirror of your force and pilot skills.",

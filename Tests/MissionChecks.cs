@@ -4,6 +4,34 @@ namespace Mech.Tests;
 
 internal static class MissionChecks
 {
+    /// <summary>A briefing rates each part of the opposition against the company's lances and tells nothing else of it.</summary>
+    private static void CheckRelativeStrength(Action<bool, string> check)
+    {
+        (int Tons, string Adjective)[] scale = [(1, "trivial"), (199, "trivial"), (200, "easy"), (299, "easy"), (300, "manageable"), (359, "manageable"),
+            (360, "close fought"), (400, "close fought"), (439, "close fought"), (440, "challenging"), (499, "challenging"), (500, "long shot"),
+            (599, "long shot"), (600, "overwhelming"), (5000, "overwhelming")];
+        foreach (var (tons, adjective) in scale)
+            check(RelativeStrength.Adjective(tons, 400) == adjective, $"{tons} t against 400 t of lances is {adjective} ({RelativeStrength.Adjective(tons, 400)})");
+        check(RelativeStrength.Adjective(20, 0) == "overwhelming", "with nothing in lances, anything is overwhelming");
+
+        MissionOffer Offer(MissionKind kind, int locations, params EnemyMech[] opposition) => new("offer-1", "Checks", "Briefing.", "Objective.",
+            StarChart.Instance.StartingSystemId, Campaign.StartDate, opposition, 100_000, 0, 0, Party.Of(Faction.Davion), Party.Pirates, kind, locations);
+        var awesome = DraftCatalog.AllMechs.First(mech => mech.Tonnage == 80); var locust = DraftCatalog.AllMechs.First(mech => mech.Tonnage == 20);
+        var raid = Offer(MissionKind.Raid, 0, new(awesome.Id, EnemyPilotRank.Captain), new(locust.Id, EnemyPilotRank.Corporal));
+        check(MissionsPanel.OppositionLines(raid, 100) == "  Opposing force: close fought", "a raid's whole force is rated once, whatever its pilots' ranks");
+        var patrol = Offer(MissionKind.Patrol, 3, new(awesome.Id, EnemyPilotRank.Sergeant, 0), new(locust.Id, EnemyPilotRank.Sergeant, 0), new(locust.Id, EnemyPilotRank.Sergeant, 1));
+        check(MissionsPanel.OppositionLines(patrol, 100) == "  Group 1: close fought\n  Group 2: trivial", "each enemy group of a patrol is rated apart");
+        var hold = Offer(MissionKind.TakeAndHold, 0, new(locust.Id, EnemyPilotRank.Sergeant, Wave: 0), new(locust.Id, EnemyPilotRank.Sergeant, Wave: 0),
+            new(awesome.Id, EnemyPilotRank.Sergeant, Wave: 1), new(locust.Id, EnemyPilotRank.Sergeant, Wave: 2));
+        check(MissionsPanel.OppositionLines(hold, 60) == "  Garrison: easy\n  Wave 1: long shot\n  Wave 2: trivial"
+            && MissionsPanel.TakeAndHoldText(hold) == "A garrison · 2 reinforcement waves", "a Take and Hold's garrison and each wave are rated apart, uncounted");
+
+        var roster = CampaignChecks.NewCompany().Roster!;
+        var all = roster.LanceTonnage; var spare = roster.LanceMechs(0).First(); roster.SetLance(spare.Id, null);
+        check(all == roster.Mechs.Sum(mech => mech.Spec.Tonnage) && roster.LanceTonnage == all - spare.Spec.Tonnage && roster.LanceTonnage > 0,
+            "the company's tonnage counts its lances and not its reserves");
+    }
+
     public static void Run(Action<bool, string> check)
     {
         var chart = StarChart.Instance;
@@ -18,6 +46,7 @@ internal static class MissionChecks
         CheckSides(chart, check);
         CheckSettlement(check);
         CheckLances(check);
+        CheckRelativeStrength(check);
         CheckChallenge(check);
         CheckPatrols(chart, check);
         CheckTakeAndHold(chart, check);
@@ -268,7 +297,7 @@ internal static class MissionChecks
         check(shares.All(share => share is > .4 and < .62),
             $"the garrison and each wave carry about half of a raid's tonnage ({string.Join(", ", shares.Select(share => $"{share:0.00}×"))})");
         check(holds.All(offer => offer.Opposition.Select(item => item.Wave ?? -1).SequenceEqual(offer.Opposition.Select(item => item.Wave ?? -1).Order())
-                && offer.GarrisonSize > 0 && Math.Abs(offer.ChallengeShare - .5 * (1 + offer.ReinforcementWaves)) < 1e-9),
+                && offer.Opposition.Any(item => item.Wave == 0) && Math.Abs(offer.ChallengeShare - .5 * (1 + offer.ReinforcementWaves)) < 1e-9),
             "a Take and Hold lists its garrison first, then each wave in order");
         var names = new[] { "Take and Hold at", "Seizure of", "Securing" };
         check(holds.All(offer => names.Any(name => offer.Name.StartsWith(name, StringComparison.Ordinal)) && offer.Name.EndsWith(chart[offer.SystemId].Name)
@@ -277,12 +306,12 @@ internal static class MissionChecks
         check(MissionTuning.TakeAndHoldObjective(1) == "Take the objective, then hold it against 1 reinforcement wave."
             && MissionTuning.TakeAndHoldObjective(2) == "Take the objective, then hold it against 2 reinforcement waves.", "the objective counts its waves");
         var hold = holds[0];
-        check(MissionsPanel.TakeAndHoldText(hold).StartsWith($"A garrison of {hold.GarrisonSize} mech", StringComparison.Ordinal)
-            && MissionsPanel.OppositionLines(hold).Contains("Garrison: ") && MissionsPanel.OppositionLines(hold).Contains("Wave 1: ")
-            && MissionsPanel.ContractTerms(hold).Contains("CONTRACT  Take and Hold") && MissionsPanel.ContractTerms(hold).Contains("TAKE AND HOLD  A garrison of"),
+        check(MissionsPanel.TakeAndHoldText(hold).StartsWith("A garrison · ", StringComparison.Ordinal)
+            && hold.OppositionParts.Select(part => part.Name).SequenceEqual(Enumerable.Range(0, hold.ReinforcementWaves + 1).Select(wave => wave == 0 ? "Garrison" : $"Wave {wave}"))
+            && MissionsPanel.ContractTerms(hold).Contains("CONTRACT  Take and Hold") && MissionsPanel.ContractTerms(hold).Contains("TAKE AND HOLD  A garrison · "),
             "the offer's terms give the garrison and its waves");
         var simulated = MissionGenerator.SimulatedTakeAndHold(new MissionRandom(3), new Reputation());
-        check(simulated.Kind == MissionKind.TakeAndHold && simulated.ReinforcementWaves is >= 1 and <= 3 && simulated.GarrisonSize > 0,
+        check(simulated.Kind == MissionKind.TakeAndHold && simulated.ReinforcementWaves is >= 1 and <= 3 && simulated.Opposition.Any(item => item.Wave == 0),
             "a simulated Take and Hold rolls a garrison and waves");
 
         var campaign = CampaignChecks.NewCompany();

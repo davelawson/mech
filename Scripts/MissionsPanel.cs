@@ -145,7 +145,7 @@ public partial class MissionsPanel : Control
             : _campaign.DeadlineDays(offer) is { } days ? $"{days} days after acceptance" : "Unreachable";
         return ContractTerms(offer, Standing)
             + $"\nTRAVEL ESTIMATE  {travel switch { null => "Unreachable", 0 => "In orbit", 1 => "1 day", _ => $"{travel} days" }}"
-            + $"\nDEADLINE  {deadline}\nOPPOSITION  {offer.OppositionTonnage} t\nEXPECTED OPPOSITION\n{OppositionLines(offer)}\nABANDONMENT PENALTY  None";
+            + $"\nDEADLINE  {deadline}\nEXPECTED OPPOSITION\n{OppositionLines(offer, _campaign.Roster?.LanceTonnage ?? 0)}\nABANDONMENT PENALTY  None";
     }
     /// <summary>The contract's fixed terms, shared by the mission board and the battle's Mission Details.
     /// <paramref name="standing"/> adds the company's reputation with each party, when a campaign is at hand.</summary>
@@ -158,16 +158,17 @@ public partial class MissionsPanel : Control
             + $"\nINSURANCE  Up to {CBills(offer.InsuranceLimit)}\nLOCATION  {StarChart.Instance[offer.SystemId].Name}"
             + $"\nBIOME  {StarChart.Instance[offer.SystemId].BiomeText}";
     }
-    public static string OppositionLines(MissionOffer offer) => string.Join("\n", offer.Opposition.Select(item =>
-    {
-        var spec = DraftCatalog.Mech(item.MechId);
-        var label = item.Group is { } group ? $"Group {group + 1}: " : item.Wave is 0 ? "Garrison: " : item.Wave is { } wave ? $"Wave {wave}: " : "";
-        return $"  {label}{spec.DisplayName} · {spec.Tonnage}t — {item.Rank}";
-    }));
+    /// <summary>Each part of the opposition and its relative strength against the company's tonnage in lances, one per line.
+    /// The mechs, their pilots and their tonnage are not told.</summary>
+    public static string OppositionLines(MissionOffer offer, int companyTonnage) =>
+        string.Join("\n", OppositionStrengths(offer, companyTonnage).Select(text => $"  {text}"));
+    /// <summary>"Garrison: easy", "Wave 1: trivial".</summary>
+    public static IEnumerable<string> OppositionStrengths(MissionOffer offer, int companyTonnage) =>
+        offer.OppositionParts.Select(part => $"{part.Name}: {RelativeStrength.Adjective(part.Tonnage, companyTonnage)}");
 
-    /// <summary>"A garrison of 3 mechs · 2 reinforcement waves".</summary>
+    /// <summary>"A garrison · 2 reinforcement waves".</summary>
     public static string TakeAndHoldText(MissionOffer offer) =>
-        $"A garrison of {offer.GarrisonSize} {(offer.GarrisonSize == 1 ? "mech" : "mechs")} · {offer.ReinforcementWaves} reinforcement {(offer.ReinforcementWaves == 1 ? "wave" : "waves")}";
+        $"A garrison · {offer.ReinforcementWaves} reinforcement {(offer.ReinforcementWaves == 1 ? "wave" : "waves")}";
 
     /// <summary>"2 points + extraction · 3 enemy groups".</summary>
     public static string PatrolText(MissionOffer offer) =>

@@ -392,7 +392,7 @@ A silent flashing light on the office phone indicates new mission offers. Openin
 - an employer and an opponent (see [Contract sides](#reputation-confirmed-november-5-2026)), and a **contract kind**: a **raid** (the employer attacks), a **defense**, a **patrol** (see [Patrols](#patrols-confirmed-november-13-2026)) or a **Take and Hold** (see [Take and Hold](#take-and-hold-confirmed-november-26-2026)). Each kind is equally likely, 25%: the kind is drawn first, then sides that suit it. The placeholder name and briefing follow the kind ("Raid on Galatea", "Defense of Galatea", "Patrol of Galatea", "Take and Hold at Galatea") and name the employer; the objective is "Defeat the defending force" on a raid, "Defeat the attacking force" on a defense, "Visit each patrol point in order, then reach the extraction zone" on a patrol and "Take the objective, then hold it against 2 reinforcement waves." on a Take and Hold. The phone's offer list shows each offer's sides, as "Davion vs. Kurita", and the terms show the employer, opponent and contract kind with your reputation with each tracked faction.
 - a biome: the location's, shown in the terms. Missions will be fought on it once they launch battles.
 - a location: a named system within 3 jumps of the DropShip when the offer is posted, counted from the system being jumped to while in transit, chosen to suit the sides. It never changes.
-- its opposition, filled to the offer's [challenge rating](#challenge-rating-confirmed-november-13-2026): stock catalog mechs of weight classes drawn Light 40 / Medium 35 / Heavy 18 / Assault 7 (lighter on a patrol), each piloted by an unnamed pilot of rank Corporal 20 / Sergeant 50 / Lieutenant 22 / Captain 8. The briefing shows exactly the force that will be fielded, and the terms show its total tonnage ("OPPOSITION 265 t").
+- its opposition, filled to the offer's [challenge rating](#challenge-rating-confirmed-november-13-2026): stock catalog mechs of weight classes drawn Light 40 / Medium 35 / Heavy 18 / Assault 7 (lighter on a patrol), each piloted by an unnamed pilot of rank Corporal 20 / Sergeant 50 / Lieutenant 22 / Captain 8. The force is fixed when the offer is posted, but the briefing shows only its [relative strength](#relative-strength-confirmed-december-1-2026).
 - a completion deadline of travel days to the location plus 14, shown as "N days after acceptance" and fixed as a date on acceptance. The travel estimate finishes the current jump first.
 - fixed rewards, with no negotiation yet. Difficulty is the enemy tonnage, each mech weighted by its pilot's rank (Corporal 0.8, Sergeant 1.0, Lieutenant 1.25, Captain 1.5). The budget is difficulty × 4,000 C-bills, ±20%, split at random: at least 40% to payment, the rest between salvage and the insurance limit. **Payment** is in C-bills. **Salvage** is a number of picks from wrecks and equipment after the battle: its share ÷ 100,000 C-bills, rounded, from 0 to 6. **Insurance** pays the lesser of the cost of repairing the battle's damage to the deployed mechs, destroyed parts at replacement value, and the offer's limit (a negotiated maximum once negotiation exists). Payment and the insurance limit are rounded to 1,000 C-bills.
 
@@ -414,6 +414,26 @@ Every offer's opposition is filled to a target tonnage, its **challenge rating**
 
 The numbers live in `MissionTuning`.
 
+### Relative strength (confirmed December 1, 2026)
+
+A briefing never names the mechs to be faced, their number, their pilots' ranks or their tonnage. Instead it rates each part of the opposition: each enemy group on a patrol ("Group 1: easy"), the garrison and each wave of a Take and Hold ("Garrison: easy", "Wave 1: trivial"), and the whole opposition on a raid or a defense ("Opposing force: close fought"). There is no overall rating, so a patrol of several easy groups may add up to more than the company.
+
+The rating is the part's tonnage as a share of the company's tonnage in lances, shown only as an adjective:
+
+| Share | Adjective |
+|---|---|
+| below 50% | trivial |
+| below 75% | easy |
+| below 90% | manageable |
+| below 110% | close fought |
+| below 125% | challenging |
+| below 150% | long shot |
+| 150% or more | overwhelming |
+
+- **Company tonnage.** Every mech in any player's lance counts in full, whatever its damage and whether or not it has a MechWarrior or will deploy; the reserves do not count. With no mechs in lances, everything is overwhelming.
+- **Pilot ranks** do not affect it.
+- **Where it shows.** Under EXPECTED OPPOSITION on the phone and in the battle's Mission Details, and in force selection. The phone and force selection rate against the lances as they stand when shown; Mission Details keeps the ratings from launch.
+
 ### Take and Hold (confirmed November 26, 2026)
 
 A Take and Hold sends the company to seize an objective settlement from its garrison, then hold it against reinforcement waves sent to retake it. The battle is described in the [combat design](combat-design.md#take-and-hold-confirmed-november-26-2026).
@@ -421,7 +441,7 @@ A Take and Hold sends the company to seize an objective settlement from its garr
 - **Who offers them.** Like a raid, a Take and Hold attacks the opponent's ground, so it uses the attacking sides (see [Contract sides](#reputation-confirmed-november-5-2026)); pirates offer them too.
 - **Names.** "Take and Hold at Galatea", "Seizure of Galatea" or "Securing Galatea"; the briefing asks for a settlement taken from the opponent and held against their reinforcements.
 - **Opposition.** A garrison, then 1, 2 or 3 reinforcement waves, each count equally likely. The garrison and each wave are filled separately to half the challenge rating with the standard weight odds. The opposition lists the garrison first, then each wave in order, and every mech carries its wave (0 for the garrison). The reward follows the whole opposition's difficulty, waves included.
-- **Terms.** The phone shows "CONTRACT Take and Hold", "TAKE AND HOLD A garrison of 3 mechs · 2 reinforcement waves", and each enemy's place ("Garrison:", "Wave 1:") in the opposition list. Force selection repeats the garrison and wave count.
+- **Terms.** The phone shows "CONTRACT Take and Hold", "TAKE AND HOLD A garrison · 2 reinforcement waves", and the [relative strength](#relative-strength-confirmed-december-1-2026) of the garrison and each wave ("Garrison: easy", "Wave 1: trivial"). Force selection repeats them.
 - **Simulated Deployment** offers a **Take and Hold** choice, its garrison and waves rolled from the company's reputation as an offer's would be.
 
 ### Patrols (confirmed November 13, 2026)
@@ -431,7 +451,7 @@ A patrol sends the company across the battlefield: it visits a series of locatio
 - **Who offers them.** A patrol guards the employer's world, so it uses the guarding sides (see [Contract sides](#reputation-confirmed-november-5-2026)): Houses and ComStar offer them, pirates never do. A quarter of all offers are patrols.
 - **Locations.** 2, 3 or 4 locations (25/45/30%), the last being the extraction zone, so 1–3 patrol points.
 - **Opposition.** One enemy group on each leg between consecutive locations, none between the deployment and the first point, so the company can settle in before contact: the number of locations minus one. The patrol's 1.5 × tonnage is split evenly between the groups, and each is filled to its share with lighter weight odds, Light 55 / Medium 30 / Heavy 12 / Assault 3, with no limit on the number of mechs.
-- **Terms.** The phone shows "CONTRACT Patrol", "PATROL 2 points + extraction · 2 enemy groups", and each enemy's group in the opposition list.
+- **Terms.** The phone shows "CONTRACT Patrol", "PATROL 2 points + extraction · 2 enemy groups", and each enemy group's [relative strength](#relative-strength-confirmed-december-1-2026) ("Group 1: easy"). Force selection repeats them.
 
 ## Reputation (confirmed November 5, 2026)
 
