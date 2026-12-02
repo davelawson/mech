@@ -323,6 +323,22 @@ public sealed class OwnedMech
             yield return (item.StorageId, 1);
         foreach (var item in plan.Installed.Where(item => !installed.Contains(item.Id))) yield return (item.StorageId, -1);
     }
+    /// <summary>The spares a refit to this loadout takes from storage, in install order. Items bought for it are always taken; any other
+    /// newly installed item is taken only beyond those of its kind the same refit takes out, which can go straight back in elsewhere.</summary>
+    public string[] SparesNeeded(LoadoutPlan plan, IEnumerable<string> bought)
+    {
+        var changes = StorageChange(plan).ToArray();
+        static Dictionary<string, int> Tally(IEnumerable<string> ids) =>
+            ids.GroupBy(id => id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        var purchased = Tally(bought);
+        var freed = Tally(changes.Where(change => change.Count > 0).Select(change => change.Id));
+        var needed = new List<string>();
+        foreach (var (id, _) in changes.Where(change => change.Count < 0))
+            if (purchased.GetValueOrDefault(id) > 0) { purchased[id]--; needed.Add(id); }
+            else if (freed.GetValueOrDefault(id) > 0) freed[id]--;
+            else needed.Add(id);
+        return [.. needed];
+    }
     /// <summary>Changes to this loadout. Removed stock items stay removed; items already installed keep their place; new items
     /// arrive operational, bins full. Armor added arrives intact; armor taken off comes off what is left, so damage is kept.</summary>
     internal void Change(LoadoutPlan plan)

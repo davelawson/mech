@@ -97,8 +97,13 @@ public partial class HangarScreen : Control
     public SystemMarket? OrbitMarket => MarketSystemId is { } system ? Campaign?.Market(system) : null;
     /// <summary>"Only 2 Medium Laser left in the market" when the selected mech's purchases exceed the market's stock.</summary>
     public string? SelectedShortage => SelectedPurchases.Count == 0 ? null : OrbitMarket is { } market ? market.Shortage(SelectedPurchases) : "No market here";
+    /// <summary>"Not enough Medium Laser in storage" when storage, with what the selected mech's pending loadout takes out and buys,
+    /// lacks a spare it installs, as when a co-op player's refit has taken the last one.</summary>
+    public string? SelectedStorageShortage => !SelectedHasPendingChanges ? null : PendingStorageChange(SelectedMech.Id)
+        .Where(pair => _roster.Stored(pair.Key) + pair.Value < 0).Select(pair => $"Not enough {StorageCatalog.Describe(pair.Key)!.Name} in storage")
+        .FirstOrDefault();
     public bool SelectedCanApply => SelectedHasPendingChanges && !SelectedOverTonnageLimit && SelectedAffordable && SelectedControlled && !SelectedLocked
-        && SelectedShortage is null;
+        && SelectedShortage is null && SelectedStorageShortage is null;
     /// <summary>How many of an item the market holds beyond every mech's pending purchases.</summary>
     public int MarketLeft(string storageId) => (OrbitMarket?.Stock(storageId) ?? 0) - _purchases.Keys.Sum(id => Purchases(id).Count(item => item == storageId));
     public MechPreview Preview { get; private set; } = null!;
@@ -436,18 +441,23 @@ public partial class HangarScreen : Control
         }
         _previews.Remove(mech.Id); Refresh();
     }
-    /// <summary>Storage as the hangar shows it: items taken out in pending loadouts are in it, and items pending installation from
-    /// storage, on any mech, are already out of it. Pending purchases never touch it.</summary>
+    /// <summary>Storage as the selected mech's refit can use it: items its pending loadout takes out are in it, since they can go
+    /// back in elsewhere in the same refit, and spares other mechs' pending loadouts take from storage are already out of it. Items
+    /// taken out of other mechs only reach storage when their refits complete. Pending purchases never touch it.</summary>
     public Dictionary<string, int> StorageCounts()
     {
         var counts = _roster.Storage.ToDictionary(entry => entry.Id, entry => entry.Count, StringComparer.Ordinal);
-        foreach (var (id, plan) in _pending)
-            foreach (var (stored, count) in _roster.Mechs.Single(mech => mech.Id == id).StorageChange(plan).Concat(Purchases(id).Select(item => (item, 1))))
-                counts[stored] = counts.GetValueOrDefault(stored) + count;
+        foreach (var id in _pending.Keys)
+            foreach (var (stored, count) in PendingStorageChange(id))
+                if (id == SelectedMech.Id || count < 0) counts[stored] = counts.GetValueOrDefault(stored) + count;
         foreach (var id in counts.Where(pair => pair.Value == 0 && _roster.Storage.All(entry => entry.Id != pair.Key)).Select(pair => pair.Key).ToArray())
             counts.Remove(id);
         return counts;
     }
+    /// <summary>What a mech's pending loadout does to storage, item by item: what it takes out and buys, less what it installs.</summary>
+    private Dictionary<string, int> PendingStorageChange(string mechId) =>
+        _roster.Mechs.Single(mech => mech.Id == mechId).StorageChange(_pending[mechId]).Concat(Purchases(mechId).Select(item => (Id: item, Count: 1)))
+            .GroupBy(change => change.Id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Sum(change => change.Count), StringComparer.Ordinal);
     /// <summary>A right click over a location panel's slots removes the item there when it is removable. Returns
     /// whether the click landed on a slot, so it does not also go back.</summary>
     public bool RightClick(Vector2 viewportPosition)
@@ -575,7 +585,10 @@ public partial class HangarScreen : Control
         // The strip follows the selected mech: selecting one in another group, or moving it to one, shows that group.
         ShownLance = _roster.Mechs[index].Lance;
         if (index != _selected) { _debugHardpoint = 0; if (_debugMount is not null) _debugMount.Visible = false; }
-        _selected = index; var mech = DisplayedMech; var spec = mech.Spec; var warrior = _roster.Pilot(mech);
+        // Storage counts what the selected mech's refit can use, so it changes with the selection.
+        var reselected = index != _selected;
+        _selected = index; if (reselected) ShowStorage();
+        var mech = DisplayedMech; var spec = mech.Spec; var warrior = _roster.Pilot(mech);
         Preview.Display(mech);
         var layout = CriticalLayout.For(spec); var mounts = MountLayout.For(spec, mech.Installed, layout);
         var purchased = _purchases.GetValueOrDefault(SelectedMech.Id, []);
@@ -626,6 +639,7 @@ public partial class HangarScreen : Control
         var bought = SelectedPurchases.Count; var cost = SelectedPurchaseCost;
         ApplyButton.TooltipText = mech.OverTonnageLimit ? $"More than {EquipmentRules.TonnageLeewayPercent}% over tonnage (max {Tons(EquipmentRules.MaxTons(mech.Definition.Tonnage))} t)"
             : SelectedShortage is { } shortage ? shortage
+            : SelectedStorageShortage is { } lacking ? lacking
             : string.Join("\n", new[] { SelectedRefit is { } refit ? RefitDetails(refit) : "",
                 bought == 0 ? "" : $"{(SelectedAffordable ? "Buys" : "Not enough C-bills to buy")} {bought} {(bought == 1 ? "item" : "items")} · {Money(cost)}" }
                 .Where(line => line.Length > 0));

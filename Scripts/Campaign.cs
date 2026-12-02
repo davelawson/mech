@@ -284,7 +284,8 @@ public sealed class Campaign
     }
 
     /// <summary>Orders a refit of a mech to a loadout, paying now for the items it buys from the market, which join storage.
-    /// The spares it installs are reserved from storage. The mech keeps its loadout until a repair bay finishes the refit.
+    /// The spares it installs are reserved from storage: all it buys, and the rest beyond items of their kind the refit takes out. The
+    /// mech keeps its loadout until a repair bay finishes the refit.
     /// Nothing changes unless the purchase is affordable and the loadout is valid.</summary>
     public void OrderRefit(string mechId, LoadoutPlan plan, IReadOnlyCollection<string> bought)
     {
@@ -298,7 +299,7 @@ public sealed class Campaign
         if (bought.Count > 0 && OrbitMarket!.Shortage(bought) is { } shortage) throw new InvalidOperationException(shortage + ".");
         var estimate = Repairs.RefitEstimate(mech, plan) ?? throw new InvalidOperationException("That loadout changes nothing.");
         if (mech.WithLoadout(plan).OverTonnageLimit) throw new ArgumentException("The loadout is more than 20% over tonnage.");
-        var reserved = mech.StorageChange(plan).Where(change => change.Count < 0).Select(change => change.Id).ToArray();
+        var reserved = mech.SparesNeeded(plan, bought);
         if (reserved.GroupBy(id => id, StringComparer.Ordinal).Any(group => roster.Stored(group.Key) + bought.Count(id => id == group.Key) < group.Count()))
             throw new ArgumentException("Storage lacks the spares this loadout installs.");
         foreach (var id in bought) roster.Store(id, 1);

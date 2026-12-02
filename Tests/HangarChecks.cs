@@ -640,6 +640,33 @@ public partial class SmokeTests
             && !hangar.ApplyButton.Disabled, "a lightened mech warns Under Tonnage in yellow and can apply");
         await Capture("hangar-under-tonnage");
         await Click(hangar.ResetButton);
+
+        // An item taken out can go back in elsewhere in the same refit, but reaches storage for other mechs only when the refit completes.
+        var spares = roster.Stored(storageId);
+        roster.Store(storageId, -spares); hangar.Refresh(); await Frames();
+        hangar.Remove(weapon.Id); await Frames();
+        Check(StorageCount(hangar, weapon.Name) == 1, "an item taken out shows in storage for its own mech");
+        var otherMech = roster.Mechs.ToList().FindIndex(item => item != hangar.SelectedMech && item.Repair is null);
+        hangar.Select(otherMech); await Frames();
+        Check(StorageCount(hangar, weapon.Name) == 0 && hangar.InstallProblem(storageId, weapon.Location) == "None in storage",
+            "an item taken out of another mech is not in storage until that refit completes");
+        hangar.Select(index); await Frames();
+        Check(hangar.Install(storageId, weapon.Location) && StorageCount(hangar, weapon.Name) == 0 && !hangar.ApplyButton.Disabled,
+            "an item taken out installs back into its own mech");
+        // Apply refuses a refit storage can no longer supply, as when a co-op player's refit took the last spare.
+        var spareBin = roster.Storage.Select(item => item.Id).First(id => id.StartsWith("ammo:", StringComparison.Ordinal) && hangar.LocationPanels.Keys.Any(location => hangar.InstallProblem(id, location) is null));
+        var bins = roster.Stored(spareBin);
+        Check(hangar.Install(spareBin, hangar.LocationPanels.Keys.First(location => hangar.InstallProblem(spareBin, location) is null)), "a spare bin installs");
+        roster.Store(spareBin, -bins); hangar.Refresh(); await Frames();
+        Check(hangar.ApplyButton.Disabled && hangar.ApplyButton.TooltipText == $"Not enough {StorageCatalog.Describe(spareBin)!.Name} in storage",
+            "Apply is disabled while storage lacks a spare the loadout installs");
+        roster.Store(spareBin, bins); hangar.Remove(hangar.SelectedPlan.Installed.Single(item => item.StorageId == spareBin).Id); await Frames();
+        var movingMech = hangar.SelectedMech;
+        await Click(hangar.ApplyButton);
+        if (_app.Dialog.Visible) await Click(DialogButton("Apply anyway"));
+        Check(movingMech.Repair is { Refit: true, Parts: null } && roster.Stored(storageId) == 0 && !hangar.HasPendingChanges,
+            "Apply orders a refit moving an item without a spare in storage");
+        _app.State.CancelRepair(movingMech.Id); roster.Store(storageId, spares); hangar.Refresh(); await Frames();
     }
 
     /// <summary>The Inventory and Market tabs, buying by dragging from the market, paying on Apply, and no market in transit.</summary>

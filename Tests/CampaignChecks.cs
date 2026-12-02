@@ -407,6 +407,18 @@ internal static class CampaignChecks
         check(mech.Repair is null && roster.Stored(part) == stored + 1 && mech.Installed.IsEmpty && campaign.Cash == cash,
             "cancelling a refit returns its spares, keeps the loadout and costs nothing");
 
+        // Moving: an item the refit takes out covers an install of its kind, so moving one needs no spare in storage.
+        var mover = roster.Mechs[^1]; var moved = mover.Spec.Weapons[0]; var movedPart = StorageCatalog.WeaponId(moved.Kind);
+        roster.Store(movedPart, -roster.Stored(movedPart));
+        var moving = LoadoutPlan.Removing([moved.Id]) with { Installed = [new(Loadout.NextId(mover.Installed), movedPart, moved.Location)] };
+        campaign.OrderRefit(mover.Id, moving, []);
+        check(mover.Repair is { Refit: true, Parts: null } && roster.Stored(movedPart) == 0,
+            "a refit's own removals cover its installs of their kind, so moving an item needs no spare");
+        var moveDone = mover.Repair!.Completes!.Value;
+        while (campaign.Date < moveDone) campaign.AdvanceOneDay();
+        check(mover.Repair is null && mover.Removed.Contains(moved.Id) && mover.Installed.Single().StorageId == movedPart && roster.Stored(movedPart) == 0,
+            "a finished move fits the item that came out, leaving storage as it was");
+
         // Mass: more than 20% over the rating is refused, in an order or a save.
         var heavy = mech.Plan with { Installed = [.. Enumerable.Range(1, 40).Select(i =>
             new InstalledItem($"fit:{Loadout.InstallOrder(Loadout.NextId(mech.Installed)) + i}", StorageCatalog.HeatSinkId(mech.Spec.HeatSinkType), MechLocation.LeftTorso))] };
