@@ -37,6 +37,9 @@ internal static partial class CombatChecks
 
     private static void CheckLrms(Action<bool, string> check)
     {
+        check(WeaponDefinitions.All.Where(item => item.Family == WeaponFamily.Srm).All(item => Math.Abs(item.Cooldown * 1.5 - 10) < 1e-5)
+                && WeaponDefinitions.All.Where(item => item.Family == WeaponFamily.Lrm).All(item => item.Cooldown == 10),
+            "SRMs fire half again as often as LRMs");
         check(Math.Abs(CombatRules.MissileFlightSeconds(1050) - 2) < 1e-6, "LRMs fly 525 metres per second");
         check(Math.Abs(CombatRules.SrmFlightSeconds(810) - 810 / 525.0) < 1e-6 && Math.Abs(CombatRules.SrmFlightSeconds(270) - .776) < 1e-3
                 && CombatRules.SrmFlightSeconds(0) == 0,

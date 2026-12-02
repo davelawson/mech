@@ -38,6 +38,9 @@ public sealed record WeaponDefinition(WeaponKind Kind, WeaponFamily Family, int 
 /// <summary>The single table of weapon kinds. Every <see cref="WeaponKind"/> has exactly one entry.</summary>
 public static class WeaponDefinitions
 {
+    /// <summary>SRMs fire half again as often as the other missile racks: two thirds of their 10-second cooldown.</summary>
+    public const float SrmCooldown = 10 / 1.5f;
+
     public static ImmutableArray<WeaponDefinition> All { get; } =
     [
         new(WeaponKind.SmallLaser, WeaponFamily.Laser, 0, 1, .5f, 3, null),
@@ -55,9 +58,9 @@ public static class WeaponDefinitions
         new(WeaponKind.LRM10, WeaponFamily.Lrm, 10, 2, 5, 10, AmmoKind.LRM10),
         new(WeaponKind.LRM15, WeaponFamily.Lrm, 15, 3, 7, 10, AmmoKind.LRM15),
         new(WeaponKind.LRM20, WeaponFamily.Lrm, 20, 5, 10, 10, AmmoKind.LRM20),
-        new(WeaponKind.SRM2, WeaponFamily.Srm, 2, 1, 1, 10, AmmoKind.SRM2),
-        new(WeaponKind.SRM4, WeaponFamily.Srm, 4, 1, 2, 10, AmmoKind.SRM4),
-        new(WeaponKind.SRM6, WeaponFamily.Srm, 6, 2, 3, 10, AmmoKind.SRM6),
+        new(WeaponKind.SRM2, WeaponFamily.Srm, 2, 1, 1, SrmCooldown, AmmoKind.SRM2),
+        new(WeaponKind.SRM4, WeaponFamily.Srm, 4, 1, 2, SrmCooldown, AmmoKind.SRM4),
+        new(WeaponKind.SRM6, WeaponFamily.Srm, 6, 2, 3, SrmCooldown, AmmoKind.SRM6),
     ];
 
     private static readonly ImmutableDictionary<WeaponKind, WeaponDefinition> ByKind = All.ToImmutableDictionary(item => item.Kind);

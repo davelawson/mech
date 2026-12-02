@@ -105,7 +105,7 @@ public sealed partial class CombatSimulation
             if (weapon.Remaining > .000001 || target is null || !CanFire(unit, target, weapon)) continue;
             // A weapon that cannot hit never fires, and so never spends heat; nor does an ammo weapon its economy holds back.
             var chance = TerrainHitChance(unit, target, weapon);
-            if (chance > 0 && !SavingAmmo(unit, target, weapon)) candidates.Add((weapon, target, weapon.Damage * chance, i));
+            if (chance > 0 && !SavingAmmo(unit, target, weapon)) candidates.Add((weapon, target, weapon.DamageAt(unit.Position.DistanceTo(target.Position)) * chance, i));
         }
         return candidates.OrderByDescending(item => Math.Round(CombatRules.DamagePerHeat(item.Expected, item.Weapon.Spec.Heat), 9))
             .ThenByDescending(item => Math.Round(item.Expected, 9)).ThenBy(item => item.Index).Select(item => (item.Weapon, item.Target)).ToArray();

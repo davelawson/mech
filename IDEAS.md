@@ -31,6 +31,7 @@ Right clicking shouldn't go back
 - Add a per-mech history, like the MechWarriors' service history (pilots, kills, damage taken, battles fought)
 - repair at the same time as refitting.  Maybe clicking on repair armour sets armour to be repaired, but still requires 'Apply'
 - manually making and undoing a change on a mech still triggers a refitting job
+- Weapon tooltips don't mention laser damage falloff or show cooldowns, so SRMs' faster fire isn't visible outside battle.
 
 ### Roster Interface
 - Specialist staff.  These are people that add specific one-off bonuses.
@@ -82,14 +83,12 @@ Right clicking shouldn't go back
 - Supporting forces fighting alongside the company could use the enemy tactics layer, which is written for any AI-controlled side.
 - Enemies don't weigh the target's speed when choosing targets or deciding to run; they could favour slow targets.
 - An enemy whose surrender was refused while armed, and which then loses its last weapon, neither surrenders again nor flees.
+- Mechs' preferred range is a third of each weapon's reach, weighted by full damage. It ignores laser damage falloff and LRMs' freedom from the range penalty, so LRM boats could stand further off and laser mechs could close in.
 
 ### Mech Cards
 
 ### Balance
-- Give weapons their own maximum-range penalties instead of the shared +4, with some suffering much less at long range than others (i.e. lasers, LRMs).
-- lasers should suffer only half the penalty to accuracy from range, but should scale to 50% damage at maximum range
-- LRMs should have no impact due to range
-- SRMs should double their rate of fire
+- Give the remaining weapons (autocannons, PPCs, SRMs, machine guns, flamers) their own maximum-range penalties instead of the shared +4; lasers and LRMs already have theirs.
 - Flamers need a graphic
 - Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.  Consider calculating it for each weapon individually from their mount points.
 
@@ -117,6 +116,7 @@ Right clicking shouldn't go back
 - Shoulder view: show on each sight line whether the enemy is in weapon range and firing arc, and the distance.
 - Shoulder view: trees and other mechs can block the camera; fade whatever stands between it and the followed mech.
 - Shoulder view: with a rock or wall right behind the mech, the camera rises over it and loses it from the picture.
+- The shot preview breaks ties between weapons with equal hit chance by full damage rather than damage at the current range.
 
 ### Mech Details Panel
 - The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.

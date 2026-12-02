@@ -470,9 +470,9 @@ internal static partial class CombatChecks
         check(stock.Minimum == 0 && stock.Maximum == 9, "imported catalog retains the stock longest range");
         var sim = HeatFixture([stock], gunnery: 4); var f = Friendly(sim); var e = Enemy(sim);
         var weapon = f.Weapons[0];
-        // Gunnery 4, the base 3 and −1 for standing still, plus up to 4 for range: 6 to 10.
-        foreach (var (distance, chance) in new[] { (20f, 26d / 36), (50f, 26d / 36), (145f, 1 - 5.5 * 4.5 / 72), (240f, 21d / 36), (335f, 5.5 * 6.5 / 72),
-            (430f, 15d / 36), (620f, 10d / 36), (810f, 6d / 36), (810.3f, 0d) })
+        // Gunnery 4, the base 3 and −1 for standing still, plus up to 2 for a laser's halved range modifier: 6 to 8.
+        foreach (var (distance, chance) in new[] { (20f, 26d / 36), (50f, 26d / 36), (145f, 1 - 5.25 * 4.25 / 72), (240f, 1 - 5.5 * 4.5 / 72),
+            (335f, 1 - 5.75 * 4.75 / 72), (430f, 21d / 36), (620f, 5.5 * 6.5 / 72), (810f, 15d / 36), (810.3f, 0d) })
         {
             e.Position = Vector2.Right * distance; sim.RefreshDetection();
             check(Math.Abs(CombatSimulation.HitChance(f, e, weapon) - chance) < .000001,

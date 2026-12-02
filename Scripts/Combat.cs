@@ -168,6 +168,11 @@ public static partial class CombatRules
     public const double InterferenceSeconds = 5;
     /// <summary>Target-number penalty for an LRM salvo guided by a spotter's sight.</summary>
     public const int IndirectFireModifier = 1;
+    /// <summary>A laser's damage falls evenly from full at no distance to this share at its maximum range.</summary>
+    public const double LaserDamageAtMaximumRange = .5;
+    /// <summary>A laser's damage at <paramref name="distance"/>, rounded to whole tenths of a stock point, halves away from zero.</summary>
+    public static int LaserRangeDamage(int damage, float distance, float maximumRange) => (int)Math.Round(
+        damage * (1 - (1 - LaserDamageAtMaximumRange) * Math.Clamp(distance / maximumRange, 0, 1)), MidpointRounding.AwayFromZero);
     /// <summary>The first half of a laser burn rounds up.</summary>
     public static int LaserFirstHalf(int damage) => (damage + 1) / 2;
     // 2d6 hit-location weights in 36ths; they also weight a laser's sweep into an adjacent location.
@@ -217,6 +222,9 @@ public sealed class CombatWeapon
     public bool Enabled { get; set; } = true;
     public double Remaining { get; internal set; }
     public int Damage => CombatRules.Damage(Spec);
+    /// <summary>The damage a hit deals at <paramref name="distance"/>: a laser's falls off with range, every other weapon's is
+    /// <see cref="Damage"/>.</summary>
+    public int DamageAt(float distance) => CombatRules.IsLaser(Spec.Kind) ? CombatRules.LaserRangeDamage(Damage, distance, MaximumRange) : Damage;
     /// <summary>This weapon's record over the battle, for the post-battle summary.</summary>
     public WeaponTally Tally { get; internal set; } = new();
     internal CombatWeapon(WeaponSpec spec) { Spec = spec; }
@@ -907,14 +915,15 @@ public sealed partial class CombatSimulation
                 var bullets = CombatRules.IsMachineGun(weapon.Spec.Kind);
                 // A burn only spreads to an adjacent location across a target in motion at the moment it is struck.
                 var second = !laser ? (MechLocation?)null : target.InMotion ? RollAdjacentLocation(location) : location;
-                var damage = !hit ? 0 : laser ? CombatRules.LaserFirstHalf(weapon.Damage)
-                    : salvo ? missiles.Count(missile => missile.Hit) * weapon.Spec.DamageProfile.PerProjectile : weapon.Damage;
                 var distance = unit.Position.DistanceTo(target.Position);
+                var burn = laser ? weapon.DamageAt(distance) : 0;
+                var damage = !hit ? 0 : laser ? CombatRules.LaserFirstHalf(burn)
+                    : salvo ? missiles.Count(missile => missile.Hit) * weapon.Spec.DamageProfile.PerProjectile : weapon.Damage;
                 var shot = new CombatShot(unit.Id, target.Id, unit.Position, target.Position, weapon.Spec.Name, hit, location,
                     damage, weapon.Spec.Heat, hit ? CombatRules.FlamerHeat(weapon.Spec) : 0)
                 {
                     Chance = chance, Roll = roll, WeaponId = weapon.Spec.Id, Mount = DraftCatalog.Abbreviation(weapon.Spec.Location) + (weapon.Spec.Rear ? " rear" : ""),
-                    Sequence = ++_sequence, SecondLocation = second, SecondDamage = laser ? weapon.Damage - damage : 0,
+                    Sequence = ++_sequence, SecondLocation = second, SecondDamage = laser ? burn - damage : 0,
                     FlightSeconds = shell ? CombatRules.ShellFlightSeconds(distance) : bullets ? CombatRules.BulletFlightSeconds(distance) : ppc ? CombatRules.PpcFlightSeconds(distance, weapon.Spec) : CombatRules.IsSrm(weapon.Spec.Kind) ? CombatRules.SrmFlightSeconds(distance)
                         : salvo ? CombatRules.MissileFlightSeconds(distance) : 0,
                     Missiles = missiles, MissileDamage = salvo ? weapon.Spec.DamageProfile.PerProjectile : 0,

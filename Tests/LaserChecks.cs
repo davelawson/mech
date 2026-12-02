@@ -4,8 +4,9 @@ namespace Mech.Tests;
 
 internal static partial class CombatChecks
 {
+    // Its 3,600-metre reach keeps the full 50 damage, after range falloff and rounding, at the fixture's 60 metres.
     private static WeaponSpec TestLaser(string id = "laser") =>
-        new(id, "Medium Laser", MechLocation.RightArm, false, 3, new(DamageKind.Direct, 50, 1, 0), 0, 30, null, WeaponKind.MediumLaser);
+        new(id, "Medium Laser", MechLocation.RightArm, false, 3, new(DamageKind.Direct, 50, 1, 0), 0, 40, null, WeaponKind.MediumLaser);
 
     // Friendly carries an enabled laser; the enemy holds fire unless a check arms its lethal cannon.
     // By default the enemy is twisting its torso back to center, so laser burns spread across locations.
@@ -29,6 +30,20 @@ internal static partial class CombatChecks
             "laser adjacency is symmetric");
         check(CombatRules.LaserFirstHalf(3) == 2 && CombatRules.LaserFirstHalf(5) == 3 && CombatRules.LaserFirstHalf(8) == 4 && CombatRules.LaserFirstHalf(50) == 25,
             "the first half of a laser burn rounds up");
+        check(CombatRules.LaserRangeDamage(50, 0, 810) == 50 && CombatRules.LaserRangeDamage(50, 405, 810) == 38
+                && CombatRules.LaserRangeDamage(50, 810, 810) == 25 && CombatRules.LaserRangeDamage(80, 675, 1350) == 60,
+            "laser damage falls evenly from full at no distance to half at maximum range, rounding halves up");
+
+        var ranged = HeatFixture([TestLaser() with { Maximum = 9 }, HeatGun("cannon", 0, 100)]); var far = Enemy(ranged);
+        far.Firing = FiringMode.HoldFire; Friendly(ranged).Weapons[1].Enabled = false; ranged.Paused = false;
+        far.Position = new(607.5f, 0); ranged.RefreshDetection();
+        check(Friendly(ranged).Weapons[0].DamageAt(607.5f) == 31 && Friendly(ranged).Weapons[1].DamageAt(607.5f) == 100,
+            "only lasers lose damage with range");
+        var farArmor = far.ArmorLost + far.StructureLost;
+        Steps(ranged, 11);
+        var farShot = ranged.History[0].Shot;
+        check(farShot.Hit && farShot.Damage == 16 && farShot.SecondDamage == 15 && far.ArmorLost + far.StructureLost - farArmor == 31,
+            "a laser hit three quarters of its reach away burns for 62.5% damage, split across the two halves");
 
         var sim = LaserFixture(); var friendly = Friendly(sim); var enemy = Enemy(sim);
         var armor = enemy.ArmorLost + enemy.StructureLost;

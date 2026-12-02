@@ -38,11 +38,15 @@ public static partial class CombatRules
         : targetNumber >= 7 ? (13 - targetNumber) * (14 - targetNumber) / 72 : 1 - (targetNumber - 1) * (targetNumber - 2) / 72;
     /// <summary>How much harder a target is to hit for its actual speed over the ground, whatever its gait.</summary>
     public static double TargetSpeedModifier(double kmh) => Math.Min(kmh / TargetKmhPerModifier, MaxTargetSpeedModifier);
-    /// <summary>Rises evenly from nothing at the weapon's minimum range, or at point-blank range without one, to its most at maximum range.</summary>
+    /// <summary>The share of the range modifier a weapon family takes: lasers half, LRMs none, everything else all of it.</summary>
+    public static double RangeModifierShare(WeaponFamily family) => family switch { WeaponFamily.Laser => .5, WeaponFamily.Lrm => 0, _ => 1 };
+    /// <summary>Rises evenly from nothing at the weapon's minimum range, or at point-blank range without one, to its most at maximum range,
+    /// scaled by the family's <see cref="RangeModifierShare"/>.</summary>
     public static double RangeModifier(CombatWeapon weapon, float distance)
     {
         var clear = weapon.MinimumRange > 0 ? weapon.MinimumRange : PointBlankRange;
-        return MaxRangeModifier * Math.Clamp((distance - clear) / (weapon.MaximumRange - clear), 0, 1);
+        return RangeModifierShare(WeaponDefinitions.Of(weapon.Spec.Kind).Family) * MaxRangeModifier
+            * Math.Clamp((distance - clear) / (weapon.MaximumRange - clear), 0, 1);
     }
     /// <summary>Rises evenly from nothing at the weapon's minimum range to its most at no distance at all.</summary>
     public static double MinimumRangeModifier(CombatWeapon weapon, float distance) => distance >= weapon.MinimumRange ? 0
