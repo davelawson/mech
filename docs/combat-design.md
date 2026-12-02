@@ -370,7 +370,7 @@ Accuracy has no whole-number steps for range, minimum range, heat, the shooter's
 - **Range.** A weapon has only a minimum and a maximum range. It has no range penalty at its minimum range, or within 50 m without one, and the penalty grows evenly to +4 at maximum range. Lasers (not PPCs) take half of it, up to +2, and LRMs none. No weapon can fire beyond its maximum range.
 - **Minimum range.** Inside it the penalty grows evenly, to +3 at no distance.
 - **Shooter.** A stationary mech gains a point of accuracy (−1), as soon as it stops, even while turning in place or twisting. A moving one has a penalty that grows evenly from 0 to +1 at its full walk and +2 at its full run. Reversing costs 0 to +2 at its full walk. The walk and run are the mech's own at that moment, after damage, heat and the ground, so a full walk or run always costs the same. Jumping costs a flat +3.
-- **Target.** Each 30 km/h of actual ground speed makes a target 1 harder to hit, up to +5 at 150 km/h. A jumping target adds 1 more.
+- **Target.** Each 30 km/h of actual ground speed makes a target 1 harder to hit, up to +5 at 150 km/h. A jumping target adds 1 more. [Evasiveness](evasiveness.md) is planned to replace this with speed averaged over 5 seconds plus jank.
 - **Heat.** See [heat buildup](#heat-buildup-and-dissipation-confirmed-october-29-2026).
 - **Slim chances.** A weapon may fire at any chance above zero.
 - **Preferred distance.** A mech's default distance weighs a third of each weapon's maximum range, but no less than its minimum range.

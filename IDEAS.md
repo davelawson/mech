@@ -105,9 +105,9 @@ Right clicking shouldn't go back
 - enemy pilots should tend to be better in bigger mechs
 - enhanced cooling while in water
 - Withdrawing during the three-second wind-down of a won battle still fails the mission.
-- add a rolling window for evasiveness
+- Implement the planned evasiveness rules in `docs/evasiveness.md` (5 s average speed plus jank), then swap the target-movement rule in `combat-tuning.md` and `combat-design.md` for links to it.
 - add an evasiveness indicator in the 3d view
-- add an evasiveness indicator in the mech details with tooltips
+- add an evasiveness indicator in the mech details, with tooltips breaking EV into EVS and EVJ
 - incorporate piloting checks as part of evasiveness
 - A fled enemy's "? Last seen" marker stays on the battlefield for the rest of the battle; remove it once the mech has fled.
 - Backtick with nothing selected still fits the view to mechs that have left the battlefield.
