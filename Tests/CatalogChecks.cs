@@ -98,7 +98,7 @@ internal static class CatalogChecks
                 var packet = int.Parse(text.Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture);
                 if (text.Contains("/ missile", StringComparison.Ordinal)) packet *= int.Parse(name.Split(' ')[^1], System.Globalization.CultureInfo.InvariantCulture);
                 packet = name == "Machine Gun" ? 5 : packet * scale;
-                var cooldown = name switch { "Machine Gun" => 2, "Small Laser" => 3, "Medium Laser" => 5, "Flamer" => 6, "Large Laser" or "ER Large Laser" => 7,
+                var cooldown = name switch { "Machine Gun" => 2, "Small Laser" => 3, "Medium Laser" => 5, "Flamer" => 5, "Large Laser" or "ER Large Laser" => 7,
                     _ when name.StartsWith("SRM", StringComparison.Ordinal) => 10 / 1.5f, _ => 10f };
                 check(CombatRules.Damage(w) == packet && CombatRules.Cooldown(w) == cooldown
                     && CombatRules.FlamerHeat(w) == (name == "Flamer" ? 2 : 0), $"{m.Id}/{w.Id} preserves damage, cadence and target heat");

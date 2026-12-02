@@ -89,7 +89,6 @@ Right clicking shouldn't go back
 
 ### Balance
 - Give the remaining weapons (autocannons, PPCs, SRMs, machine guns, flamers) their own maximum-range penalties instead of the shared +4; lasers and LRMs already have theirs.
-- Flamers need a graphic
 - Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.  Consider calculating it for each weapon individually from their mount points.
 
 ### Main Tactical View
@@ -117,6 +116,8 @@ Right clicking shouldn't go back
 - Shoulder view: trees and other mechs can block the camera; fade whatever stands between it and the followed mech.
 - Shoulder view: with a rock or wall right behind the mech, the camera rises over it and loses it from the picture.
 - The shot preview breaks ties between weapons with equal hit chance by full damage rather than damage at the current range.
+- Flamer fire could linger: a hit leaves the target briefly burning, and a miss leaves a short ground fire or scorch mark, like a laser's burn mark.
+- Each flamer shot creates 80 meshes, so a Firestarter firing all four flamers makes 320. If big fights lose frame rate, reuse the meshes or switch to GPU particles.
 
 ### Mech Details Panel
 - The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.
@@ -141,6 +142,7 @@ Right clicking shouldn't go back
 ## Video
 
 ## Audio
+- Flamers make no sound where the stream lands, unlike shells, bullets and missiles. Add a fire-roar cue, and check that the firing cue lasts as long as the one-second stream.
 
 ## File Menu
 - Display wealth, funds, date, and company name for each save

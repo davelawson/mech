@@ -371,6 +371,79 @@ public partial class SmokeTests
             }
             Check(!sparked && wide && Rounds(spray!).Length == 0, "missed rounds spray beside and past the rolled location and vanish without sparks");
 
+            // A flamer pours a one-second stream of fire puffs that cool from white-hot to dark red on their way.
+            Check(Math.Abs(CombatViewport.FlameSeconds - 1) < .05f && CombatViewport.FlamePuffs > 0 && CombatViewport.FlamePuffColor(0).B > .7f
+                    && CombatViewport.FlamePuffColor(1).G < .2f && CombatViewport.FlamePuffColor(.5f).R == 1,
+                "a flamer stream lasts about a second, its fire cooling from white-hot through orange to dark red");
+            void DeployFlamer()
+            {
+                DeployGunners();
+                foreach (var weapon in sim.Units.Single(unit => unit.Side == CombatSide.Friendly).Weapons) weapon.Enabled = weapon.Spec.Kind == WeaponKind.Flamer;
+            }
+            CombatShot? Stream(bool hit)
+            {
+                for (var step = 0; step < 4000; step++)
+                {
+                    var before = shots.Count; sim.Advance(CombatRules.StepSeconds); field._Process(0);
+                    if (shots.Skip(before).FirstOrDefault(shot => shot.Hit == hit && field.Flames().Any(item => item.Shot == shot)) is { } found)
+                        return found;
+                }
+                return null;
+            }
+            (CombatShot Shot, float Fired, bool Launched, Vector3 Position, Vector3 End, MeshInstance3D Fire, MeshInstance3D Smoke)[] Puffs(CombatShot shot) =>
+                field.Flames().Where(item => item.Shot == shot).ToArray();
+            DeployFlamer();
+            var stream = Stream(hit: true);
+            Check(stream is not null, "the exchange produced a visible flamer hit");
+            var puffs = Puffs(stream!);
+            Check(puffs.Length == CombatViewport.FlamePuffs && puffs.Count(puff => puff.Launched) is >= 1 and <= 4 && field.NozzleGlowing(stream!),
+                "a stream opens with its first fire puffs at the glowing nozzle");
+            sim.Advance(.4); field._Process(0);
+            puffs = Puffs(stream!);
+            var flameTarget = ModelAt(sim.Unit(stream!.TargetId)).LocationCenter(stream.Location);
+            var nozzle = field.ShotPaths().Single(path => path.Shot == stream).From;
+            var burning2 = puffs.Where(puff => puff.Fire.Visible).ToArray();
+            var emitted = CombatViewport.FlameEmitSeconds / CombatViewport.FlamePuffs;
+            Check(puffs.Count(puff => puff.Launched) >= (int)(.4f / emitted) && puffs.Count(puff => puff.Launched) <= (int)(.45f / emitted) + 1
+                    && puffs.Where(puff => puff.Launched).All(puff => puff.End.DistanceTo(flameTarget) <= CombatViewport.FlameScatter * Mathf.Sqrt(3) + 1.5e-3f)
+                    && burning2.Any(puff => puff.Position.DistanceTo(nozzle) < puff.Position.DistanceTo(flameTarget))
+                    && burning2.Any(puff => puff.Position.DistanceTo(flameTarget) < CombatViewport.FlameScatter * 2 + CombatViewport.FlameTurbulence * 1.5f),
+                "the stream keeps pouring, reaching from the nozzle to the struck location with every puff aimed there");
+            Check(burning2.Select(puff => CombatViewport.FlamePuffTint(puff.Fire).G).Distinct().Count() > 3
+                    && puffs.Any(puff => puff.Smoke.Visible),
+                "the stream's puffs show a range of fire colors and trail smoke");
+            var (flameCamera, flameSize) = (field.Camera.GlobalTransform, field.Camera.Size);
+            var middle = (nozzle + flameTarget) / 2;
+            field.Camera.Size = 220 * CombatRules.BodyScale * 4; field.Camera.Position = middle + new Vector3(-700, 500, 0); field.Camera.LookAt(middle);
+            await Capture("flamer-stream");
+            field.Camera.Size = 60 * CombatRules.BodyScale * 4; field.Camera.Position = flameTarget + new Vector3(-700, 500, 0); field.Camera.LookAt(flameTarget);
+            await Capture("flamer-close");
+            sim.Advance(.3); field._Process(0);
+            Check(Puffs(stream).Count(puff => puff.Launched) == CombatViewport.FlamePuffs && !field.NozzleGlowing(stream),
+                "the nozzle stops pouring after the emission window");
+            await Capture("flamer-tail");
+            (field.Camera.GlobalTransform, field.Camera.Size) = (flameCamera, flameSize);
+            sim.Advance(CombatViewport.FlameSeconds - .7f + .05f); field._Process(0);
+            Check(!field.Flames().Any(item => item.Shot == stream), "the stream's effect ends about a second after it starts");
+
+            DeployFlamer();
+            stream = Stream(hit: true);
+            sim.Advance(.2); field._Process(0);
+            var poured = Puffs(stream!).Count(puff => puff.Launched);
+            sim.Unit(stream!.AttackerId).ApplyDamage(MechLocation.CenterTorso, 100000); field._Process(0);
+            sim.Advance(.1); field._Process(0);
+            Check(Puffs(stream).Count(puff => puff.Launched) == poured && poured > 1, "a destroyed shooter stops its stream at once");
+
+            DeployFlamer();
+            var flameMiss = Stream(hit: false);
+            Check(flameMiss is not null, "the exchange produced a visible flamer miss");
+            sim.Advance(.4); field._Process(0);
+            var missAim = ModelAt(sim.Unit(flameMiss!.TargetId)).LocationCenter(flameMiss.Location);
+            Check(Puffs(flameMiss).Where(puff => puff.Launched).All(puff => puff.End.DistanceTo(missAim) > 15 * CombatRules.BodyScale
+                    && (Math.Abs(puff.End.Y - sim.Terrain.HeightAt(new Vector2(puff.End.X, puff.End.Z))) < .5f
+                        || puff.End.DistanceTo(field.ShotPaths().Single(path => path.Shot == flameMiss).From) > 3 * CombatRules.WeaponRangeScale)),
+                "a missed stream fans out past the target and splashes on the ground or burns out beyond maximum range");
+
             // Make every enemy location fragile so the next hit destroys one.
             Deploy(atlasFires: true);
             foreach (var part in sim.Units.Where(unit => unit.Side == CombatSide.Enemy).SelectMany(unit => unit.Locations.Values))

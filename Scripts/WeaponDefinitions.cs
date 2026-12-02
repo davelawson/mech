@@ -48,7 +48,7 @@ public static class WeaponDefinitions
         new(WeaponKind.LargeLaser, WeaponFamily.Laser, 0, 2, 5, 7, null),
         new(WeaponKind.ERLargeLaser, WeaponFamily.Laser, 0, 2, 5, 7, null),
         new(WeaponKind.PPC, WeaponFamily.Ppc, 0, 3, 7, 10, null),
-        new(WeaponKind.Flamer, WeaponFamily.Flamer, 0, 1, 1, 6, null),
+        new(WeaponKind.Flamer, WeaponFamily.Flamer, 0, 1, 1, 5, null),
         new(WeaponKind.MachineGun, WeaponFamily.MachineGun, 0, 1, .5f, 2, AmmoKind.MachineGun),
         new(WeaponKind.AC2, WeaponFamily.Autocannon, 2, 1, 6, 10, AmmoKind.AC2),
         new(WeaponKind.AC5, WeaponFamily.Autocannon, 5, 4, 8, 10, AmmoKind.AC5),

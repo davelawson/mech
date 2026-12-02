@@ -130,6 +130,68 @@ public partial class CombatViewport : Control
     internal static readonly Color TracerYellow = new(1, .9f, .3f);
     internal static readonly Color TracerOrange = new(1, .55f, .1f);
     private static readonly Color SparkColor = new(1, 1, .75f);
+    // A flamer pours a billowing stream of fire puffs for FlameEmitSeconds. Each puff swells and cools from white-hot through
+    // yellow and orange to dark red as it flies, then splashes and dies where it lands, trailing a little smoke.
+    internal const int FlamePuffs = 40;
+    internal const float FlameEmitSeconds = .6f;
+    internal const float FlameFlightSeconds = .3f;
+    internal const float FlameSplashSeconds = .1f;
+    /// <summary>From the stream appearing at the muzzle to its last puff dying away.</summary>
+    internal const float FlameSeconds = FlameEmitSeconds * (FlamePuffs - .6f) / FlamePuffs + FlameFlightSeconds + FlameSplashSeconds;
+    internal const float FlameMuzzleRadius = 1f * CombatRules.BodyScale;
+    internal const float FlameLandRadius = 8f * CombatRules.BodyScale;
+    internal const float FlameSplashRadius = 12f * CombatRules.BodyScale;
+    /// <summary>A puff's length along its flight over its width.</summary>
+    internal const float FlameStretch = 1.4f;
+    /// <summary>Hit puffs land within this of the struck location; the stream fans out toward it.</summary>
+    internal const float FlameScatter = 3f * CombatRules.BodyScale;
+    /// <summary>How far a puff billows off the stream's line by the time it lands.</summary>
+    internal const float FlameTurbulence = 4f * CombatRules.BodyScale;
+    /// <summary>The stream bows upward like a hose's by this share of its length.</summary>
+    internal const float FlameArc = .012f;
+    /// <summary>A missed stream burns out at this multiple of the flamer's maximum range.</summary>
+    internal const float FlameMissReach = 1.3f;
+    private const float FlameGlowRadius = 2f * CombatRules.BodyScale;
+    private static readonly Color FlameHot = new(1, 1, .8f);
+    /// <summary>Each puff's additive strength; overlapping puffs build up to white-hot only where the stream is dense.</summary>
+    private const float FlameStrength = .6f;
+    private static readonly Color FlameRed = new(.75f, .12f, .02f);
+    private static readonly Color FlameSmokeColor = new(.12f, .1f, .09f);
+    // Puffs fade softly toward their silhouettes and are broken up by a noise pattern each puff shifts as it flies,
+    // so overlapping puffs read as ragged, roiling fire rather than solid balls. blend_add for fire, blend_mix for smoke.
+    private static string PuffShaderCode(string blend) => $$"""
+        shader_type spatial;
+        render_mode unshaded, {{blend}}, cull_back, shadows_disabled, depth_draw_never;
+        uniform vec4 albedo : source_color;
+        uniform float phase = 0.0;
+        varying vec3 local;
+        void vertex() { local = VERTEX; }
+        float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+        float noise(vec3 p)
+        {
+            vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+                mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }
+        void fragment()
+        {
+            float rim = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+            float grain = noise(local * 2.5 + vec3(phase, phase * 1.7, -phase)) * 0.65 + noise(local * 5.0 - vec3(phase * 2.3)) * 0.35;
+            ALBEDO = albedo.rgb;
+            float soft = pow(rim, 1.6);
+            ALPHA = albedo.a * soft * smoothstep(0.25, 0.85, grain + soft * 0.3);
+        }
+        """;
+    private static readonly Shader FlameShader = new() { Code = PuffShaderCode("blend_add") };
+    private static readonly Shader SmokeShader = new() { Code = PuffShaderCode("blend_mix") };
+    /// <summary>A puff's fire color from leaving the muzzle (0) to landing (1): white-hot, yellow, orange, then dark red.</summary>
+    internal static Color FlamePuffColor(float progress)
+    {
+        progress = Math.Clamp(progress, 0, 1);
+        return progress < .2f ? FlameHot.Lerp(FlameYellow, progress / .2f)
+            : progress < .55f ? FlameYellow.Lerp(FlameOrange, (progress - .2f) / .35f)
+            : FlameOrange.Lerp(FlameRed, (progress - .55f) / .45f);
+    }
     // Missile salvos ripple out of the rack and skitter in flight, gathering only as they reach their impact points.
     internal const float MissileRipple = .25f;
     internal const float MissileWobble = 11.25f * CombatRules.BodyScale;
@@ -167,6 +229,8 @@ public partial class CombatViewport : Control
         public float Duration => Salvo is { } salvo ? salvo.Max(missile => missile.Arrival) + MissileBlastSeconds
             : Rounds is { } rounds ? rounds.Max(round => round.Launched ? round.Fired + round.Flight + Math.Max(SparkSeconds, ShellFade)
                 : round.Fired < (CutOff ?? float.MaxValue) ? float.MaxValue : 0)
+            : Flames is { } flames ? flames.Max(puff => puff.Launched ? puff.Fired + FlameFlightSeconds + FlameSplashSeconds
+                : puff.Fired < (CutOff ?? float.MaxValue) ? float.MaxValue : 0)
             : Ppc ? Flight + (Shot.Hit || Grounded ? PpcBurstSeconds : ShellFade)
             : Shell is { } kind ? Flight + (Shot.Hit || Grounded ? ExplosionSeconds(kind) : ShellFade)
             : Laser is null ? ShotLife : (float)CombatRules.LaserBurnSeconds + BeamFade;
@@ -197,6 +261,28 @@ public partial class CombatViewport : Control
         /// <summary>A machine gun burst's tracers, and the effect age at which its shooter stopped firing.</summary>
         public IReadOnlyList<TracerRound>? Rounds { get; set; }
         public float? CutOff { get; set; }
+        /// <summary>A flamer stream's fire puffs, emitted over FlameEmitSeconds until CutOff.</summary>
+        public IReadOnlyList<FlamePuff>? Flames { get; set; }
+    }
+    private sealed class FlamePuff(float fired, Vector3 scatter, float spin, float size)
+    {
+        /// <summary>The puff's size relative to the stream's, so its edge stays ragged.</summary>
+        public float Size { get; } = size;
+        public float Fired { get; } = fired;
+        /// <summary>Offset from the struck location for a hit; a miss fans out twice as wide around its miss point.</summary>
+        public Vector3 Scatter { get; } = scatter;
+        /// <summary>The direction and share of FlameTurbulence the puff billows off the stream's line, rising more than sinking.</summary>
+        public Vector3 Drift { get; init; }
+        /// <summary>Phase of the puff's sideways flicker in flight.</summary>
+        public float Spin { get; } = spin;
+        public bool Launched { get; set; }
+        public Vector3 Launch { get; set; }
+        public Vector3 MissEnd { get; set; }
+        public bool Grounded { get; set; }
+        public Vector3 Position { get; set; }
+        public Vector3 End { get; set; }
+        public MeshInstance3D Fire { get; set; } = null!;
+        public MeshInstance3D Smoke { get; set; } = null!;
     }
     private sealed class TracerRound(float fired, Color color, Vector3 scatter)
     {
@@ -404,6 +490,7 @@ public partial class CombatViewport : Control
         if (created.Ppc) LaunchPpc(created, weapon!);
         if (shot.Missiles.Count > 0) LaunchSalvo(created, weapon!);
         if (weapon is not null && CombatRules.IsMachineGun(weapon.Kind)) LoadBurst(created);
+        if (weapon is not null && WeaponDefinitions.Of(weapon.Kind).Family == WeaponFamily.Flamer) LoadFlames(created);
         _effects.Add(created);
         if (weapon is null) return;
         _audio.Fired(weapon.Kind, created.Muzzle?.GlobalPosition ?? _models[shot.AttackerId].LocationCenter(created.Mount));
@@ -806,15 +893,19 @@ public partial class CombatViewport : Control
         round.MissEnd = ground is { } distance ? to + direction * distance : from + direction * reach;
         round.Flight = from.DistanceTo(round.MissEnd) / CombatRules.BulletSpeed;
     }
-    // A shooter destroyed, shut down or stripped of the gun stops firing; rounds already in the air fly on.
-    private void FireRounds(ShotEffect effect)
+    // A shooter destroyed, shut down or stripped of the weapon stops a burst or stream; what is already in the air flies on.
+    private void CheckCutOff(ShotEffect effect, float age)
     {
-        if (effect.Rounds is not { } rounds) return;
-        var age = Age(effect);
         var attacker = Simulation!.Unit(effect.Shot.AttackerId);
         if (effect.CutOff is null && (attacker.Status is CombatStatus.Destroyed or CombatStatus.Shutdown
             || !attacker.WeaponIntact(attacker.Weapons.Single(weapon => weapon.Spec.Id == effect.Shot.WeaponId))))
             effect.CutOff = age;
+    }
+    private void FireRounds(ShotEffect effect)
+    {
+        if (effect.Rounds is not { } rounds) return;
+        var age = Age(effect);
+        CheckCutOff(effect, age);
         foreach (var round in rounds)
             if (!round.Launched && age >= round.Fired && round.Fired < (effect.CutOff ?? float.MaxValue)) LaunchRound(effect, round);
     }
@@ -856,6 +947,126 @@ public partial class CombatViewport : Control
         if (flash > 0) effect.Flash!.GlobalTransform = new Transform3D(Basis.Identity.Scaled(Vector3.One * TracerFlashRadius),
             effect.Muzzle?.GlobalPosition ?? _models[effect.Shot.AttackerId].LocationCenter(effect.Mount));
     }
+    private void LoadFlames(ShotEffect effect)
+    {
+        // Visual randomness is seeded by the discharge and never touches the simulation's draws.
+        var random = new Random(unchecked((int)effect.Shot.Sequence * 7919 + 43));
+        float Spread() => (float)random.NextDouble() * 2 - 1;
+        effect.Flames = Enumerable.Range(0, FlamePuffs).Select(i =>
+        {
+            // Emission times jitter a little so the puffs don't line up evenly along the stream.
+            var fired = i == 0 ? 0 : (i + .4f * Spread()) * FlameEmitSeconds / FlamePuffs;
+            var puff = new FlamePuff(fired, new Vector3(Spread(), Spread(), Spread()) * FlameScatter,
+                (float)random.NextDouble() * Mathf.Tau, .7f + .6f * (float)random.NextDouble())
+            { Drift = new Vector3(Spread(), Spread() * .6f + .4f, Spread()) };
+            puff.Fire = Puff(FlameShader); puff.Smoke = Puff(SmokeShader);
+            return puff;
+        }).ToArray();
+        effect.Flash = Blob(FlameYellow);
+    }
+    private MeshInstance3D Puff(Shader shader)
+    {
+        var puff = new MeshInstance3D
+        {
+            Mesh = BlastMesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false,
+            MaterialOverride = new ShaderMaterial { Shader = shader }
+        };
+        _world.AddChild(puff);
+        return puff;
+    }
+    /// <summary>A flame or smoke puff's color, alpha included.</summary>
+    internal static Color FlamePuffTint(MeshInstance3D puff) => (Color)((ShaderMaterial)puff.MaterialOverride).GetShaderParameter("albedo");
+    // Each puff leaves the muzzle where it is when emitted. A hit flies to the live struck location; a miss fans out past its
+    // miss point and splashes where it meets the ground, or burns out beyond maximum range.
+    private void EmitFlames(ShotEffect effect)
+    {
+        if (effect.Flames is not { } flames) return;
+        var age = Age(effect);
+        CheckCutOff(effect, age);
+        foreach (var puff in flames)
+        {
+            if (puff.Launched || age < puff.Fired || puff.Fired >= (effect.CutOff ?? float.MaxValue)) continue;
+            var (from, to, _) = ShotPath(effect);
+            puff.Launched = true; puff.Launch = from;
+            if (effect.Shot.Hit) continue;
+            to += puff.Scatter * 2;
+            var direction = (to - from).Normalized();
+            var reach = effect.Weapon!.Maximum * CombatRules.WeaponRangeScale * FlameMissReach;
+            var ground = Simulation!.Terrain.RayDistance(from, direction, Math.Max(reach, from.DistanceTo(to)));
+            puff.Grounded = ground is not null;
+            puff.MissEnd = from + direction * (ground ?? Math.Max(reach, from.DistanceTo(to)));
+        }
+    }
+    /// <summary>Share of a puff's path covered after a share of its flight: it leaves fast and slows as it billows.</summary>
+    internal static float FlameProgress(float time) { time = Math.Clamp(time, 0, 1); return time * (1.5f - .5f * time); }
+    private void UpdateFlames(ShotEffect effect)
+    {
+        if (effect.Flames is not { } flames) return;
+        var age = Age(effect);
+        static void Set(MeshInstance3D mesh, Color color, float alpha, float phase = 0)
+        {
+            mesh.Visible = alpha > 0;
+            if (mesh.MaterialOverride is StandardMaterial3D standard) { standard.AlbedoColor = new Color(color, alpha); return; }
+            var material = (ShaderMaterial)mesh.MaterialOverride;
+            material.SetShaderParameter("albedo", new Color(color, alpha)); material.SetShaderParameter("phase", phase);
+        }
+        var emitting = false;
+        foreach (var puff in flames)
+        {
+            if (!puff.Launched) { Set(puff.Fire, FlameHot, 0); Set(puff.Smoke, FlameSmokeColor, 0); continue; }
+            var flown = age - puff.Fired;
+            emitting |= flown < MuzzleFlash;
+            puff.End = effect.Shot.Hit ? _models[effect.Shot.TargetId].LocationCenter(effect.Shot.Location) + puff.Scatter : puff.MissEnd;
+            var time = Math.Clamp(flown / FlameFlightSeconds, 0, 1);
+            var path = puff.End - puff.Launch;
+            var direction = path.LengthSquared() > 1e-6f ? path.Normalized() : Vector3.Up;
+            // The stream fans out from a tight jet, bows up like a hose's and flickers from side to side along the way.
+            var progress = FlameProgress(time);
+            var across = direction.Cross(Math.Abs(direction.Y) > .9f ? Vector3.Right : Vector3.Up).Normalized();
+            var flicker = across * Mathf.Sin(puff.Spin + flown * 40) * FlameScatter * .35f * Mathf.Sin(Mathf.Pi * time);
+            var bow = Vector3.Up * path.Length() * FlameArc * 4 * progress * (1 - progress);
+            var billow = puff.Drift * FlameTurbulence * Mathf.Pow(time, 1.5f);
+            puff.Position = puff.Launch.Lerp(puff.End, progress) + bow + flicker + billow;
+            float radius, alpha; Color color;
+            var splash = (flown - FlameFlightSeconds) / FlameSplashSeconds;
+            if (time < 1)
+            {
+                radius = Mathf.Lerp(FlameMuzzleRadius, FlameLandRadius, Mathf.Sqrt(time)) * puff.Size;
+                color = FlamePuffColor(time); alpha = time < .7f ? 1 : 1 - (time - .7f) / .3f * .25f;
+            }
+            else if (effect.Shot.Hit || puff.Grounded)
+            {
+                // Landing fire splashes out over the struck location or the ground and dies away.
+                radius = Mathf.Lerp(FlameLandRadius, FlameSplashRadius, Mathf.Sqrt(Math.Clamp(splash, 0, 1))) * puff.Size;
+                color = FlameRed; alpha = splash < 1 ? .75f * (1 - splash) : 0;
+            }
+            else { radius = FlameLandRadius * puff.Size; color = FlameRed; alpha = splash < 1 ? .75f * (1 - splash) * (1 - splash) : 0; }
+            Set(puff.Fire, color, alpha * Mathf.Lerp(1, FlameStrength, Math.Min(time * 2, 1)), puff.Spin + flown * 6);
+            if (puff.Fire.Visible)
+            {
+                // In flight a puff stretches along its course far enough to overlap the next, so the stream reads unbroken.
+                var speed = (1.5f - time) * path.Length() / FlameFlightSeconds;
+                var length = time < 1 ? Math.Max(radius * FlameStretch, .65f * speed * FlameEmitSeconds / FlamePuffs) : radius;
+                var depth = direction.Cross(across).Normalized();
+                puff.Fire.GlobalTransform = new Transform3D(new Basis(across * radius, direction * length, depth * radius), puff.Position);
+            }
+            // Smoke rises off the cooling flame over the second half of its flight and the splash.
+            var smoke = Math.Clamp((flown / (FlameFlightSeconds + FlameSplashSeconds) - .5f) * 2, 0, 1);
+            Set(puff.Smoke, FlameSmokeColor, smoke > 0 && smoke < 1 ? .35f * Mathf.Sin(Mathf.Pi * smoke) : 0, puff.Spin * 3 + flown * 3);
+            if (puff.Smoke.Visible)
+                puff.Smoke.GlobalTransform = new Transform3D(Basis.Identity.Scaled(Vector3.One * radius * 1.2f),
+                    puff.Position + Vector3.Up * radius * (.4f + smoke));
+        }
+        // The nozzle glows and flickers while the stream pours out.
+        var at = effect.Muzzle?.GlobalPosition ?? _models[effect.Shot.AttackerId].LocationCenter(effect.Mount);
+        Set(effect.Flash!, FlameYellow, emitting ? .8f + .2f * Mathf.Sin(age * 60) : 0);
+        if (effect.Flash!.Visible) effect.Flash.GlobalTransform = new Transform3D(
+            Basis.Identity.Scaled(Vector3.One * FlameGlowRadius * (.85f + .15f * Mathf.Sin(age * 47))), at);
+    }
+    internal IEnumerable<(CombatShot Shot, float Fired, bool Launched, Vector3 Position, Vector3 End, MeshInstance3D Fire, MeshInstance3D Smoke)> Flames() =>
+        _effects.Where(effect => effect.Flames is not null).SelectMany(effect => effect.Flames!.Select(puff =>
+            (effect.Shot, puff.Fired, puff.Launched, puff.Position, puff.End, puff.Fire, puff.Smoke)));
+    internal bool NozzleGlowing(CombatShot shot) => _effects.Any(effect => effect.Shot == shot && effect.Flames is not null && effect.Flash!.Visible);
     internal IEnumerable<(CombatShot Shot, float Fired, Color Color, bool Launched, Vector3 Head, Vector3 End, MeshInstance3D Streak, bool Sparking)> Tracers() =>
         _effects.Where(effect => effect.Rounds is not null).SelectMany(effect => effect.Rounds!.Select(round =>
             (effect.Shot, round.Fired, round.Color, round.Launched, round.Head, round.End, round.Streak, round.Spark.Visible)));
@@ -870,6 +1081,7 @@ public partial class CombatViewport : Control
         foreach (var missile in effect.Salvo ?? [])
         { missile.Glow.QueueFree(); missile.Trail.QueueFree(); missile.Flash.QueueFree(); missile.Blast.QueueFree(); }
         foreach (var round in effect.Rounds ?? []) { round.Streak.QueueFree(); round.Spark.QueueFree(); }
+        foreach (var puff in effect.Flames ?? []) { puff.Fire.QueueFree(); puff.Smoke.QueueFree(); }
         _effects.RemoveAt(index);
     }
     private float Age(ShotEffect effect) => (float)((Simulation?.Clock ?? effect.Start) - effect.Start);
@@ -1182,12 +1394,12 @@ public partial class CombatViewport : Control
         AdvanceShoulderView(delta);
         Listen();
         // A destroyed shooter's beam vanishes at once. Bursts fire their due rounds first so their duration is current.
-        foreach (var effect in _effects) FireRounds(effect);
+        foreach (var effect in _effects) { FireRounds(effect); EmitFlames(effect); }
         for (var i = _effects.Count - 1; i >= 0; i--)
             if (Age(_effects[i]) >= _effects[i].Duration
                 || _effects[i].Laser is not null && Simulation.Unit(_effects[i].Shot.AttackerId).Status == CombatStatus.Destroyed)
                 RemoveEffect(i);
-        foreach (var effect in _effects) { UpdateBeam(effect); UpdateShell(effect); UpdatePpc(effect); UpdateSalvo(effect); UpdateBurst(effect); }
+        foreach (var effect in _effects) { UpdateBeam(effect); UpdateShell(effect); UpdatePpc(effect); UpdateSalvo(effect); UpdateBurst(effect); UpdateFlames(effect); }
         UpdateBurnMarks(); UpdateDust(); UpdateEjections();
         for (var i = _destructions.Count - 1; i >= 0; i--)
             if (Age(_destructions[i]) >= DestructionSeconds) RemoveDestruction(i);
@@ -1753,7 +1965,7 @@ public partial class CombatViewport : Control
                     ImpactRing(_models[shot.TargetId].LocationCenter(second), (float)(Simulation.Clock - landed), LaserColor(kind));
                 continue;
             }
-            if (effect.Shell is not null || effect.Salvo is not null || effect.Ppc || effect.Rounds is not null) continue;
+            if (effect.Shell is not null || effect.Salvo is not null || effect.Ppc || effect.Rounds is not null || effect.Flames is not null) continue;
             var color = new Color(shot.Hit ? Ui.Gold : Ui.Muted, 1 - age / ShotLife);
             DrawWorldLine(from, to, color, 1, cased: false);
             if (shot.Hit) ImpactRing(to, age, Ui.Gold);

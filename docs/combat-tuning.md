@@ -141,7 +141,7 @@ Their mechs are stock designs, undamaged with full ammunition.
 | Machine gun | 2 seconds |
 | Small Laser | 3 seconds |
 | Medium Laser | 5 seconds |
-| Flamer | 6 seconds |
+| Flamer | 5 seconds |
 | SRM-2 / SRM-4 / SRM-6 | 6⅔ seconds (`WeaponDefinitions.SrmCooldown`, 10 / 1.5) |
 | Large / ER Large Laser | 7 seconds |
 | Other weapons | 10 seconds |
