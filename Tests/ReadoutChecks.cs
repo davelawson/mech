@@ -16,7 +16,7 @@ internal static partial class CombatChecks
         sim.Move([f.Id], new Vector2(0, 500)); sim.QueueFollow([f.Id], mate.Id);
         check(sim.OrderText(f).StartsWith("Move · ") && sim.OrderText(f).EndsWith(" m · +1 queued"), $"a move gives the distance and what waits: {sim.OrderText(f)}");
         sim.Follow([f.Id], mate.Id); check(sim.OrderText(f) == $"Follow {mate.Warrior.Callsign}", sim.OrderText(f));
-        sim.Hold([f.Id]); sim.SetPriority([f.Id], e.Id);
+        sim.Hold([f.Id]); sim.SetPriority([f.Id], e.Id); f.MaintainRange = true;
         check(sim.OrderText(f) == $"Keep {f.PreferredDistance:0} m" && sim.TargetText(f) == $"Priority: {e.Spec.Chassis}", $"maintaining range reads as an order: {sim.OrderText(f)}");
         sim.SetPriority([f.Id], null); f.Firing = FiringMode.HoldFire;
         check(sim.TargetText(f) == "Hold fire", "a mech holding fire says so"); f.Firing = FiringMode.FireAtWill;

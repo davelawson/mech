@@ -125,8 +125,7 @@ internal static partial class CombatChecks
         check(f.Position != original && f.Moving, "resume executes queued movement");
 
         sim = Battle(); Arrange(sim); f = Friendly(sim); e = Enemy(sim);
-        check(f.MaintainRange && e.MaintainRange, "every mech starts out maintaining range");
-        f.MaintainRange = false;
+        check(!f.MaintainRange && !e.MaintainRange, "every mech starts out not maintaining range");
         sim.SetPriority([f.Id], e.Id); sim.Paused = false; sim.Advance(.1);
         check(f.Position == Vector2.Zero && f.PriorityTarget == e.Id && f.Order == CombatOrder.Hold, "without Maintain Range a priority target does not cause pursuit");
         sim.Paused = true; f.MaintainRange = true; f.PreferredDistance = 90;
@@ -190,7 +189,7 @@ internal static partial class CombatChecks
             && CombatRules.RoundPreferredDistance(250) == 300 && CombatRules.RoundPreferredDistance(1890) == 1800, "defaults round to the nearest slider step");
 
         var sim = Battle(); Arrange(sim, 150); var f = Friendly(sim); var e = Enemy(sim);
-        f.Firing = FiringMode.HoldFire; f.PreferredDistance = 400;
+        f.Firing = FiringMode.HoldFire; f.PreferredDistance = 400; f.MaintainRange = true;
         sim.SetPriority([f.Id], e.Id); sim.Paused = false; sim.Advance(10);
         check(f.Position.X < -50 && f.Order == CombatOrder.Hold, $"a mech too close backs away to its preferred distance ({f.Position})");
         check(f.ShotsFired == 0, "Hold fire fires at nothing, not even the priority target");
@@ -203,7 +202,7 @@ internal static partial class CombatChecks
 
         // Lost contact: head for the last-known position, keep the priority target, and wait there.
         sim = Battle(); Arrange(sim, 600); f = Friendly(sim); e = Enemy(sim);
-        f.Firing = FiringMode.HoldFire; f.PreferredDistance = 200;
+        f.Firing = FiringMode.HoldFire; f.PreferredDistance = 200; f.MaintainRange = true;
         sim.SetPriority([f.Id], e.Id);
         e.Position = new Vector2(-2700, 2700); sim.RefreshDetection();
         check(!sim.Detected(CombatSide.Friendly, e.Id), "the priority target slips out of detection");
@@ -238,7 +237,7 @@ internal static partial class CombatChecks
 
         // Backing away to the preferred distance reverses at no more than the desired speed.
         sim = Battle(); Arrange(sim, 150); f = Friendly(sim); var e = Enemy(sim);
-        f.Firing = FiringMode.HoldFire; f.PreferredDistance = 400;
+        f.Firing = FiringMode.HoldFire; f.PreferredDistance = 400; f.MaintainRange = true;
         sim.Execute(new SpeedCommand([f.Id], 10 / CombatRules.KmhPerMetrePerSecond));
         sim.SetPriority([f.Id], e.Id); sim.Paused = false;
         var slowest = 0f;

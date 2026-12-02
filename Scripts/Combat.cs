@@ -275,7 +275,7 @@ public sealed partial class CombatUnit
     public FiringMode Firing { get; set; }
     public float PreferredDistance { get; set; }
     /// <summary>A friendly mech with no Move or Follow order keeps <see cref="PreferredDistance"/> from its priority target.</summary>
-    public bool MaintainRange { get; set; } = true;
+    public bool MaintainRange { get; set; }
     public int ShotsFired { get; internal set; }
     public int Hits { get; internal set; }
     public int DamageDealt { get; internal set; }

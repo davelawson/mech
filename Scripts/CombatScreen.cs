@@ -280,7 +280,7 @@ public partial class CombatScreen : Control
         var rangeLabel = Ui.Label(range, "Maintain Range", 13); rangeLabel.VerticalAlignment = VerticalAlignment.Center;
         rangeLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         // The wheel zooms the battlefield, never the slider.
-        DistanceSlider = new HSlider { MinValue = CombatRules.LowestPreferredStep, MaxValue = CombatRules.HighestPreferredStep,
+        DistanceSlider = new HSlider { MinValue = 0, MaxValue = CombatRules.HighestPreferredStep,
             Step = CombatRules.PreferredDistanceStep, Scrollable = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ShrinkCenter };
         maintain.AddChild(DistanceSlider);

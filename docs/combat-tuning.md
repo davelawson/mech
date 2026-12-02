@@ -25,7 +25,7 @@ The first tactical slice implements [the confirmed combat design](combat-design.
 | Reverse limit | Walking speed, including when Run is selected |
 | One leg lost | Half movement speed |
 | Simulation step | 0.05 seconds, independent of rendering rate |
-| Preferred distance | Damage-weighted average, over usable weapons, of a third of the maximum range but at least the minimum range, clamped to 90–1,350 metres, then rounded to the nearest 100 metres within 200–1,800 (the Maintain Range slider's steps) |
+| Preferred distance | Damage-weighted average, over usable weapons, of a third of the maximum range but at least the minimum range, clamped to 90–1,350 metres, then rounded to the nearest 100 metres within 200–1,800 (the Maintain Range slider's steps, which also reach down to 0 m) |
 | Distance control | 135–1,890 metres; 15-metre increments |
 | Follow spacing | About 90 metres, with normal terrain and occupied-space clearance |
 | Queued orders | 20 waiting per mech; the next starts within 16.5 m of a point, or within 135 m (1.5× Follow spacing) of a followed leader |

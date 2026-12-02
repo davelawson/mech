@@ -664,12 +664,12 @@ public partial class SmokeTests
         Check(row.Length == 3 && row[0] == toggle && row[1] is Label { Text: "Maintain Range" } && row[2] == tactical.DistanceValue
             && slider.GetGlobalRect().Position.Y >= toggle.GetGlobalRect().End.Y - 1 && slider.Size.X > 240,
             $"the row reads checkbox, Maintain Range, distance, over a slider the panel's width: {slider.GetGlobalRect()}");
-        Check(slider.MinValue == 200 && slider.MaxValue == 1800 && slider.Step == 100 && !slider.Scrollable,
+        Check(slider.MinValue == 0 && slider.MaxValue == 1800 && slider.Step == 100 && !slider.Scrollable,
             "the slider covers the preferred-distance rules in 100 m steps and ignores the mouse wheel");
         Check(!tactical.FindChildren("*", "SpinBox", true, false).Any(), "the tactical view has no text entry to steal hotkeys");
         var units = tactical.Selected.Select(sim.Unit).ToArray();
         var saved = units.Select(unit => (unit.PreferredDistance, unit.MaintainRange)).ToArray();
-        foreach (var unit in units) unit.PreferredDistance = 300;
+        foreach (var unit in units) { unit.PreferredDistance = 300; unit.MaintainRange = true; }
         await Delay(.15);
         Check(toggle.ButtonPressed && tactical.DistanceValue.Text == "300 m" && slider.Value == 300, "the row shows the selection's range");
         Check(!tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.IsVisibleInTree() && label.Text.Contains("Distance:")),

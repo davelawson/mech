@@ -87,8 +87,11 @@ Right clicking shouldn't go back
 
 ### Balance
 - Give weapons their own maximum-range penalties instead of the shared +4, with some suffering much less at long range than others (i.e. lasers, LRMs).
-- Weapons fire at any chance above zero. If mechs waste heat or ammunition on hopeless shots, add a minimum chance.
-- Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.
+- lasers should suffer only half the penalty to accuracy from range, but should scale to 50% damage at maximum range
+- LRMs should have no impact due to range
+- SRMs should double their rate of fire
+- Flamers need a graphic
+- Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.  Consider calculating it for each weapon individually from their mount points.
 
 ### Main Tactical View
 - improved the mech details panel for selections
@@ -117,8 +120,6 @@ Right clicking shouldn't go back
 
 ### Mech Details Panel
 - The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.
-- Maintain range should begin disabled
-- Maintain range slider should go down to 50.
 - An inspected enemy's ammo gauge shows its shots, though the rules say enemy ammunition is never known.
 
 ### Salvage Screen
