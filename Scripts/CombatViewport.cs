@@ -1734,17 +1734,15 @@ public partial class CombatViewport : Control
     {
         foreach (var (unit, range, classes) in WeaponRangeCircles)
             DrawClassOutline(ArcPoints(unit.Position, range, 0, Mathf.Tau).ToArray(), classes);
-        foreach (var (unit, direction, range, classes) in FiringArcWedges)
-        {
-            var (facing, from, to) = CombatRules.FiringArc(unit, direction);
-            var heading = facing.Angle();
+        foreach (var (unit, edge) in FiringArcEdges)
             // Radial edges are stepped too, so long dashes follow the terrain like the arc does.
-            IEnumerable<Vector2> Edge(float angle, bool outward) => Enumerable.Range(0, 9)
-                .Select(step => unit.Position + Vector2.FromAngle(angle) * range * (outward ? step : 8 - step) / 8);
-            DrawClassOutline(Edge(heading + from, true).Concat(ArcPoints(unit.Position, range, heading + from, heading + to).Skip(1))
-                .Concat(Edge(heading + to, false).Skip(1)).ToArray(), classes);
-        }
+            DrawClassOutline(edge.Radial
+                ? Enumerable.Range(0, 9).Select(step => unit.Position + Vector2.FromAngle(edge.At) * Mathf.Lerp(edge.Start, edge.End, step / 8f)).ToArray()
+                : ArcPoints(unit.Position, edge.At, edge.Start, edge.End).ToArray(), edge.Classes);
     }
+    /// <summary>Firing arc mode: each selected friendly's wedge outlines, with shared lines merged. Empty in the other modes.</summary>
+    public IReadOnlyList<(CombatUnit Unit, FiringArcEdge Edge)> FiringArcEdges => Overlay != RangeOverlay.FiringArcs ? []
+        : WeaponOverlayUnits.SelectMany(unit => CombatRules.FiringArcEdges(unit).Select(edge => (unit, edge))).ToArray();
     private void DrawRangeUnion(IReadOnlyList<CircleUnion.Circle> circles, Color color)
     {
         var line = new Color(color, .8f);

@@ -5,6 +5,10 @@ namespace Mech;
 /// <summary>Which arc a weapon fires through, from its mount.</summary>
 public enum FiringArcDirection { Forward, LeftArm, RightArm, Leg, Rear }
 
+/// <summary>A piece of the firing arc overlay's outline: Radial runs out from the mech at angle At, Start to End metres; otherwise an
+/// arc at range At from angle Start to End (radians, as <see cref="Vector2.Angle"/> measures). Classes are every class along it.</summary>
+public readonly record struct FiringArcEdge(bool Radial, float At, float Start, float End, HardpointClass[] Classes);
+
 public static partial class CombatRules
 {
     public static readonly float MaxTorsoTwist = Mathf.DegToRad(90);
@@ -58,6 +62,75 @@ public static partial class CombatRules
             .Select(group => (group.Key.Direction, group.Key.MaximumRange, Classes(group))).ToArray();
     private static HardpointClass[] Classes(IEnumerable<CombatWeapon> weapons) =>
         weapons.Select(weapon => WeaponMounts.ClassOf(weapon.Spec.Kind)).Distinct().Order().ToArray();
+    /// <summary>The firing arc wedges' outlines, with lines that several wedges share drawn once: radial pieces (At an angle,
+    /// Start to End metres out) and arc pieces (At a range, Start to End radians), each with every class whose wedge runs along it.</summary>
+    public static IReadOnlyList<FiringArcEdge> FiringArcEdges(CombatUnit unit)
+    {
+        const float angleTolerance = .0001f, rangeTolerance = .01f;
+        var radial = new List<(float Angle, List<(float End, HardpointClass[] Classes)> Lines)>();
+        var arcs = new List<(float Range, List<(float Start, float Span, HardpointClass[] Classes)> Lines)>();
+        void AddRadial(float angle, float range, HardpointClass[] classes)
+        {
+            angle = Mathf.PosMod(angle, Mathf.Tau);
+            var index = radial.FindIndex(group => Math.Abs(Mathf.AngleDifference(group.Angle, angle)) < angleTolerance);
+            if (index < 0) radial.Add((angle, [(range, classes)])); else radial[index].Lines.Add((range, classes));
+        }
+        foreach (var (direction, range, classes) in FiringArcWedges(unit))
+        {
+            var (facing, from, to) = FiringArc(unit, direction);
+            var start = facing.Angle() + from;
+            AddRadial(start, range, classes); AddRadial(start + to - from, range, classes);
+            var index = arcs.FindIndex(group => Math.Abs(group.Range - range) < rangeTolerance);
+            var line = (Mathf.PosMod(start, Mathf.Tau), to - from, classes);
+            if (index < 0) arcs.Add((range, [line])); else arcs[index].Lines.Add(line);
+        }
+        static HardpointClass[] Union(IEnumerable<HardpointClass[]> sets) => sets.SelectMany(set => set).Distinct().Order().ToArray();
+        var edges = new List<FiringArcEdge>();
+        foreach (var (angle, lines) in radial)
+        {
+            var breaks = lines.Select(line => line.End).Prepend(0).Distinct().Order().ToArray();
+            var pieces = new List<FiringArcEdge>();
+            for (var i = 0; i < breaks.Length - 1; i++)
+            {
+                var middle = (breaks[i] + breaks[i + 1]) / 2;
+                pieces.Add(new(true, angle, breaks[i], breaks[i + 1], Union(lines.Where(line => line.End > middle).Select(line => line.Classes))));
+            }
+            edges.AddRange(Joined(pieces, wraps: false));
+        }
+        foreach (var (range, lines) in arcs)
+        {
+            var breaks = lines.SelectMany(line => new[] { line.Start, Mathf.PosMod(line.Start + line.Span, Mathf.Tau) }).Order().ToList();
+            breaks = breaks.Where((value, i) => i == 0 || value - breaks[i - 1] > angleTolerance).ToList();
+            if (breaks.Count > 1 && breaks[0] + Mathf.Tau - breaks[^1] < angleTolerance) breaks.RemoveAt(breaks.Count - 1);
+            var pieces = new List<FiringArcEdge>();
+            for (var i = 0; i < breaks.Count; i++)
+            {
+                var (start, end) = (breaks[i], i + 1 < breaks.Count ? breaks[i + 1] : breaks[0] + Mathf.Tau);
+                var middle = (start + end) / 2;
+                var classes = Union(lines.Where(line => Mathf.PosMod(middle - line.Start, Mathf.Tau) < line.Span).Select(line => line.Classes));
+                if (classes.Length > 0) pieces.Add(new(false, range, start, end, classes));
+            }
+            edges.AddRange(Joined(pieces, wraps: true));
+        }
+        return edges;
+    }
+    /// <summary>Runs neighbouring pieces with the same classes together, so their dashes run on unbroken.</summary>
+    private static List<FiringArcEdge> Joined(List<FiringArcEdge> pieces, bool wraps)
+    {
+        const float tolerance = .0001f;
+        var joined = new List<FiringArcEdge>();
+        foreach (var piece in pieces)
+            if (joined.Count > 0 && Math.Abs(joined[^1].End - piece.Start) < tolerance && joined[^1].Classes.SequenceEqual(piece.Classes))
+                joined[^1] = joined[^1] with { End = piece.End };
+            else joined.Add(piece);
+        if (wraps && joined.Count > 1 && Math.Abs(joined[^1].End - Mathf.Tau - joined[0].Start) < tolerance
+            && joined[^1].Classes.SequenceEqual(joined[0].Classes))
+        {
+            joined[0] = joined[0] with { Start = joined[^1].Start - Mathf.Tau };
+            joined.RemoveAt(joined.Count - 1);
+        }
+        return joined;
+    }
     /// <summary>Whether twisting the torso could bring a forward or arm weapon's arc onto the target with the legs held.</summary>
     public static bool ReachableByTwist(CombatUnit unit, CombatUnit target, CombatWeapon weapon)
     {

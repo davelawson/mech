@@ -51,6 +51,26 @@ internal static partial class CombatChecks
             + $"LeftArm/{gun}:Ballistic RightArm/{gun}:Ballistic",
             "one wedge per arc and maximum range; the twin leg SRMs share one");
 
+        // Outlines: with the torso straight, the right arm's and legs' left edges share one line at 60 degrees left of facing.
+        unit.Facing = Vector2.Up; unit.TorsoTwist = 0;
+        int Degrees(float radians) => Mathf.RoundToInt(Mathf.RadToDeg(Mathf.AngleDifference(unit.Facing.Angle(), radians)));
+        string Edges(Func<FiringArcEdge, bool> which) => string.Join(" ", CombatRules.FiringArcEdges(unit).Where(which)
+            .OrderBy(edge => edge.Radial ? edge.Start : Degrees(edge.Start)).Select(edge => edge.Radial
+                ? $"{edge.Start}-{edge.End}:{string.Join("+", edge.Classes)}"
+                : $"{Degrees(edge.Start)}..{Degrees(edge.End)}:{string.Join("+", edge.Classes)}"));
+        bool RadialAt(FiringArcEdge edge, int degrees) => edge.Radial && Degrees(edge.At) == degrees;
+        check(Edges(edge => RadialAt(edge, -60)) == $"0-{gun}:Ballistic+Energy+Missile {gun}-{laser}:Energy+Missile {laser}-{lrm}:Missile",
+            "a radial edge shared by several wedges is split where they end, each piece carrying every class along it");
+        check(Edges(edge => !edge.Radial && Math.Abs(edge.At - laser) < .01f) == $"-120..-60:Energy -60..60:Energy+Missile 60..120:Energy",
+            "arcs at one range are split where their wedges overlap, and pieces with the same classes run together");
+        var edges = CombatRules.FiringArcEdges(unit);
+        check(edges.All(edge => edge.End > edge.Start) && !edges.Any(edge => edges.Any(other => other != edge && other.Radial == edge.Radial
+                && Math.Abs(other.At - edge.At) < .001f && other.Start < edge.End - .001f && edge.Start < other.End - .001f)),
+            "no two outline pieces overlap, so every shared line is drawn once");
+        unit.TorsoTwist = Mathf.DegToRad(30);
+        check(Edges(edge => RadialAt(edge, -60)) == $"0-{laser}:Missile",
+            "twisting the torso parts the legs' edge from the arms'");
+
         foreach (var weapon in unit.Weapons.Where(weapon => weapon.Spec.Name == "Medium Laser")) weapon.Enabled = false;
         check(Circles() == $"{lrm}:Missile {laser}:Missile {gun}:Ballistic", "weapons switched off leave the overlays");
         var leftGun = unit.Weapons.First(weapon => weapon.Spec.Name == "Machine Gun" && weapon.Spec.Location == MechLocation.LeftArm);

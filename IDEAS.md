@@ -92,6 +92,7 @@ Right clicking shouldn't go back
 - Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.  Consider calculating it for each weapon individually from their mount points. The firing arc fill's sight field (`BattlefieldTerrain.SightField`) uses the same eye height and would need the same change.
 
 ### Main Tactical View
+- cancel maintain range when a movement order is given
 - improved the mech details panel for selections
   - show minimum and maximum range on the sidebar's weapon rows
 - destroyed components should remain, but with a shitty texture
@@ -146,6 +147,31 @@ Right clicking shouldn't go back
 
 ## Audio
 - Flamers make no sound where the stream lands, unlike shells, bullets and missiles. Add a fire-roar cue, and check that the firing cue lasts as long as the one-second stream.
+- Pilots should be speaking when shit happens to them.
+  - Movement ack
+  - Target ack
+  - Panic report
+  - Suffered crit report
+  - Ammo depleted report
+  - Shutdown report
+  - Target destroyed report
+  - Target component report
+  - Ammo explosion report
+  - Eject report (friend)
+  - Eject report (enemy)
+  - Death report
+  - Mech destroyed report (friend)
+  - Mech destroyed report (enemy)
+  - New enemy contact report
+  - Enemy fleeing report
+  - Capture begun report (friend)
+  - Capture complete report (friend)
+  - Capture begun report (enemy)
+  - Capture complete report (enemy)
+  - Enemy surrender report
+  - Exfiltration report
+  - Patrol point reached report
+
 
 ## File Menu
 - Display wealth, funds, date, and company name for each save
