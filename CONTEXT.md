@@ -191,6 +191,21 @@ An individual operational assignment within a contract.
 **Mission offer**:
 A single-mission contract on the mission offer board, with fixed terms: location, opposition, deadline, payment, salvage picks and an insurance limit.
 
+**Negotiation**:
+The exchange that precedes accepting a contract, in which the leader proposes changes to its terms; see `docs/negotiation.md`.
+
+**Negotiation round**:
+One proposal and the employer's review of it.
+
+**Standing terms**:
+The terms on the table at the start of a negotiation round: the offer's initial terms, or the last accepted proposal.
+
+**Proposal**:
+A change to the standing terms submitted by the leader in a negotiation round, which the employer accepts or refuses.
+
+**Patience**:
+How much more negotiating an employer will tolerate. Every negotiation round uses some up; when it is exhausted, the leader must accept the standing terms or walk away.
+
 **Contract kind**:
 What a mission offer asks of the force: a raid, a defense, a patrol or a Take and Hold. A raid or a Take and Hold attacks the opponent's ground; a defense or a patrol guards the employer's.
 

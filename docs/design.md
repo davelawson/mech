@@ -385,6 +385,8 @@ A fixed-size gold DropShip silhouette, dark backing, halo, and permanent locatio
 
 A silent flashing light on the office phone indicates new mission offers. Opening it marks all available offers as seen. Browse briefings beside the offer list, accept one mission, or inspect the current mission while browsing others. Accepting returns to the office; abandon with confirmation before accepting another. Mission selection and seen status are saved with the company. Deployment follows starmap movement. Each offer is a contract with a single mission.
 
+**Negotiation** of an offer's terms is designed in [Contract negotiation](negotiation.md), not yet implemented.
+
 **The mission offer board** (confirmed November 3, 2026) holds 10 offers, listed oldest first. A new company starts with 10 generated offers. On every day advanced, including in transit and with a mission accepted, there is a 50% chance that the oldest offer is removed (at most one per day); the board is then refilled to 10. Offers have no expiry date, only the date they were posted. Accepting an offer takes it off the board, which holds 9 until the next day's refill; the daily roll never removes the accepted mission. Abandoning a mission removes it for good. New offers are posted that day, unseen, and flash the phone; offers never stop the calendar.
 
 **Each generated offer** has:

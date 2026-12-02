@@ -52,6 +52,7 @@ Right clicking shouldn't go back
 
 ### Mission Screen
 - Contract negotiation
+- Extend the negotiable terms beyond payment, insurance limit and salvage picks (for example the deadline)
 - if mission refreshes while someone is looking at it, it should tell them
 
 ## Tactical Layer
