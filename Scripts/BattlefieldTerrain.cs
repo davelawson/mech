@@ -647,6 +647,52 @@ public sealed partial class BattlefieldTerrain
     /// <summary>How far along <see cref="ClearSight"/> the first obstruction stands, 0–1, or null when sight is clear.</summary>
     public float? SightBlockedAt(Vector2 from, Vector2 to, float fromLift = 0, float toLift = 0) =>
         SightObstruction(from, to, fromLift, toLift, nearest: true);
+    /// <summary>
+    /// <see cref="ClearSight"/> from one eye to every point of a polar grid around it, in one sweep per ray: ray <c>i</c> points at
+    /// angle (i + ½)·τ/<paramref name="rays"/>, sample <c>j</c> lies (j + ½)·<paramref name="step"/> out, and byte
+    /// <c>j·rays + i</c> is 255 when the line is clear and 0 when it is blocked or the sample lies beyond the arena.
+    /// The ground is sampled every half step, a little more finely than <see cref="ClearSight"/> does.
+    /// </summary>
+    public byte[] SightField(Vector2 from, float fromLift, float toLift, int rays, float step, int samples)
+    {
+        var field = new byte[rays * samples];
+        var eye = HeightAt(from) + EyeHeight + fromLift; var reach = samples * step; var half = step / 2;
+        var solids = new List<(float Enter, float Exit, float Bottom, float Top)>();
+        for (var ray = 0; ray < rays; ray++)
+        {
+            var direction = Vector2.FromAngle((ray + .5f) * Mathf.Tau / rays);
+            solids.Clear();
+            if (!_flat)
+                foreach (var solid in _solids)
+                    if (SegmentSolid(from, from + direction * reach, solid, out var enter, out var exit))
+                        solids.Add((enter * reach, exit * reach, solid.Bottom, solid.Top));
+            // The steepest rise from the eye to any ground sampled so far: a line must climb above it to pass.
+            var horizon = float.NegativeInfinity; var marched = 0;
+            for (var sample = 0; sample < samples; sample++)
+            {
+                var distance = (sample + .5f) * step; var at = from + direction * distance;
+                // The arena is a square around the eye, so once a ray leaves it nothing further on lies inside.
+                if (Math.Abs(at.X) > CombatRules.ArenaHalfSize || Math.Abs(at.Y) > CombatRules.ArenaHalfSize) break;
+                if (_flat) { field[sample * rays + ray] = 255; continue; }
+                for (; marched < 2 * sample; marched++)
+                {
+                    var along = (marched + 1) * half;
+                    horizon = Math.Max(horizon, (HeightAt(from + direction * along) - eye) / along);
+                }
+                var rise = (HeightAt(at) + EyeHeight + toLift - eye) / distance;
+                var clear = rise > horizon;
+                foreach (var (enter, exit, bottom, top) in solids)
+                {
+                    if (!clear) break;
+                    if (enter >= distance) continue;
+                    var low = eye + rise * enter; var high = eye + rise * Math.Min(exit, distance);
+                    clear = Math.Min(low, high) > top || Math.Max(low, high) < bottom;
+                }
+                if (clear) field[sample * rays + ray] = 255;
+            }
+        }
+        return field;
+    }
     /// <param name="nearest">Finds the obstruction nearest <paramref name="from"/> rather than the first one met.</param>
     private float? SightObstruction(Vector2 from, Vector2 to, float fromLift, float toLift, bool nearest)
     {

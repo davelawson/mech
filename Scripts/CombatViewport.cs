@@ -435,7 +435,7 @@ public partial class CombatViewport : Control
         _dust.Clear(); _airborne.Clear(); _fallen.Clear(); _audio.Clear();
         foreach (var seat in _seats) { seat.Seat.QueueFree(); foreach (var puff in seat.Puffs) puff.Mesh.QueueFree(); }
         _seats.Clear(); _ejected.Clear(); _surrendered.Clear();
-        _models.Clear(); _pickBounds.Clear();
+        _models.Clear(); _pickBounds.Clear(); ClearArcFills();
         LeaveShoulderView();
         Simulation = simulation; Simulation.ShotFired += OnShot; InspectedEnemy = null; _glideTime = -1; Selection = Array.Empty<string>();
         if (_terrainView is not null) { _world.RemoveChild(_terrainView); _terrainView.QueueFree(); }
@@ -1410,6 +1410,7 @@ public partial class CombatViewport : Control
         SetHovered(hovering ? PickMech(GetLocalMousePosition())?.Id : null);
         _pings.RemoveAll(ping => Now - ping.Placed >= PingSeconds);
         SyncOutline();
+        UpdateArcFills();
         QueueRedraw();
     }
     /// <summary>Carries a battlefield point to the middle of the uncovered view over <see cref="FocusSeconds"/>, easing in and out.

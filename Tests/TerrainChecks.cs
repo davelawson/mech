@@ -131,10 +131,40 @@ internal static class TerrainChecks
         var around = lava.FindPath(new Vector2(-240, 0), new Vector2(240, 0)); var start = new Vector2(-240, 0);
         check(around.Count > 1 && around.All(waypoint => { var clear = lava.CanTraverse(start, waypoint); start = waypoint; return clear; }),
             "navigation detours around lava");
+        CheckSightField(check);
         CheckBridge(check);
         var dry = Travel(BattlefieldTerrain.Flat); var wet = Travel(water);
         check(wet > 0 && wet < dry * .7f, "water slowdown affects actual movement rather than only navigation cost");
         Console.WriteLine($"Terrain checks: movement on dry ground {dry:0.00}, water {wet:0.00}");
+    }
+    /// <summary>The firing arc fill's polar sight field against the sight rule it stands for.</summary>
+    private static void CheckSightField(Action<bool, string> check)
+    {
+        const int rays = 360; const float step = 10; const int samples = 120;
+        // A hill to the east and a tall rock to the north of an eye on open ground.
+        var terrain = new BattlefieldTerrain(8, [new(TerrainKind.Rock, new Vector2(0, 300), 40, 200)], [new(new Vector2(500, 0), 150, 120)]);
+        var eye = new Vector2(0, 0);
+        var field = terrain.SightField(eye, 0, 0, rays, step, samples);
+        bool Seen(float degrees, float distance)
+        {
+            var ray = (int)MathF.Floor(Mathf.PosMod(degrees, 360) / 360 * rays); var sample = (int)MathF.Floor(distance / step);
+            return field[sample * rays + ray] == 255;
+        }
+        check(field.Length == rays * samples && Seen(-90, 600) && Seen(180, 900) && Seen(0, 380) && !Seen(0, 800) && !Seen(90, 600),
+            "the sight field sees open ground and a hill's near slope but not past the hill or a rock");
+        var agree = 0; var total = 0;
+        for (var sample = 0; sample < samples; sample += 3) for (var ray = 0; ray < rays; ray += 2)
+        {
+            var at = eye + Vector2.FromAngle((ray + .5f) * Mathf.Tau / rays) * (sample + .5f) * step;
+            total++; if (terrain.ClearSight(eye, at) == (field[sample * rays + ray] == 255)) agree++;
+        }
+        check(agree >= total * .99f, $"the sight field matches ClearSight at nearly every sample ({agree} of {total})");
+        var jumping = terrain.SightField(eye, 400, 0, rays, step, samples);
+        check(jumping.Count(value => value == 255) > field.Count(value => value == 255) && jumping[(int)(800 / step) * rays] == 255,
+            "a jumping mech's raised eye sees over the hill");
+        var edge = BattlefieldTerrain.Flat.SightField(new Vector2(CombatRules.ArenaHalfSize - 100, 0), 0, 0, rays, step, samples);
+        check(edge[(int)(50 / step) * rays] == 255 && edge[(int)(500 / step) * rays] == 0 && edge[(int)(500 / step) * rays + rays / 2] == 255,
+            "flat ground is all in sight up to the arena's edge and none beyond it");
     }
     /// <summary>One-on-one battles fought to a result on generated maps.</summary>
     public static void RunEngagements(Action<bool, string> check)

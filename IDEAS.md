@@ -89,7 +89,7 @@ Right clicking shouldn't go back
 
 ### Balance
 - Give the remaining weapons (autocannons, PPCs, SRMs, machine guns, flamers) their own maximum-range penalties instead of the shared +4; lasers and LRMs already have theirs.
-- Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.  Consider calculating it for each weapon individually from their mount points.
+- Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.  Consider calculating it for each weapon individually from their mount points. The firing arc fill's sight field (`BattlefieldTerrain.SightField`) uses the same eye height and would need the same change.
 
 ### Main Tactical View
 - improved the mech details panel for selections
@@ -118,6 +118,9 @@ Right clicking shouldn't go back
 - The shot preview breaks ties between weapons with equal hit chance by full damage rather than damage at the current range.
 - Flamer fire could linger: a hit leaves the target briefly burning, and a miss leaves a short ground fire or scorch mark, like a laser's burn mark.
 - Each flamer shot creates 80 meshes, so a Firestarter firing all four flamers makes 320. If big fights lose frame rate, reuse the meshes or switch to GPU particles.
+- Firing arc fill: LRMs can fire indirectly through a spotter, but the fill shows only the mech's own sight. Consider a fainter tint for ground a friendly can see inside an LRM wedge.
+- Firing arc fill ignores minimum range. Consider leaving ground inside a weapon's minimum range unfilled or lighter.
+- Firing arc fill tints a wedge shared by several weapon classes only in the first class's colour.
 
 ### Mech Details Panel
 - The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.

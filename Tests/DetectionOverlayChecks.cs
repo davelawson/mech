@@ -61,9 +61,16 @@ public partial class SmokeTests
             field.Overlay = RangeOverlay.FiringArcs; await Frames();
             Check(field.WeaponRangeCircles.Count == 0 && field.FiringArcWedges.Count == CombatRules.FiringArcWedges(friends[2]).Count
                 && field.FiringArcWedges.Count > 0, "firing arc mode draws the selection's wedges");
+            // The sight field behind the fill is worked out off the main thread.
+            for (var frame = 0; frame < 120 && !field.ArcFills.Any(fill => fill.Ready); frame++) await Frames();
+            Check(field.ArcFills.SequenceEqual([(friends[2].Id, true, field.FiringArcWedges.Count)]),
+                "firing arc mode fills each selected mech's wedges once its sight field is ready");
+            await Capture("combat-firing-arc-fill");
             field.Selection = [friends[0].Id, friends[2].Id]; await Frames();
             Check(field.FiringArcWedges.All(wedge => wedge.Unit == friends[2]), "disabled and destroyed selections draw no wedges");
-            field.Overlay = RangeOverlay.Sensors;
+            Check(field.ArcFills.Select(fill => fill.UnitId).SequenceEqual([friends[2].Id]), "disabled and destroyed selections get no fill");
+            field.Overlay = RangeOverlay.Sensors; await Frames();
+            Check(field.ArcFills.Count == 0, "leaving firing arc mode removes the fills");
         }
         finally { field.QueueFree(); await Frames(); }
     }
