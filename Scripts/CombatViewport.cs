@@ -1719,11 +1719,12 @@ public partial class CombatViewport : Control
                 if (unit.Airborne) Ring(Ground(unit.JumpTo), 9, new Color("ffb36b"), 2);
                 if (unit.PriorityTarget is { } priority && Simulation.Contacts(unit.Side).TryGetValue(priority, out var preferred))
                     Ring(Ground(preferred.LastKnownPosition), 16, Ui.Gold, 1.5f);
+                // Only selected mechs show their leg and torso facing lines.
+                DrawWorldLine(ground, Ground(unit.Position + unit.Facing * 22.5f * CombatRules.BodyScale), color, 2);
+                var torso = Ground(unit.Position + unit.TorsoFacing * 31.5f * CombatRules.BodyScale);
+                DrawWorldLine(ground, torso, Ui.Gold, 2);
+                Dot(torso, 2.5f, Ui.Gold);
             }
-            DrawWorldLine(ground, Ground(unit.Position + unit.Facing * 22.5f * CombatRules.BodyScale), color, 2);
-            var torso = Ground(unit.Position + unit.TorsoFacing * 31.5f * CombatRules.BodyScale);
-            DrawWorldLine(ground, torso, Ui.Gold, 2);
-            Dot(torso, 2.5f, Ui.Gold);
             if (IconsShown) DrawIcon(unit);
             if (LabelFor(unit, color, font) is { } label) labels.Add(label);
         }

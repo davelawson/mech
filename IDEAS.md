@@ -110,6 +110,7 @@ Right clicking shouldn't go back
 - A fled enemy's "? Last seen" marker stays on the battlefield for the rest of the battle; remove it once the mech has fled.
 - Backtick with nothing selected still fits the view to mechs that have left the battlefield.
 - Allow removing a single queued order, and queuing jumps.
+- Enemy torso facing (rear-armor exposure) is now visible only on a selected enemy; consider a way to show facing lines for all mechs at a glance, such as while holding a key or as a combat option.
 - Shoulder view: show on each sight line whether the enemy is in weapon range and firing arc, and the distance.
 - Shoulder view: trees and other mechs can block the camera; fade whatever stands between it and the followed mech.
 - Shoulder view: with a rock or wall right behind the mech, the camera rises over it and loses it from the picture.
