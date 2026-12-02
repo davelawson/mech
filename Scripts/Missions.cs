@@ -416,9 +416,10 @@ public static class MissionGenerator
     private static long Round(double value) => (long)Math.Round(value / MissionTuning.RewardRounding) * MissionTuning.RewardRounding;
 }
 
-/// <summary>Lances is the company's lance count when above one; offers are generated for it.</summary>
+/// <summary>Lances is the company's lance count when above one; offers are generated for it. Negotiations are those open or
+/// walked away from; NegotiationRandomState rolls their reviews, and saves made before negotiation lack both.</summary>
 public sealed record MissionSnapshot(MissionOffer[] Offers, MissionOffer? Current, DateOnly? Deadline, string[] SeenMissionIds,
-    int NextOfferNumber, ulong RandomState, int? Lances = null);
+    int NextOfferNumber, ulong RandomState, int? Lances = null, NegotiationSnapshot[]? Negotiations = null, ulong? NegotiationRandomState = null);
 
 /// <summary>The offer board, browsing history, and single accepted mission, without scene dependencies.
 /// Offers are kept oldest first.</summary>
@@ -428,6 +429,11 @@ public sealed class MissionBoard
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
     private readonly StarChart _chart;
     private MissionRandom _random;
+    /// <summary>Rolls the employer's reviews apart from offer generation, so negotiating never changes which offers are posted.</summary>
+    private MissionRandom _negotiationRandom;
+    /// <summary>Negotiations that are open or were walked away from, by offer id. An offer missing here has not been negotiated.</summary>
+    private readonly Dictionary<string, Negotiation> _negotiations = new(StringComparer.Ordinal);
+    private const ulong NegotiationSeedMix = 0xD1B54A32D192ED03;
     private int _nextOfferNumber = 1;
     public IReadOnlyList<MissionOffer> Available => _available.AsReadOnly();
     public MissionOffer? Current { get; private set; }
@@ -437,7 +443,10 @@ public sealed class MissionBoard
     /// <summary>The company's lances, which every offer's opposition and reward scale with.</summary>
     public int Lances { get; }
 
-    private MissionBoard(ulong seed, StarChart chart, int lances) { _random = new(seed); _chart = chart; Lances = lances; }
+    private MissionBoard(ulong seed, StarChart chart, int lances, ulong? negotiationState = null)
+    {
+        _random = new(seed); _negotiationRandom = new(negotiationState ?? seed ^ NegotiationSeedMix); _chart = chart; Lances = lances;
+    }
 
     public static MissionBoard Create(ulong seed, DateOnly date, string originSystemId, Reputation reputation, StarChart? chart = null, int lances = 1)
     {
@@ -449,12 +458,58 @@ public sealed class MissionBoard
 
     public MissionOffer? Find(string id) => Current?.Id == id ? Current : _available.SingleOrDefault(item => item.Id == id);
 
+    /// <summary>The negotiation over an available offer: the one under way, or a fresh one with the offer's own terms and patience
+    /// from today's reputation. A fresh one is kept only once a proposal is made or the leader walks away.</summary>
+    public Negotiation NegotiationFor(string id, Reputation reputation)
+    {
+        if (_negotiations.TryGetValue(id, out var negotiation)) return negotiation;
+        var offer = _available.SingleOrDefault(item => item.Id == id) ?? throw new ArgumentException("The mission is not available.", nameof(id));
+        return new(offer, reputation);
+    }
+
+    /// <summary>Negotiations with at least one proposal made, not yet accepted or walked away from.</summary>
+    public IReadOnlyList<Negotiation> OpenNegotiations => _available.Where(offer => _negotiations.TryGetValue(offer.Id, out var item) && item.Open)
+        .Select(offer => _negotiations[offer.Id]).ToArray();
+
+    /// <summary>Whether the leader walked away from an offer, which can then no longer be accepted.</summary>
+    public bool WalkedAway(string id) => _negotiations.TryGetValue(id, out var negotiation) && negotiation.Closed;
+
+    /// <summary>The leader proposes terms for an available offer, and the employer reviews them. No offer can be negotiated while a
+    /// mission is held.</summary>
+    public NegotiationResult Propose(string id, ContractTerms terms, Reputation reputation)
+    {
+        if (Current is not null) throw new InvalidOperationException("Abandon the current mission before negotiating another.");
+        var negotiation = NegotiationFor(id, reputation);
+        if (negotiation.Refusal(terms) is { } reason) throw new InvalidOperationException(reason);
+        var result = negotiation.Review(terms, _negotiationRandom.NextDouble());
+        _negotiations[id] = negotiation;
+        return result;
+    }
+
+    /// <summary>The offer stays on the board, but can no longer be negotiated or accepted.</summary>
+    public void WalkAway(string id, Reputation reputation)
+    {
+        if (Current is not null) throw new InvalidOperationException("Abandon the current mission before negotiating another.");
+        var negotiation = NegotiationFor(id, reputation);
+        negotiation.WalkAway();
+        _negotiations[id] = negotiation;
+    }
+
+    /// <summary>Every open negotiation ends as if the leader walked away, except the one named.</summary>
+    private void EndOpenNegotiations(string? except = null)
+    {
+        foreach (var negotiation in OpenNegotiations) if (negotiation.Offer.Id != except) negotiation.WalkAway();
+    }
+
     /// <summary>Each day the oldest offer may be taken off the board; the board is then refilled.</summary>
     internal void AdvanceDay(DateOnly date, string originSystemId, Reputation reputation)
     {
+        // A negotiation lasts no longer than the day it is opened.
+        EndOpenNegotiations();
         if (_available.Count > 0 && _random.NextDouble() < MissionTuning.DailyRemovalChance)
         {
             _seen.Remove(_available[0].Id);
+            _negotiations.Remove(_available[0].Id);
             _available.RemoveAt(0);
         }
         Refill(date, originSystemId, reputation);
@@ -471,14 +526,18 @@ public sealed class MissionBoard
         foreach (var offer in _available) _seen.Add(offer.Id);
     }
 
-    /// <summary>The accepted offer leaves the board; its place is filled on the next day.</summary>
+    /// <summary>The accepted offer leaves the board on its standing terms; its place is filled on the next day. Every other open
+    /// negotiation ends as if the leader walked away.</summary>
     public void Accept(string id, DateOnly deadline)
     {
         if (Current is not null) throw new InvalidOperationException("Abandon the current mission before accepting another.");
         var offer = _available.SingleOrDefault(item => item.Id == id) ?? throw new ArgumentException("The mission is not available.", nameof(id));
+        if (WalkedAway(id)) throw new InvalidOperationException("Negotiations over this offer have been broken off.");
+        var standing = _negotiations.Remove(id, out var negotiation) ? negotiation.Standing : ContractTerms.Of(offer);
+        EndOpenNegotiations();
         _available.Remove(offer);
         _seen.Add(id);
-        Current = offer; Deadline = deadline;
+        Current = standing.ApplyTo(offer); Deadline = deadline;
     }
 
     /// <summary>An abandoned mission is gone for good.</summary>
@@ -498,19 +557,23 @@ public sealed class MissionBoard
     }
 
     public MissionSnapshot Snapshot() => new(_available.ToArray(), Current, Deadline,
-        _seen.Order(StringComparer.Ordinal).ToArray(), _nextOfferNumber, _random.State, Lances > 1 ? Lances : null);
+        _seen.Order(StringComparer.Ordinal).ToArray(), _nextOfferNumber, _random.State, Lances > 1 ? Lances : null,
+        _negotiations.Count == 0 ? null : _available.Where(offer => _negotiations.ContainsKey(offer.Id)).Select(offer => _negotiations[offer.Id].Snapshot()).ToArray(),
+        _negotiationRandom.State);
 
     public static MissionBoard Restore(MissionSnapshot snapshot, DateOnly date, StarChart? chart = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.Lances is < 2 or > ForceRoster.MaxLances) throw new ArgumentException("The mission save contains invalid state.", nameof(snapshot));
-        var board = new MissionBoard(snapshot.RandomState, chart ?? StarChart.Instance, snapshot.Lances ?? 1);
+        var board = new MissionBoard(snapshot.RandomState, chart ?? StarChart.Instance, snapshot.Lances ?? 1,
+            snapshot.NegotiationRandomState ?? snapshot.RandomState ^ NegotiationSeedMix);
         // A missing offer stays null here and fails validation below.
         var offers = (snapshot.Offers ?? []).Select(item => item?.Upgraded()!).ToArray();
         var current = snapshot.Current?.Upgraded();
         var all = current is null ? offers : offers.Append(current).ToArray();
         if (snapshot.Offers is null || offers.Length > MissionTuning.BoardSize
-            || all.Any(item => !board.Valid(item, date, snapshot.NextOfferNumber))
+            || offers.Any(item => !board.Valid(item, date, snapshot.NextOfferNumber, false))
+            || current is not null && !board.Valid(current, date, snapshot.NextOfferNumber, true)
             || all.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != all.Length
             || offers.Zip(offers.Skip(1)).Any(pair => pair.Second.Posted < pair.First.Posted)
             || (current is null) != (snapshot.Deadline is null)
@@ -520,6 +583,13 @@ public sealed class MissionBoard
             || snapshot.SeenMissionIds.Distinct(StringComparer.Ordinal).Count() != snapshot.SeenMissionIds.Length
             || current is not null && !snapshot.SeenMissionIds.Contains(current.Id, StringComparer.Ordinal))
             throw new ArgumentException("The mission save contains invalid state.", nameof(snapshot));
+        foreach (var save in snapshot.Negotiations ?? [])
+        {
+            var offer = save is null ? null : offers.SingleOrDefault(item => item.Id == save.OfferId);
+            var negotiation = offer is null ? null : Negotiation.Restore(offer, save);
+            if (negotiation is null || !board._negotiations.TryAdd(offer!.Id, negotiation) || current is not null && negotiation.Open)
+                throw new ArgumentException("The mission save contains invalid state.", nameof(snapshot));
+        }
         board._available.AddRange(offers);
         board.Current = current; board.Deadline = snapshot.Deadline;
         board._seen.UnionWith(snapshot.SeenMissionIds);
@@ -527,7 +597,8 @@ public sealed class MissionBoard
         return board;
     }
 
-    private bool Valid(MissionOffer? offer, DateOnly date, int nextOfferNumber) => offer is not null
+    /// <summary>An accepted mission holds its negotiated terms, which may lie beyond what generation posts.</summary>
+    private bool Valid(MissionOffer? offer, DateOnly date, int nextOfferNumber, bool accepted) => offer is not null
         && offer.Id is not null && offer.Id.StartsWith("offer-", StringComparison.Ordinal)
         && int.TryParse(offer.Id["offer-".Length..], out var number) && number >= 1 && number < nextOfferNumber
         && !string.IsNullOrWhiteSpace(offer.Name) && !string.IsNullOrWhiteSpace(offer.Briefing) && !string.IsNullOrWhiteSpace(offer.Objective)
@@ -545,6 +616,7 @@ public sealed class MissionBoard
                 && offer.ReinforcementWaves >= MissionTuning.MinWaves
                 && Enumerable.Range(0, offer.ReinforcementWaves + 1).All(wave => offer.Opposition.Any(item => item.Wave == wave))
             : offer.PatrolLocations == 0 && offer.Opposition.All(item => item.Group is null && item.Wave is null))
-        && offer.Payment > 0 && offer.SalvagePicks is >= 0 and <= MissionTuning.MaxSalvagePicks && offer.InsuranceLimit >= 0
+        && (accepted ? ContractTerms.Of(offer).Valid
+            : offer.Payment > 0 && offer.SalvagePicks is >= 0 and <= MissionTuning.MaxSalvagePicks && offer.InsuranceLimit >= 0)
         && offer.Employer is { Valid: true, Kind: not PartyKind.LocalForces } && offer.Opponent is { Valid: true } && offer.Employer != offer.Opponent;
 }

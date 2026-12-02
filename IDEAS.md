@@ -51,8 +51,9 @@ Right clicking shouldn't go back
 - add pilot abilities that help their lance
 
 ### Mission Screen
-- Contract negotiation
 - Extend the negotiable terms beyond payment, insurance limit and salvage picks (for example the deadline)
+- Optional reputation effects of negotiating, such as a small loss with the employer when their patience is exhausted or when you walk away.
+- Show the result of each proposal more prominently (a short line or animation) rather than only in the patience line.
 - if mission refreshes while someone is looking at it, it should tell them
 
 ## Tactical Layer

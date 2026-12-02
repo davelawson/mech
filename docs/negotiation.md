@@ -1,6 +1,6 @@
 # Contract negotiation
 
-**Status:** designed December 1, 2026, not implemented. Until it is, mission offers keep the fixed terms described in [Mission offers](design.md#mission-offers).
+**Status:** confirmed December 1, 2026. How the phone presents it is in [Mission offers](design.md#mission-offers). The numbers live in `NegotiationTuning`.
 
 This document defines the rules of contract negotiation: what can be negotiated, how the employer answers, and how a negotiation ends. It leaves out implementation and presentation, except for what the player is allowed to know. Any change to the negotiation rules is recorded here.
 

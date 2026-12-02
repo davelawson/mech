@@ -8,6 +8,9 @@ public partial class MissionsPanel : Control
     public event Action? Closed;
     public event Action<string>? AcceptRequested;
     public event Action? AbandonRequested;
+    /// <summary>The leader proposes these terms for the viewed offer.</summary>
+    public event Action<string, ContractTerms>? ProposeRequested;
+    public event Action<string>? WalkAwayRequested;
     /// <summary>The available offer being viewed left the board while the panel was open; the panel now shows the list's first offer.</summary>
     public event Action<MissionOffer>? OfferWithdrawn;
     /// <summary>Only the leader accepts and abandons missions; the other players browse the offers.</summary>
@@ -15,6 +18,16 @@ public partial class MissionsPanel : Control
     public Button CloseButton { get; private set; } = null!;
     public Button AcceptButton { get; private set; } = null!;
     public Button AbandonButton { get; private set; } = null!;
+    public Button ProposeButton { get; private set; } = null!;
+    public Button WalkAwayButton { get; private set; } = null!;
+    public SpinBox PaymentInput { get; private set; } = null!;
+    public SpinBox SalvageInput { get; private set; } = null!;
+    public SpinBox InsuranceInput { get; private set; } = null!;
+    /// <summary>The employer's patience and the last answer, in words.</summary>
+    public string NegotiationText => _negotiationStatus.Text;
+    /// <summary>How likely the proposal in the inputs is to be accepted, and what it would cost in patience.</summary>
+    public string AssessmentText => _assessment.Text;
+    public string HintText => _acceptHint.Text;
     public Label MissionName { get; private set; } = null!;
     /// <summary>The list button of the offer shown in the details.</summary>
     public Button? ViewedButton => _missionButtons.FirstOrDefault(button => button.ButtonPressed);
@@ -32,6 +45,11 @@ public partial class MissionsPanel : Control
     private Label _terms = null!;
     public string TermsText => _terms.Text;
     private Label _acceptHint = null!;
+    private VBoxContainer _negotiation = null!;
+    private Label _negotiationStatus = null!;
+    private Label _assessment = null!;
+    /// <summary>The negotiation over the viewed available offer, or null when the current mission or nothing is shown.</summary>
+    private Negotiation? _viewedNegotiation;
     private HFlowContainer _reputation = null!;
     public IReadOnlyList<Label> ReputationLabels => _reputation.GetChildren().OfType<Label>().Skip(1).ToArray();
 
@@ -56,8 +74,19 @@ public partial class MissionsPanel : Control
         MissionName = RosterUi.Text(details, "", 26, Ui.Gold);
         _briefing = RosterUi.Text(details, "", 16);
         _terms = RosterUi.Text(details, "", 15);
+        _negotiation = new VBoxContainer(); _negotiation.AddThemeConstantOverride("separation", 6); right.AddChild(_negotiation);
+        _negotiationStatus = RosterUi.Text(_negotiation, "", 13, Ui.Gold);
+        var inputs = new HBoxContainer(); inputs.AddThemeConstantOverride("separation", 14); _negotiation.AddChild(inputs);
+        PaymentInput = Input(inputs, "PAYMENT", NegotiationTuning.CBillStep, NegotiationTuning.MaxCBills, " C-bills");
+        SalvageInput = Input(inputs, "SALVAGE", 1, NegotiationTuning.MaxPicks, " picks");
+        InsuranceInput = Input(inputs, "INSURANCE", NegotiationTuning.CBillStep, NegotiationTuning.MaxCBills, " C-bills");
+        _assessment = RosterUi.Text(_negotiation, "", 13);
         _acceptHint = RosterUi.Text(right, "", 12, Ui.Muted);
-        var actions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; right.AddChild(actions);
+        var actions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; actions.AddThemeConstantOverride("separation", 8); right.AddChild(actions);
+        WalkAwayButton = Ui.Button(actions, "Walk Away"); WalkAwayButton.CustomMinimumSize = new Vector2(130, 42);
+        WalkAwayButton.Pressed += () => { if (_viewedNegotiation is { } negotiation) WalkAwayRequested?.Invoke(negotiation.Offer.Id); };
+        ProposeButton = Ui.Silent(Ui.Button(actions, "Propose Terms")); ProposeButton.CustomMinimumSize = new Vector2(150, 42);
+        ProposeButton.Pressed += () => { if (_viewedNegotiation is { } negotiation) ProposeRequested?.Invoke(negotiation.Offer.Id, Proposal); };
         AcceptButton = Ui.Sound(Ui.Button(actions, "Accept Mission"), Cue.UiConfirm); AcceptButton.CustomMinimumSize = new Vector2(165, 42);
         AcceptButton.Pressed += () => { if (_viewedId is not null) AcceptRequested?.Invoke(_viewedId); };
         AbandonButton = Ui.Button(actions, "Abandon Mission"); AbandonButton.CustomMinimumSize = new Vector2(165, 42);
@@ -124,19 +153,74 @@ public partial class MissionsPanel : Control
         var offer = _viewedId is null ? null : _board.Find(_viewedId);
         var isCurrent = offer is not null && offer.Id == _board.SelectedMissionId;
         _viewedOffer = isCurrent ? null : offer;
-        _status.Text = isCurrent ? "CURRENT MISSION · ACCEPTED" : "AVAILABLE OFFER";
+        var negotiation = _viewedNegotiation = offer is null || isCurrent ? null : _board.NegotiationFor(offer.Id, _campaign.Reputation);
+        var closed = negotiation?.Closed == true;
+        _status.Text = isCurrent ? "CURRENT MISSION · ACCEPTED" : closed ? "AVAILABLE OFFER · NEGOTIATIONS BROKEN OFF" : "AVAILABLE OFFER";
         MissionName.Text = offer?.Name ?? "No missions available";
         _briefing.Text = offer is null ? "Check the phone again when new offers arrive." : $"{offer.Briefing}\n\nOBJECTIVE\n{offer.Objective}";
-        _terms.Text = offer is null ? "" : Terms(offer, isCurrent);
+        _terms.Text = offer is null ? "" : Terms(negotiation?.Standing.ApplyTo(offer) ?? offer, isCurrent)
+            + (negotiation is { } shown && shown.Standing != shown.Initial ? $"\nINITIAL TERMS  {TermsLine(shown.Initial)}" : "");
+        var held = _board.Current is not null;
         AcceptButton.Visible = offer is not null && !isCurrent;
-        AcceptButton.Disabled = _board.Current is not null || !LeaderControls;
-        AcceptButton.TooltipText = !LeaderControls ? "Only the leader accepts missions." : AcceptButton.Disabled ? "Abandon the current mission before accepting another offer." : "Accept this mission and return to the office.";
+        AcceptButton.Disabled = held || closed || !LeaderControls;
+        AcceptButton.TooltipText = !LeaderControls ? "Only the leader accepts missions." : held ? "Abandon the current mission before accepting another offer."
+            : closed ? "You walked away from this offer." : "Accept the standing terms and return to the office.";
         AbandonButton.Visible = isCurrent; AbandonButton.Disabled = !LeaderControls;
         AbandonButton.TooltipText = LeaderControls ? "" : "Only the leader abandons missions.";
+        _negotiation.Visible = WalkAwayButton.Visible = ProposeButton.Visible = negotiation is not null;
+        if (negotiation is not null) ShowNegotiation(negotiation, held);
         _acceptHint.Text = isCurrent ? "Mission accepted. You can continue browsing other offers."
-            : _board.Current is not null ? "Abandon your current mission before accepting another offer." : "Accept this mission to undertake it.";
+            : held ? "Abandon your current mission before negotiating or accepting another offer."
+            : closed ? "You walked away from this offer. It can no longer be accepted."
+            : negotiation?.Exhausted == true ? "The employer's patience is exhausted: accept the standing terms or walk away."
+            : "Propose new terms, or accept the standing terms to undertake the mission.";
         RosterUi.TrapFocus(this);
     }
+
+    private void ShowNegotiation(Negotiation negotiation, bool held)
+    {
+        var rounds = negotiation.Rounds;
+        _negotiationStatus.Text = $"EMPLOYER PATIENCE  {negotiation.PatienceWord}" + (rounds == 0 ? "" : $" · {rounds} {(rounds == 1 ? "proposal" : "proposals")} made"
+            + $" · last {(negotiation.LastResult == NegotiationResult.Accepted ? "accepted" : "refused")}");
+        var editable = LeaderControls && !held && negotiation.CanPropose;
+        foreach (var input in new[] { PaymentInput, SalvageInput, InsuranceInput }) input.Editable = editable;
+        PaymentInput.SetValueNoSignal(negotiation.Standing.Payment);
+        SalvageInput.SetValueNoSignal(negotiation.Standing.SalvagePicks);
+        InsuranceInput.SetValueNoSignal(negotiation.Standing.InsuranceLimit);
+        WalkAwayButton.Disabled = !LeaderControls || held || negotiation.Closed;
+        WalkAwayButton.TooltipText = !LeaderControls ? "Only the leader negotiates." : "Break off negotiations: the offer can no longer be accepted.";
+        ShowAssessment();
+    }
+
+    /// <summary>The terms in the inputs.</summary>
+    public ContractTerms Proposal => new((long)PaymentInput.Value, (int)SalvageInput.Value, (long)InsuranceInput.Value);
+
+    private void ShowAssessment()
+    {
+        if (_viewedNegotiation is not { } negotiation) return;
+        var proposal = Proposal;
+        var refusal = negotiation.Refusal(proposal);
+        var held = _board.Current is not null;
+        ProposeButton.Disabled = !LeaderControls || held || refusal is not null;
+        ProposeButton.TooltipText = !LeaderControls ? "Only the leader negotiates." : held ? "Abandon the current mission before negotiating." : refusal ?? "Put these terms to the employer.";
+        if (negotiation.Closed || negotiation.Exhausted || held) { _assessment.Text = ""; return; }
+        if (proposal == negotiation.Standing) { _assessment.Text = "Change the terms to make a proposal."; return; }
+        var assessment = negotiation.Assess(proposal);
+        _assessment.Text = $"ACCEPTANCE  {assessment.AcceptanceWord}  ·  PATIENCE COST  {assessment.CostWord}";
+    }
+
+    private SpinBox Input(Container parent, string title, double step, double max, string suffix)
+    {
+        var box = new VBoxContainer(); parent.AddChild(box);
+        Ui.Label(box, title, 11, Ui.Muted);
+        var input = new SpinBox { MinValue = 0, MaxValue = max, Step = step, Rounded = true, Suffix = suffix, CustomMinimumSize = new Vector2(170, 0) };
+        input.ValueChanged += _ => ShowAssessment();
+        box.AddChild(input);
+        return input;
+    }
+
+    private static string TermsLine(ContractTerms terms) =>
+        $"{CBills(terms.Payment)} · {terms.SalvagePicks} {(terms.SalvagePicks == 1 ? "pick" : "picks")} · insurance up to {CBills(terms.InsuranceLimit)}";
 
     private string Terms(MissionOffer offer, bool isCurrent)
     {

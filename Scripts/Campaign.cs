@@ -95,6 +95,12 @@ public sealed class Campaign
         var days = DeadlineDays(offer) ?? throw new InvalidOperationException("The mission location cannot be reached.");
         Missions.Accept(id, Date.AddDays(days));
     }
+
+    /// <summary>The leader proposes terms for an available offer; see docs/negotiation.md.</summary>
+    public NegotiationResult ProposeTerms(string id, ContractTerms terms) => Missions.Propose(id, terms, Reputation);
+
+    /// <summary>The leader walks away from an offer, which stays on the board but can no longer be accepted.</summary>
+    public void WalkAway(string id) => Missions.WalkAway(id, Reputation);
     public void EstablishCompany(InitialDraft draft)
     {
         if (!RequiresDraft) throw new InvalidOperationException("The initial draft is already complete.");

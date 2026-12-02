@@ -189,7 +189,7 @@ An agreement committing the mercenary force to work for an employer; it may enco
 An individual operational assignment within a contract.
 
 **Mission offer**:
-A single-mission contract on the mission offer board, with fixed terms: location, opposition, deadline, payment, salvage picks and an insurance limit.
+A single-mission contract on the mission offer board, with terms: location, opposition, deadline, payment, salvage picks and an insurance limit. The last three are negotiated before acceptance.
 
 **Negotiation**:
 The exchange that precedes accepting a contract, in which the leader proposes changes to its terms; see `docs/negotiation.md`.

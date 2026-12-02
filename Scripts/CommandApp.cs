@@ -171,7 +171,19 @@ public partial class CommandApp : Control
         Rolodex.DismissRequested += ConfirmDismissal;
         Office.MissionsRequested += ShowMissions;
         Missions.Closed += ShowOffice;
-        Missions.AcceptRequested += id => { Execute(new AcceptMissionCommand(id)); ShowOffice(); };
+        Missions.AcceptRequested += AcceptMission;
+        Missions.ProposeRequested += (id, terms) =>
+        {
+            Sound.Play(Execute(new ProposeTermsCommand(id, terms)) == NegotiationResult.Accepted ? Cue.UiConfirm : Cue.UiError);
+            Missions.Refresh(); RefreshCampaign();
+        };
+        Missions.WalkAwayRequested += id => Confirm("Walk away?",
+            $"Walk away from {State.Missions.Find(id)!.Name}?\n\nThe offer stays on the board, but it can no longer be accepted.",
+            () =>
+            {
+                Execute(new WalkAwayCommand(id)); Missions.Refresh(); RefreshCampaign();
+                Navigation.Close(CommandScreen.Dialog, Missions.AcceptButton);
+            }, CloseDialog, "Walk Away");
         Missions.AbandonRequested += () => Confirm("Abandon mission?",
             $"Abandon {State.Missions.Current!.Name}?\n\nThere is no penalty, but the mission will be gone for good.",
             () =>
@@ -373,7 +385,7 @@ public partial class CommandApp : Control
     /// time stops. A quarterly payment still stops time on its date.</summary>
     public void StartAdvancing(DateOnly until) => StartAdvancing(true, until);
 
-    private void StartAdvancing(bool untilEvent, DateOnly? until)
+    private void StartAdvancing(bool untilEvent, DateOnly? until, bool negotiationsEnded = false)
     {
         if (IsAdvancing) { StopAdvancing(); return; }
         if (!State.CanAdvance || Navigation.CurrentScreen != CommandScreen.Office) return;
@@ -384,6 +396,7 @@ public partial class CommandApp : Control
             OpenDialog("Time cannot advance", blocked, CloseDialog, new DialogAction("Close", CloseDialog));
             return;
         }
+        if (!negotiationsEnded && WarnOfNegotiations(() => StartAdvancing(untilEvent, until, true))) return;
         IsAdvancing = true;
         _untilEvent = untilEvent;
         _until = until is { } date && date > State.Date ? date : null;
@@ -421,9 +434,12 @@ public partial class CommandApp : Control
     private void CloseCalendar() => Navigation.Close(CommandScreen.Calendar, Office.CalendarButton);
 
     /// <summary>Next Day in the calendar: one day passes and the list stays open, counting down.</summary>
-    private void CalendarNextDay()
+    private void CalendarNextDay() => CalendarNextDay(false);
+
+    private void CalendarNextDay(bool negotiationsEnded)
     {
         if (Navigation.CurrentScreen != CommandScreen.Calendar || CalendarBlocked() is not null) return;
+        if (!negotiationsEnded && WarnOfNegotiations(() => CalendarNextDay(true))) return;
         var result = Execute(new AdvanceDayCommand());
         RefreshCampaign();
         if (State.Bankrupt) ShowBankruptcy();
@@ -785,6 +801,32 @@ public partial class CommandApp : Control
         Navigation.Reset(CommandScreen.Draft);
         if (begin) Drafting.Begin(scenario: scenario);
     }
+
+    /// <summary>Any change of date ends every open negotiation, so the leader is warned first; true when the warning is shown, and
+    /// <paramref name="proceed"/> runs once it is confirmed.</summary>
+    private bool WarnOfNegotiations(Action proceed)
+    {
+        var open = State.Missions.OpenNegotiations;
+        if (open.Count == 0) return false;
+        Confirm("End negotiations?", $"Time is about to pass. Your negotiations over {Names(open)} will end as if you walked away, "
+            + $"and {(open.Count == 1 ? "that offer" : "those offers")} can no longer be accepted.",
+            () => { CloseDialog(); proceed(); }, CloseDialog, "End Negotiations");
+        return true;
+    }
+
+    /// <summary>Accepting an offer ends every other open negotiation, so the leader is warned first when there are any.</summary>
+    private void AcceptMission(string id)
+    {
+        void Accept() { Execute(new AcceptMissionCommand(id)); ShowOffice(); }
+        var others = State.Missions.OpenNegotiations.Where(item => item.Offer.Id != id).ToArray();
+        if (others.Length == 0) { Accept(); return; }
+        Confirm("Accept mission?", $"Accepting {State.Missions.Find(id)!.Name} ends your negotiations over {Names(others)} as if you walked away, "
+            + $"and {(others.Length == 1 ? "that offer" : "those offers")} can no longer be accepted.",
+            () => { CloseDialog(); Accept(); }, CloseDialog, "Accept Mission");
+    }
+
+    private static string Names(IReadOnlyList<Negotiation> negotiations) => negotiations.Count == 1 ? negotiations[0].Offer.Name
+        : string.Join(", ", negotiations.Take(negotiations.Count - 1).Select(item => item.Offer.Name)) + " and " + negotiations[^1].Offer.Name;
 
     public void ShowMissions()
     {

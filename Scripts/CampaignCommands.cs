@@ -8,6 +8,8 @@ namespace Mech;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$command")]
 [JsonDerivedType(typeof(AcceptMissionCommand), "accept-mission")]
 [JsonDerivedType(typeof(AbandonMissionCommand), "abandon-mission")]
+[JsonDerivedType(typeof(ProposeTermsCommand), "propose-terms")]
+[JsonDerivedType(typeof(WalkAwayCommand), "walk-away")]
 [JsonDerivedType(typeof(PlotJourneyCommand), "plot-journey")]
 [JsonDerivedType(typeof(EmbarkCommand), "embark")]
 [JsonDerivedType(typeof(CancelJourneyCommand), "cancel-journey")]
@@ -48,6 +50,20 @@ public sealed record AbandonMissionCommand : CampaignCommand
 {
     public override bool LeaderOnly => true;
     internal override object? Run(Campaign campaign, int slot) { campaign.Missions.Abandon(); return null; }
+}
+
+/// <summary>Proposes terms for an available offer in a negotiation round; the result is the employer's answer.</summary>
+public sealed record ProposeTermsCommand(string MissionId, ContractTerms Terms) : CampaignCommand<NegotiationResult>
+{
+    public override bool LeaderOnly => true;
+    internal override NegotiationResult Apply(Campaign campaign, int slot) => campaign.ProposeTerms(MissionId, Terms);
+}
+
+/// <summary>Walks away from an offer: it stays on the board, but can no longer be negotiated or accepted.</summary>
+public sealed record WalkAwayCommand(string MissionId) : CampaignCommand
+{
+    public override bool LeaderOnly => true;
+    internal override object? Run(Campaign campaign, int slot) { campaign.WalkAway(MissionId); return null; }
 }
 
 /// <summary>Plots a route from the orbited system; the result says whether one was found.</summary>

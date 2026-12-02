@@ -50,6 +50,7 @@ internal static class MissionChecks
         CheckChallenge(check);
         CheckPatrols(chart, check);
         CheckTakeAndHold(chart, check);
+        NegotiationChecks.Run(check);
 
         var unseen = Campaign.Restore(campaign.Snapshot());
         check(unseen.Missions.HasUnseenOffers && Json(unseen) == Json(campaign), "offers and unseen state survive save restoration");
