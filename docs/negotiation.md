@@ -23,9 +23,11 @@ A proposal can change three terms of an offer, up or down, in any combination:
 
 | Term | Step | Lower bound | Upper bound |
 | --- | --- | --- | --- |
-| Payment | 1,000 C-bills | 0 | none |
-| Insurance limit | 1,000 C-bills | 0 | none |
+| Payment | 10,000 C-bills | 0 | none |
+| Insurance limit | 10,000 C-bills | 0 | none |
 | Salvage picks | 1 pick | 0 | none |
+
+A changed payment or insurance limit must be a multiple of 10,000 C-bills. Offers are posted in steps of 1,000 C-bills, so a term the proposal leaves unchanged keeps its posted value: an offer paying 292,000 can propose 290,000 or 300,000, or leave the payment at 292,000 while changing something else.
 
 The location, opposition, deadline, contract kind, employer and opponent are fixed.
 

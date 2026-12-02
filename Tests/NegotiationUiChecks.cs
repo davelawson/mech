@@ -4,60 +4,95 @@ namespace Mech.Tests;
 
 public partial class SmokeTests
 {
-    /// <summary>Negotiating on the phone (docs/negotiation.md): proposing, walking away, accepting the standing terms, and the
-    /// warnings before accepting or letting time pass ends other negotiations. Follows TestMissionsUi, with no mission held.</summary>
+    /// <summary>The negotiation panel (docs/negotiation.md): stepping terms on the 10,000 C-bill grid (100,000 with Shift), Reset,
+    /// proposing, walking away, accepting the standing terms, and the warnings before accepting or letting time pass ends other
+    /// negotiations. Follows TestMissionsUi, with no mission held.</summary>
     private async Task TestNegotiationUi()
     {
-        var office = _app.Office; var panel = _app.Missions;
+        var office = _app.Office; var missions = _app.Missions; var panel = _app.Negotiation;
         _app.ShowOffice(); await Frames();
         var board = _app.State.Missions;
         Check(board.Current is null, "negotiation checks start with no mission held");
         await Click(office.PhoneButton);
         var offer = board.Available[0];
-        Check(panel.MissionName.Text == offer.Name && panel.ProposeButton.Visible && panel.WalkAwayButton.Visible && panel.ProposeButton.Disabled
-            && panel.Proposal == ContractTerms.Of(offer) && panel.AssessmentText == "Change the terms to make a proposal."
-            && panel.NegotiationText.StartsWith("EMPLOYER PATIENCE  "), "an offer opens with its own terms and the employer's patience in words");
+        Check(missions.MissionName.Text == offer.Name && missions.NegotiateButton.Visible && !missions.NegotiateButton.Disabled,
+            "an available offer is negotiated from the board");
+        await Click(missions.NegotiateButton);
+        Check(panel.Visible && missions.Visible && _app.Navigation.CurrentScreen == CommandScreen.Negotiation && panel.Heading.Text == offer.Name
+            && panel.Proposal == ContractTerms.Of(offer) && panel.ProposeButton.Disabled && panel.ResetButton.Disabled
+            && panel.PatienceText == NegotiationTuning.PatienceWord(Negotiation.InitialPatienceFor(offer.Employer, _app.State.Reputation))
+            && panel.LastResultText == "None yet" && panel.AcceptanceText == "Acceptance  —",
+            "the negotiation opens over the board on the offer's own terms, with the employer's patience in words");
+        Check(panel.Row(NegotiationTerm.Payment)[1] == Money(offer.Payment) && panel.Row(NegotiationTerm.Payment)[2] == Money(offer.Payment)
+            && panel.Row(NegotiationTerm.Payment)[4] == "—", "the table lists the initial, standing and proposed terms");
 
-        panel.PaymentInput.Value = offer.Payment + 10_000;
+        // Steps land on the 10,000 C-bill grid; Shift makes them 100,000.
+        var grid = NegotiationTuning.CBillStep;
+        var raised = offer.Payment / grid * grid + grid;
+        await Click(panel.Steppers[NegotiationTerm.Payment].Raise);
+        Check(panel.Proposal.Payment == raised && panel.Row(NegotiationTerm.Payment)[3] == Money(raised)
+            && panel.Row(NegotiationTerm.Payment)[4] == "+" + Money(raised - offer.Payment), "+ raises payment to the next 10,000 C-bills");
         var assessment = board.NegotiationFor(offer.Id, _app.State.Reputation).Assess(panel.Proposal);
-        Check(!panel.ProposeButton.Disabled && panel.AssessmentText == $"ACCEPTANCE  {assessment.AcceptanceWord}  ·  PATIENCE COST  {assessment.CostWord}"
-            && !panel.AssessmentText.Contains('%'), "a proposal shows its chance of acceptance and patience cost only in words");
+        Check(!panel.ProposeButton.Disabled && !panel.ResetButton.Disabled && panel.AcceptanceText == $"Acceptance  {assessment.AcceptanceWord}"
+            && panel.CostText == $"Patience cost  {assessment.CostWord}" && !panel.AcceptanceText.Contains('%') && !panel.CostText.Contains('%'),
+            "a proposal shows its chance of acceptance and patience cost only in words");
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = true });
+        await Click(panel.Steppers[NegotiationTerm.Insurance].Raise);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = false });
+        var insured = offer.InsuranceLimit / grid * grid + NegotiationTuning.LargeCBillStep;
+        Check(panel.Proposal.InsuranceLimit == insured, "Shift and + raise the insurance limit by 100,000 C-bills");
+        await Click(panel.Steppers[NegotiationTerm.Insurance].Lower);
+        Check(panel.Proposal.InsuranceLimit == insured - grid, "− lowers it by 10,000 C-bills");
+        await Click(panel.Steppers[NegotiationTerm.Salvage].Raise);
+        Check(panel.Proposal.SalvagePicks == offer.SalvagePicks + 1, "salvage moves a pick at a time");
+        await Click(panel.ResetButton);
+        Check(panel.Proposal == ContractTerms.Of(offer) && panel.ResetButton.Disabled && panel.ProposeButton.Disabled,
+            "Reset returns the proposal to the standing terms");
+
+        await Click(panel.Steppers[NegotiationTerm.Payment].Raise);
         await Click(panel.ProposeButton);
         var negotiation = board.NegotiationFor(offer.Id, _app.State.Reputation);
         Check(negotiation.Open && negotiation.Rounds == 1 && panel.Visible && panel.Proposal == negotiation.Standing
-            && panel.NegotiationText.Contains("1 proposal made · last " + (negotiation.LastResult == NegotiationResult.Accepted ? "accepted" : "refused")),
-            "proposing puts the terms to the employer and shows the answer");
-        panel.SalvageInput.Value = negotiation.Standing.SalvagePicks + 1;
-        await Capture("missions-negotiation");
-        Check(panel.TermsText.Contains($"PAYMENT  {negotiation.Standing.Payment.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} C-bills"), "the terms shown are the standing terms");
+            && panel.LastResultText == (negotiation.LastResult == NegotiationResult.Accepted ? "Accepted" : "Refused")
+            && panel.PatienceText == negotiation.PatienceWord, "proposing puts the terms to the employer and shows the answer");
+        Check(panel.Row(NegotiationTerm.Payment)[2] == Money(negotiation.Standing.Payment), "the standing column follows the answer");
+        await Click(panel.Steppers[NegotiationTerm.Salvage].Raise);
+        await Capture("negotiation");
+        await PressKey(Key.Escape);
+        Check(!panel.Visible && missions.Visible && missions.StatusText == "AVAILABLE OFFER · NEGOTIATING"
+            && missions.TermsText.Contains($"PAYMENT  {Money(negotiation.Standing.Payment)}") && missions.NegotiateButton.HasFocus(),
+            "back returns to the board, which shows the standing terms");
 
         // A second offer: walk away from it, with confirmation.
         var second = board.Available[1];
-        panel.MissionButtons[1].EmitSignal(BaseButton.SignalName.Pressed);
+        missions.MissionButtons[1].EmitSignal(BaseButton.SignalName.Pressed);
+        await Click(missions.NegotiateButton);
         await Click(panel.WalkAwayButton);
         Check(_app.Dialog.Visible && _app.Dialog.Heading == "Walk away?" && !board.WalkedAway(second.Id), "walking away asks for confirmation");
         await Click(DialogButton("Walk Away"));
-        Check(board.WalkedAway(second.Id) && board.Find(second.Id) is not null && panel.AcceptButton.Disabled && panel.ProposeButton.Disabled
-            && panel.HintText.Contains("can no longer be accepted"), "an offer walked away from stays listed but cannot be accepted");
+        Check(board.WalkedAway(second.Id) && board.Find(second.Id) is not null && !panel.Visible && missions.Visible && missions.NegotiateButton.Disabled
+            && missions.StatusText.EndsWith("NEGOTIATIONS BROKEN OFF") && missions.HintText.Contains("can no longer be accepted"),
+            "an offer walked away from stays listed but cannot be negotiated or accepted");
 
-        // A third offer is opened too; accepting it warns that the first negotiation ends.
+        // A third offer is negotiated too; accepting it warns that the first negotiation ends.
         var third = board.Available[2];
-        panel.MissionButtons[2].EmitSignal(BaseButton.SignalName.Pressed);
-        panel.InsuranceInput.Value = third.InsuranceLimit + 1_000;
+        missions.MissionButtons[2].EmitSignal(BaseButton.SignalName.Pressed);
+        await Click(missions.NegotiateButton);
+        await Click(panel.Steppers[NegotiationTerm.Insurance].Raise);
         await Click(panel.ProposeButton);
         var thirdTerms = board.NegotiationFor(third.Id, _app.State.Reputation).Standing;
         await Click(panel.AcceptButton);
         Check(_app.Dialog.Visible && _app.Dialog.Heading == "Accept mission?" && board.Current is null, "accepting warns when other negotiations are open");
         await Click(DialogButton("Accept Mission"));
-        Check(board.Current is { } held && held.Id == third.Id && ContractTerms.Of(held) == thirdTerms && board.WalkedAway(offer.Id) && !panel.Visible,
-            "accepting takes the standing terms and ends the other negotiation");
+        Check(board.Current is { } held && held.Id == third.Id && ContractTerms.Of(held) == thirdTerms && board.WalkedAway(offer.Id)
+            && !panel.Visible && !missions.Visible && office.Visible, "accepting takes the standing terms, ends the other negotiation and returns to the office");
 
         // Holding a contract, no offer can be negotiated.
         await Click(office.PhoneButton);
         var other = board.Available.First(item => !board.WalkedAway(item.Id));
-        panel.MissionButtons.First(button => button.Text.StartsWith(other.Name + "\n")).EmitSignal(BaseButton.SignalName.Pressed);
-        Check(panel.ProposeButton.Disabled && panel.WalkAwayButton.Disabled && panel.AcceptButton.Disabled, "no negotiating while a mission is held");
-        await Click(panel.CloseButton);
+        missions.MissionButtons.First(button => button.Text.StartsWith(other.Name + "\n")).EmitSignal(BaseButton.SignalName.Pressed);
+        Check(missions.NegotiateButton.Disabled, "no negotiating while a mission is held");
+        await Click(missions.CloseButton);
 
         // Letting time pass warns first, then ends open negotiations.
         _app.State.Missions.Abandon();
@@ -76,4 +111,6 @@ public partial class SmokeTests
         _app.StopAdvancing();
         ClearSaves();
     }
+
+    private static string Money(long amount) => $"{amount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} C-bills";
 }

@@ -472,7 +472,13 @@ public partial class SmokeTests
         _app.ShowFiling(); await Frames();
         Check(_app.Dialog.Body.Contains("Only the leader saves"), "only the leader saves and loads"); await Click(DialogButton("Close"));
         await Click(_app.Office.PhoneButton);
-        Check(_app.Missions.AcceptButton.Disabled && _app.Missions.AcceptButton.TooltipText == "Only the leader accepts missions.", "only the leader accepts missions");
+        await Click(_app.Missions.NegotiateButton);
+        var negotiation = _app.Negotiation;
+        Check(negotiation.Visible && negotiation.AcceptButton.Disabled && negotiation.AcceptButton.TooltipText == "Only the leader accepts missions."
+            && negotiation.ProposeButton.Disabled && negotiation.WalkAwayButton.Disabled && negotiation.Steppers.Values.All(pair => pair.Lower.Disabled && pair.Raise.Disabled)
+            && negotiation.HintText == "The leader is negotiating these terms.", "only the leader negotiates and accepts missions; the others follow read-only");
+        await PressKey(Key.Escape);
+        Check(!negotiation.Visible && _app.Missions.Visible, "back from a followed negotiation returns to the offers");
         await TestOfferWithdrawn(host);
         await PressKey(Key.Escape);
 

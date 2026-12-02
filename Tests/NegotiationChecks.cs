@@ -42,8 +42,11 @@ internal static class NegotiationChecks
         check(given.Concession && Near(given.Cost, 3) && given.RefusalChance == 0, "a concession gives no patience back");
 
         check(negotiation.Refusal(negotiation.Standing) is not null, "a proposal must change the standing terms");
-        check(negotiation.Refusal(new(300_500, 2, 100_000)) is not null && negotiation.Refusal(new(300_000, 2, 100_500)) is not null,
-            "payment and insurance change in steps of 1,000 C-bills");
+        check(negotiation.Refusal(new(305_000, 2, 100_000)) is not null && negotiation.Refusal(new(300_000, 2, 101_000)) is not null
+            && negotiation.Refusal(new(310_000, 2, 90_000)) is null, "payment and insurance change in steps of 10,000 C-bills");
+        var offGrid = new Negotiation(Offer(Party.Pirates) with { Payment = 292_000, InsuranceLimit = 31_000 }, new());
+        check(offGrid.Refusal(new(292_000, 3, 31_000)) is null && offGrid.Refusal(new(300_000, 2, 31_000)) is null
+            && offGrid.Refusal(new(302_000, 2, 31_000)) is not null, "a C-bill term left unchanged keeps its posted value; a changed one lands on the grid");
         check(negotiation.Refusal(new(-1_000, 2, 100_000)) is not null && negotiation.Refusal(new(300_000, -1, 100_000)) is not null
             && negotiation.Refusal(new(300_000, 2, -1_000)) is not null, "no term goes below zero");
         check(negotiation.Refusal(new(0, 40, 0)) is null, "salvage picks have no upper bound");
@@ -112,6 +115,9 @@ internal static class NegotiationChecks
         check(NegotiationTuning.CostWord(5, 20) == "Significant", "a cost is weighed against the patience remaining");
     }
 
+    /// <summary>The next multiple of 10,000 C-bills above an amount.</summary>
+    private static long Up(long amount) => amount / NegotiationTuning.CBillStep * NegotiationTuning.CBillStep + NegotiationTuning.CBillStep;
+
     private static void CheckBoard(Action<bool, string> check)
     {
         var campaign = CampaignChecks.NewCompany(11);
@@ -122,11 +128,11 @@ internal static class NegotiationChecks
         check(board.OpenNegotiations.Count == 0 && !fresh.Open && board.NegotiationFor(first.Id, campaign.Reputation) != fresh,
             "viewing an offer opens no negotiation");
 
-        var raise = ContractTerms.Of(first) with { Payment = first.Payment + 1_000 };
+        var raise = ContractTerms.Of(first) with { Payment = Up(first.Payment) };
         campaign.ProposeTerms(first.Id, raise);
         var open = board.NegotiationFor(first.Id, campaign.Reputation);
         check(open.Open && open.Rounds == 1 && board.OpenNegotiations.Single() == open, "the first proposal opens a negotiation, kept on the board");
-        campaign.ProposeTerms(second.Id, ContractTerms.Of(second) with { InsuranceLimit = second.InsuranceLimit + 1_000 });
+        campaign.ProposeTerms(second.Id, ContractTerms.Of(second) with { InsuranceLimit = Up(second.InsuranceLimit) });
         check(board.OpenNegotiations.Count == 2, "several negotiations can be open at once");
 
         campaign.WalkAway(third.Id);
@@ -136,7 +142,7 @@ internal static class NegotiationChecks
         try { campaign.AcceptMission(third.Id); } catch (InvalidOperationException) { threw = true; }
         check(threw && board.Current is null, "an offer walked away from cannot be accepted");
         threw = false;
-        try { campaign.ProposeTerms(third.Id, ContractTerms.Of(third) with { Payment = third.Payment + 1_000 }); } catch (InvalidOperationException) { threw = true; }
+        try { campaign.ProposeTerms(third.Id, ContractTerms.Of(third) with { Payment = Up(third.Payment) }); } catch (InvalidOperationException) { threw = true; }
         check(threw, "an offer walked away from cannot be negotiated");
 
         var standing = board.NegotiationFor(first.Id, campaign.Reputation).Standing;
@@ -171,7 +177,7 @@ internal static class NegotiationChecks
         var campaign = CampaignChecks.NewCompany(21);
         var board = campaign.Missions;
         var offer = board.Available[0];
-        campaign.ProposeTerms(offer.Id, ContractTerms.Of(offer) with { Payment = offer.Payment + 50_000 });
+        campaign.ProposeTerms(offer.Id, ContractTerms.Of(offer) with { Payment = Up(offer.Payment) + 40_000 });
         campaign.WalkAway(board.Available[1].Id);
         var restored = Campaign.Restore(campaign.Snapshot());
         var negotiation = restored.Missions.NegotiationFor(offer.Id, restored.Reputation);
@@ -183,7 +189,7 @@ internal static class NegotiationChecks
         {
             var copy = Campaign.Restore(campaign.Snapshot());
             var id = copy.Missions.Available[2].Id; var terms = ContractTerms.Of(copy.Missions.Available[2]);
-            return Enumerable.Range(1, 6).Select(round => copy.ProposeTerms(id, terms with { Payment = terms.Payment + 30_000 * round })).ToArray();
+            return Enumerable.Range(1, 6).Select(round => copy.ProposeTerms(id, terms with { Payment = Up(terms.Payment) + 30_000 * round })).ToArray();
         }).ToArray();
         check(answers[0].SequenceEqual(answers[1]), "reviews follow the saved state");
         var untouched = CampaignChecks.NewCompany(21);

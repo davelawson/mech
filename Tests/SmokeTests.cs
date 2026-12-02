@@ -324,8 +324,15 @@ public partial class SmokeTests : Node
             await Capture($"office-{size.X}x{size.Y}");
             await Click(office.PhoneButton);
             Check(_app.Missions.Visible && _app.Missions.GetGlobalRect().Encloses(_app.Missions.CloseButton.GetGlobalRect())
-                && _app.Missions.GetGlobalRect().Encloses(_app.Missions.AcceptButton.GetGlobalRect()), $"phone and mission actions remain usable at {size}");
+                && _app.Missions.GetGlobalRect().Encloses(_app.Missions.NegotiateButton.GetGlobalRect()), $"phone and mission actions remain usable at {size}");
             await Capture($"missions-{size.X}x{size.Y}");
+            await Click(_app.Missions.NegotiateButton);
+            var negotiation = _app.Negotiation; var window = negotiation.GetGlobalRect();
+            Check(negotiation.Visible && new Control[] { negotiation.CloseButton, negotiation.ResetButton, negotiation.ProposeButton, negotiation.WalkAwayButton, negotiation.AcceptButton }
+                .Concat(negotiation.Steppers.Values.SelectMany(pair => new Control[] { pair.Lower, pair.Raise })).All(control => window.Encloses(control.GetGlobalRect())),
+                $"every negotiation control fits the window without scrolling at {size}");
+            await Capture($"negotiation-{size.X}x{size.Y}");
+            await PressKey(Key.Escape);
             await PressKey(Key.Escape);
             await Click(hotspot);
             Check(_app.StarMap.Visible, $"actual hotspot click opens the chart at {size}");
@@ -392,7 +399,7 @@ public partial class SmokeTests : Node
             "the phone lists a neutral standing with each faction");
         Check(_app.Missions.TermsText.StartsWith($"EMPLOYER  {oldest.Employer.Name}") && _app.Missions.TermsText.Contains($"\nOPPONENT  {oldest.Opponent.Name}")
             && _app.Missions.MissionButtons.All(button => button.Text.Contains(" vs. ")), "offers show the employer and opponent");
-        Check(_app.Missions.GetGlobalRect().Encloses(_app.Missions.AcceptButton.GetGlobalRect()), "first-open mission action stays inside the window");
+        Check(_app.Missions.GetGlobalRect().Encloses(_app.Missions.NegotiateButton.GetGlobalRect()), "first-open mission action stays inside the window");
         await Click(office.SafeButton);
         Check(!_app.Dialog.Visible && _app.Missions.Visible, "mission overlay blocks office clicks and does not dismiss on backdrop click");
         _app.StartAdvancing(false);
@@ -407,14 +414,14 @@ public partial class SmokeTests : Node
         await PressKey(Key.Escape);
         Check(!_app.Missions.Visible && !_app.MainMenu.Visible && office.PhoneButton.HasFocus(), "Escape closes mission panel and restores phone focus");
         var cash = _app.State.Cash; var date = _app.State.Date;
-        await PressKey(Key.Enter); await Click(_app.Missions.AcceptButton);
+        await PressKey(Key.Enter); await Click(_app.Missions.NegotiateButton); await Click(_app.Negotiation.AcceptButton);
         Check(board.Current == oldest && !_app.Missions.Visible && office.Visible && office.PhoneButton.HasFocus(),
             "acceptance returns to office with selected mission");
         Check(_app.State.Cash == cash && _app.State.Date == date, "acceptance changes neither money nor time");
         await SaveFromFiling();
         await Click(office.PhoneButton);
         Check(_app.Missions.MissionButtons.Count == MissionTuning.BoardSize && _app.Missions.MissionName.Text == oldest.Name
-            && _app.Missions.AbandonButton.Visible && !_app.Missions.AcceptButton.Visible,
+            && _app.Missions.AbandonButton.Visible && !_app.Missions.NegotiateButton.Visible,
             "reopening defaults to current mission, which has left the board");
         await Capture("missions-current");
         await Click(_app.Missions.AbandonButton);
@@ -423,7 +430,7 @@ public partial class SmokeTests : Node
         Check(!_app.Dialog.Visible && _app.Missions.Visible && board.Current is not null && _app.Missions.AbandonButton.HasFocus(),
             "Escape cancels only abandonment confirmation and restores mission focus");
         await Click(_app.Missions.AbandonButton); await Click(DialogButton("Abandon Mission"));
-        Check(board.Current is null && board.Find(oldest.Id) is null && _app.Missions.Visible && _app.Missions.AcceptButton.Visible
+        Check(board.Current is null && board.Find(oldest.Id) is null && _app.Missions.Visible && _app.Missions.NegotiateButton.Visible
             && _app.Missions.MissionButtons.Count == MissionTuning.BoardSize - 1 && !office.PhoneFlashing,
             "confirmed abandonment removes the mission for good without flashing");
         Check(_app.State.Cash == cash && _app.State.Date == date, "abandonment has no penalty or time cost");
@@ -433,7 +440,7 @@ public partial class SmokeTests : Node
         await Click(office.PhoneButton);
         var other = _app.State.Missions.Available[1];
         await Click(_app.Missions.MissionButtons.First(button => button.TooltipText.StartsWith($"Posted {_app.State.DateText}\n") && button.Text.StartsWith(other.Name + "\n")));
-        Check(_app.Missions.MissionName.Text == other.Name && _app.Missions.AcceptButton.Visible && _app.Missions.AcceptButton.Disabled
+        Check(_app.Missions.MissionName.Text == other.Name && _app.Missions.NegotiateButton.Visible && _app.Missions.NegotiateButton.Disabled
             && !_app.Missions.AbandonButton.Visible && _app.State.Missions.Current?.Id == oldest.Id, "other offers can be perused without replacing current mission");
         await Capture("missions-other-offer");
         await Click(_app.Missions.CloseButton);

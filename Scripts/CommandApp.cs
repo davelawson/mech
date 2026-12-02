@@ -18,6 +18,7 @@ public partial class CommandApp : Control
     public CombatScreen Tactical { get; private set; } = null!;
     public RolodexPanel Rolodex { get; private set; } = null!;
     public MissionsPanel Missions { get; private set; } = null!;
+    public NegotiationPanel Negotiation { get; private set; } = null!;
     public CalendarPanel Calendar { get; private set; } = null!;
     public LobbyScreen Lobby { get; private set; } = null!;
     public AudioPanel AudioOptions { get; private set; } = null!;
@@ -124,6 +125,7 @@ public partial class CommandApp : Control
         AddChild(MainMenu);
         Rolodex = new RolodexPanel { Name = "Rolodex" }; AddChild(Rolodex);
         Missions = new MissionsPanel { Name = "Missions" }; AddChild(Missions);
+        Negotiation = new NegotiationPanel { Name = "Negotiation" }; AddChild(Negotiation);
         Calendar = new CalendarPanel { Name = "Calendar" }; AddChild(Calendar);
         Lobby = new LobbyScreen { Name = "Lobby" }; AddChild(Lobby);
         AudioOptions = new AudioPanel { Name = "Audio" }; AddChild(AudioOptions);
@@ -171,18 +173,20 @@ public partial class CommandApp : Control
         Rolodex.DismissRequested += ConfirmDismissal;
         Office.MissionsRequested += ShowMissions;
         Missions.Closed += ShowOffice;
-        Missions.AcceptRequested += AcceptMission;
-        Missions.ProposeRequested += (id, terms) =>
+        Missions.NegotiateRequested += ShowNegotiation;
+        Negotiation.Closed += CloseNegotiation;
+        Negotiation.AcceptRequested += AcceptMission;
+        Negotiation.ProposeRequested += (id, terms) =>
         {
             Sound.Play(Execute(new ProposeTermsCommand(id, terms)) == NegotiationResult.Accepted ? Cue.UiConfirm : Cue.UiError);
-            Missions.Refresh(); RefreshCampaign();
+            Negotiation.Refresh(State); RefreshCampaign();
         };
-        Missions.WalkAwayRequested += id => Confirm("Walk away?",
+        Negotiation.WalkAwayRequested += id => Confirm("Walk away?",
             $"Walk away from {State.Missions.Find(id)!.Name}?\n\nThe offer stays on the board, but it can no longer be accepted.",
             () =>
             {
-                Execute(new WalkAwayCommand(id)); Missions.Refresh(); RefreshCampaign();
-                Navigation.Close(CommandScreen.Dialog, Missions.AcceptButton);
+                Execute(new WalkAwayCommand(id)); RefreshCampaign();
+                CloseNegotiation();
             }, CloseDialog, "Walk Away");
         Missions.AbandonRequested += () => Confirm("Abandon mission?",
             $"Abandon {State.Missions.Current!.Name}?\n\nThere is no penalty, but the mission will be gone for good.",
@@ -260,6 +264,7 @@ public partial class CommandApp : Control
         Navigation.Register(CommandScreen.Tactical, Tactical, "Mech · Simulated Deployment", false, () => Tactical.Battlefield);
         Navigation.Register(CommandScreen.Rolodex, Rolodex, null, true, () => Rolodex.Section, CloseWarriors);
         Navigation.Register(CommandScreen.Missions, Missions, null, true, () => Missions.CloseButton, ShowOffice);
+        Navigation.Register(CommandScreen.Negotiation, Negotiation, null, true, () => Negotiation.CloseButton, CloseNegotiation);
         Navigation.Register(CommandScreen.Calendar, Calendar, null, true,
             () => (Control?)Calendar.Rows.FirstOrDefault(row => !row.Disabled) ?? Calendar.CloseButton, CloseCalendar);
         Control? DialogFocus(CampaignDialog dialog) => dialog.FindChildren("*", "Button", true, false)
@@ -828,6 +833,22 @@ public partial class CommandApp : Control
     private static string Names(IReadOnlyList<Negotiation> negotiations) => negotiations.Count == 1 ? negotiations[0].Offer.Name
         : string.Join(", ", negotiations.Take(negotiations.Count - 1).Select(item => item.Offer.Name)) + " and " + negotiations[^1].Offer.Name;
 
+    /// <summary>The negotiation over an offer, over the mission board.</summary>
+    private void ShowNegotiation(string id)
+    {
+        if (Navigation.CurrentScreen != CommandScreen.Missions || State.Missions.Find(id) is null || State.Missions.Current?.Id == id) return;
+        Navigation.Push(CommandScreen.Negotiation, Missions.NegotiateButton);
+        Negotiation.LeaderControls = IsLeader;
+        Negotiation.Open(State, id);
+    }
+
+    /// <summary>Back to the mission board, which shows the negotiation's standing terms.</summary>
+    private void CloseNegotiation()
+    {
+        Navigation.Close(CommandScreen.Negotiation, Missions.NegotiateButton);
+        Missions.Refresh(State);
+    }
+
     public void ShowMissions()
     {
         if (State.RequiresDraft || Navigation.CurrentScreen != CommandScreen.Office) return;
@@ -1225,6 +1246,12 @@ public partial class CommandApp : Control
         Hangar.Campaign = State;
         if (State.Roster is { } roster) Hangar.Rebind(roster, State.Travel.InOrbit ? State.Travel.OrbitSystemId : null, State.Cash);
         UpdateQuickLaunch();
+        if (Navigation.Contains(CommandScreen.Negotiation))
+        {
+            // The offer may have been accepted or withdrawn meanwhile; the board then says so.
+            if (Negotiation.OfferId is { } id && State.Missions.Available.Any(offer => offer.Id == id)) Negotiation.Refresh(State);
+            else Navigation.Close(CommandScreen.Negotiation, Missions.CloseButton);
+        }
         if (Navigation.CurrentScreen == CommandScreen.Missions) Missions.Refresh(State);
         Rolodex.Refresh(State);
         RefreshCompanyDialogs();
@@ -1306,6 +1333,7 @@ public partial class CommandApp : Control
         StarMap.Slot = Hangar.Slot = Tactical.Slot = LocalSlot;
         Tactical.PlayerNames = State.PlayerNames;
         Missions.LeaderControls = IsLeader;
+        Negotiation.LeaderControls = IsLeader;
         Hangar.LanceOwners = State.PlayerNames;
     }
 }

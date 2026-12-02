@@ -6,10 +6,11 @@ public sealed record ContractTerms(long Payment, int SalvagePicks, long Insuranc
     public static ContractTerms Of(MissionOffer offer) => new(offer.Payment, offer.SalvagePicks, offer.InsuranceLimit);
     /// <summary>The terms' worth in C-bills, at the rates offer generation splits its budget by.</summary>
     public long Value => Payment + InsuranceLimit + NegotiationTuning.CBillsPerSalvagePick * SalvagePicks;
-    /// <summary>Within the bounds and on the steps a proposal may use.</summary>
+    /// <summary>Within bounds, and on the 1,000 C-bill grid offers are posted on. A proposal's changed C-bill terms also need the
+    /// coarser 10,000 grid (see <see cref="Negotiation.Refusal"/>).</summary>
     public bool Valid => Payment is >= 0 and <= NegotiationTuning.MaxCBills && InsuranceLimit is >= 0 and <= NegotiationTuning.MaxCBills
         && SalvagePicks is >= 0 and <= NegotiationTuning.MaxPicks
-        && Payment % NegotiationTuning.CBillStep == 0 && InsuranceLimit % NegotiationTuning.CBillStep == 0;
+        && Payment % MissionTuning.RewardRounding == 0 && InsuranceLimit % MissionTuning.RewardRounding == 0;
     public MissionOffer ApplyTo(MissionOffer offer) => offer with { Payment = Payment, SalvagePicks = SalvagePicks, InsuranceLimit = InsuranceLimit };
 }
 
@@ -20,7 +21,10 @@ public static class NegotiationTuning
     public const double BasePatience = 100;
     /// <summary>Round n costs n times this.</summary>
     public const double RoundCost = 3;
-    public const long CBillStep = 1_000;
+    /// <summary>A proposal changes payment or the insurance limit to a multiple of this; one left unchanged may keep its posted value.</summary>
+    public const long CBillStep = 10_000;
+    /// <summary>The negotiation panel's step with Shift held.</summary>
+    public const long LargeCBillStep = 100_000;
     public const long CBillsPerSalvagePick = MissionTuning.CBillsPerSalvagePick;
     /// <summary>Not rules: they only keep a term's value from overflowing. Any proposal near them is refused for certain.</summary>
     public const long MaxCBills = 1_000_000_000_000;
@@ -131,9 +135,13 @@ public sealed class Negotiation
     /// <summary>Why these terms cannot be proposed now; null when they can.</summary>
     public string? Refusal(ContractTerms proposal) => Closed ? "Negotiations over this offer have been broken off."
         : Exhausted ? "The employer's patience is exhausted: accept the standing terms or walk away."
-        : !proposal.Valid ? "Payment and insurance go in steps of 1,000 C-bills and salvage in whole picks, none below zero."
+        : !proposal.Valid ? "No term can go below zero."
         : proposal == Standing ? "The proposal does not change the standing terms."
+        : OffGrid(proposal.Payment, Standing.Payment) || OffGrid(proposal.InsuranceLimit, Standing.InsuranceLimit)
+            ? "Payment and the insurance limit change in steps of 10,000 C-bills."
         : null;
+
+    private static bool OffGrid(long proposed, long standing) => proposed != standing && proposed % NegotiationTuning.CBillStep != 0;
 
     /// <summary>The employer reviews a proposal against a roll in [0, 1): it is refused when the roll falls below the refusal chance.
     /// Either way the round's cost is then paid.</summary>

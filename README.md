@@ -67,7 +67,12 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | **Find DropShip**, or the gold arrow | Center the DropShip |
 | **Mission phone** | |
 | Click an offer | Show its briefing |
-| **Accept Mission** / **Abandon Mission** (leader in co-op) | Take the selected offer / give up the current mission |
+| **Negotiate Terms** / **Abandon Mission** (leader in co-op) | Open the selected offer's negotiation / give up the current mission |
+| **Negotiation** | |
+| − / + beside a term | Lower / raise the proposal: payment and insurance by 10,000 C-bills, salvage by 1 pick |
+| Shift+click − / + | Lower / raise payment or insurance by 100,000 C-bills |
+| **Reset** / **Propose Terms** | Return the proposal to the standing terms / put it to the employer |
+| **Walk Away** / **Accept Mission** (leader in co-op) | Break off negotiations / take the standing terms |
 | **Hangar** | |
 | Click a mech along the bottom | Select it |
 | **Assign warrior** / **Unassign** | Put the chosen MechWarrior in the selected mech / take its pilot out |
