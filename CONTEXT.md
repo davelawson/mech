@@ -309,17 +309,17 @@ An active friendly BattleMech with its own clear sight to the target of an indir
 **Electro-interference**:
 The temporary accuracy penalty a PPC hit imposes on every attack its target makes.
 
-**Evasiveness (EV)** (planned):
+**Evasiveness (EV)**:
 The part of a shot's target number that comes from the target alone, the sum of speed evasiveness and jank evasiveness; see [evasiveness](docs/evasiveness.md). It excludes the shooter's, terrain and range modifiers.
 _Avoid_: Target movement modifier
 
-**Speed evasiveness (EVS)** (planned):
+**Speed evasiveness (EVS)**:
 The part of evasiveness from a target's average speed over the last 5 seconds.
 
-**Jank** (planned):
+**Jank**:
 How far a mech is from where a straight-line extrapolation of its speed and heading 5 seconds earlier placed it.
 
-**Jank evasiveness (EVJ)** (planned):
+**Jank evasiveness (EVJ)**:
 The part of evasiveness from a target's jank, plus 1 while airborne.
 
 **Preferred engagement distance**:

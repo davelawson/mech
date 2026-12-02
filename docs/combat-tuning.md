@@ -187,7 +187,7 @@ The extra location roll is drawn only for laser hits on a target in motion. Beam
 
 A shot's target number is the sum:
 
-`Gunnery + 3 (real-time aim modifier) + range + minimum-range penalty + attacker movement + target movement + vegetation + attacker heat (+ 1 indirect) (+ 2 electro-interference)`
+`Gunnery + 3 (real-time aim modifier) + range + minimum-range penalty + attacker movement + target evasiveness + vegetation + attacker heat (+ 1 indirect) (+ 2 electro-interference)`
 
 Values are exact, with no rounding before the hit chance; readouts round to one decimal. The chance of target number *t* follows the bell curve of 2d6 (`CombatRules.RollChance`): `(13 − t)(14 − t) / 72` from 7 up and `1 − (t − 1)(t − 2) / 72` below, 100% at 2 or less and 0 at 13 or more. At whole numbers these are the odds of rolling *t* or more on 2d6: 8 is 41.7%, 8.4 is 35.8%, 9 is 27.8%, 12 is 2.8% and 12.9 is 0.2%.
 
@@ -196,7 +196,7 @@ Values are exact, with no rounding before the hit chance; readouts round to one 
 - Attacker heat: `4 × (heat − 20) / 40` between 20 and 60; see [Heat](#heat).
 - Vegetation contributes +1 per intersected patch, including target vegetation, capped at +2. Indirect LRM fire counts the spotter's line to the target instead. It does not block detection or reduce damage.
 - A stationary attacker contributes −1, where stationary means not having moved in the current step. A moving one contributes `speed / walk` up to its walk, then `1 + (speed − walk) / (run − walk)` up to +2 at its run and above. In reverse it contributes `2 × speed / walk`, up to +2. Speed is actual; walk and run are its limits after damage, heat and the terrain's speed factor where it stands (`CombatUnit.ShooterMovementModifier`). Movement heat and the gauge's gait keep judging by the walk before heat and terrain.
-- A target contributes its exact speed over the ground in km/h ÷ 30, up to +5 at 150 km/h, forward or in reverse, whatever its gait (`CombatRules.TargetSpeedModifier`). Heat, damage, water and roads count through the speed they leave. An airborne target adds 1 to the modifier for its jump's speed; see [Jumping](#jumping). Planned: [evasiveness](evasiveness.md) will replace this modifier.
+- A target contributes its [evasiveness](evasiveness.md), 0 to +6: its speed averaged over the last 5 seconds, +1 per 50 km/h up to +3, plus its jank, +1 per 69.4 m it strays from where its speed and heading 5 seconds earlier predicted, up to +3, with an airborne target's +1 inside that cap (`CombatUnit.Evasiveness`). Heat, damage, water and roads count through the speed they leave.
 - Ammo economy: everything after `Gunnery + 3` is the shot's penalty (`CombatSimulation.TerrainPenalty`). An ammo-fed weapon fires only while its penalty is at most `10 − economy` (`CombatRules.AmmoAllowance`); a held weapon is left out of the heat-ordered volley, spending neither ammunition nor heat. Energy weapons are never held.
 - There is no artificial minimum/maximum chance clamp. Closing range and stopping can improve accuracy.
 - Target preference does not wait for cooldowns. Valid current targets persist until invalid or superseded by Attack / priority.
@@ -227,7 +227,7 @@ Each step moves units, integrates movement heat and cooling, refreshes detection
 | Heat | max(3, ⌈distance / 45 m⌉) at takeoff; never refused for heat. Enemy AI jumps only at or below its heat limit (default 20) |
 | Recharge | 10 s from landing |
 | Attacker's hit difficulty | +3 for an airborne attacker, replacing its movement modifier on the ground |
-| Target's hit difficulty | An airborne target adds 1 + the [target speed modifier](#weapons-and-hit-rolls) of its jump: distance / flight time, the same throughout the flight. A 15 m jump is 31 km/h (+2.0), 45 m 72 km/h (+3.4), 90 m 108 km/h (+4.6), and about 205 m or more at least 150 km/h (+6). Planned: [evasiveness](evasiveness.md) will replace this |
+| Target's hit difficulty | An airborne target adds 1 to its jank evasiveness, before the cap of 3, and its speed for [evasiveness](evasiveness.md) is distance / flight time toward the landing point, the same throughout the flight: 31 km/h for a 15 m jump, 72 km/h for 45 m, 108 km/h for 90 m and 154 km/h for 225 m |
 
 Landing points are searched from the clamped click outward along a golden-angle spiral in 4.5 m rings, up to 160 candidates within range. Enemy AI jumps toward its movement goal, capped at range, when the goal is at least 60 m away and either its waypoint route is at least 1.5 times the straight distance or it has detected but cannot see its Attack target. A fleeing mech does not jump.
 

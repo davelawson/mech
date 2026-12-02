@@ -9,8 +9,6 @@ public static partial class CombatRules
     public const double JumpRechargeSeconds = 10;
     /// <summary>An airborne attacker's own aim, in place of walking or running.</summary>
     public const int JumpToHitModifier = 3;
-    /// <summary>Added to an airborne target's speed modifier.</summary>
-    public const int JumpTargetModifier = 1;
     /// <summary>Landings closer than this to the takeoff point are not worth a jump.</summary>
     public const float MinimumJump = 15;
     public static float JumpFlightSeconds(float distance) => 1.5f + distance / 60;

@@ -2,7 +2,7 @@
 
 ## Status
 
-Planned December 2, 2026; not yet implemented. Until it is, a target still adds its instantaneous ground speed in km/h ÷ 30, up to +5 at 150 km/h, plus 1 while airborne (`CombatUnit.TargetMovementModifier`; [combat tuning](combat-tuning.md#weapons-and-hit-rolls)). This document replaces that rule when implemented.
+Confirmed and implemented December 2, 2026 (`Scripts/Evasiveness.cs`). It replaced the target-movement modifier: the target's instantaneous ground speed in km/h ÷ 30, up to +5 at 150 km/h, plus 1 while airborne.
 
 ## Definition and scope
 
@@ -37,7 +37,7 @@ Every 0.1 seconds of simulated time (every second 0.05-second simulation step), 
 
 A mech keeps its last 50 samples (5 seconds). When a mech first appears on the battlefield, its missing history counts as samples of it standing still at its starting position: speed 0, velocity 0 and a prediction of that same position.
 
-EVS and EVJ are recalculated at each sample and hold their values until the next one, so every shot in the same 0.1 seconds sees the same EV. The sample history is part of the simulation state, so co-op machines and a restored battle calculate the same EV.
+EVS and EVJ are recalculated at each sample and hold their values until the next one, so every shot in the same 0.1 seconds sees the same EV. Samples are taken after the step's movement and before its firing, on the first step of a battle and every second step after it. A mech off the field (inbound, extracted or fled) keeps no history, so a reinforcement starts its history where it arrives. In co-op only the leader's machine steps the battle and keeps the samples; the battle state carries each mech's EVS and EVJ to the other players.
 
 ## EVS: speed evasiveness
 
@@ -72,7 +72,11 @@ A manoeuvre's jank lasts until the predictions made after it come due, 5 seconds
 EV = EVS + EVJ
 ```
 
-EV ranges from 0 to 6. It is added unrounded to the target number in place of the old target-movement modifier. Like every other part, it has no rounding before the hit chance; readouts round it to one decimal. EV is part of the shot's penalty for the [ammo economy](combat-design.md#ammo-economy-confirmed-november-18-2026), as target movement is today.
+EV ranges from 0 to 6. It is added unrounded to the target number (`ToHitSource.Evasiveness`, `CombatUnit.Evasiveness`) in place of the old target-movement modifier. Like every other part, it has no rounding before the hit chance; readouts round it to one decimal. EV is part of the shot's penalty for the [ammo economy](combat-design.md#ammo-economy-confirmed-november-18-2026), as target movement is today.
+
+## Display
+
+Each mech still in the fight shows its evasiveness on the battlefield as a row of icons beneath its label's bars: a pale-blue sprinting figure per point of EVS, then an orange zigzag arrow per point of EVJ, each rounded to the nearest whole point (`CombatRules.EvasivenessIcons`), so a mech with less than half a point of either shows none of that kind. Enemies show theirs too, even before their details are known, since their movement is in plain sight. The to-hit tooltip lists EV as one line, *Evasiveness*. See [HUD upgrades](combat-design.md#hud-upgrades-confirmed-december-1-2026).
 
 ## Special cases
 
@@ -126,19 +130,21 @@ Until 5 seconds into the flight, jank is measured against predictions made while
 
 ## Constants
 
-| Value | Default |
-| --- | --- |
-| Sample interval | 0.1 s (every 2 simulation steps) |
-| History window | 5 s (50 samples) |
-| Prediction horizon | 5 s |
-| Reference speed | 150 km/h (41.7 m/s) |
-| EVS maximum | 3, at the reference speed |
-| Reference jank | 208.3 m (reference speed × 5 s) |
-| EVJ maximum | 3, at the reference jank |
-| Airborne bonus | +1, inside EVJ before the clamp |
-| EV maximum | 6 |
+In `CombatRules` (`Scripts/Evasiveness.cs`):
 
-## Changes from the current rule
+| Value | Default | Name |
+| --- | --- | --- |
+| Sample interval | 0.1 s (every 2 simulation steps) | `EvasivenessSampleSteps`, `EvasivenessSampleSeconds` |
+| History window | 5 s (50 samples) | `EvasivenessSamples`, `EvasivenessWindowSeconds` |
+| Prediction horizon | 5 s | `EvasivenessWindowSeconds` |
+| Reference speed | 150 km/h (41.7 m/s) | `EvasivenessReferenceKmh` |
+| EVS maximum | 3, at the reference speed | `MaxSpeedEvasiveness` |
+| Reference jank | 208.3 m (reference speed × 5 s) | `ReferenceJank` |
+| EVJ maximum | 3, at the reference jank | `MaxJankEvasiveness` |
+| Airborne bonus | +1, inside EVJ before the clamp | `AirborneEvasiveness` |
+| EV maximum | 6 | |
+
+## Changes from the old rule
 
 - **Averaged, not instantaneous.** Speed counts over the last 5 seconds instead of the moment of the shot, so slowing down or stopping does not shed evasiveness at once.
 - **Speed is worth less.** It is 1 per 50 km/h up to 3, instead of 1 per 30 km/h up to 5. A mech running straight is easier to hit than before: a Jenner at full run drops from +3.7 to +2.2.

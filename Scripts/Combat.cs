@@ -844,6 +844,7 @@ public sealed partial class CombatSimulation
         foreach (var unit in Units) { unit.Moving = unit.TorsoTurning = false; unit.AngularVelocity = 0; }
         foreach (var unit in Units.Where(item => item.Airborne)) AdvanceJump(unit, delta);
         foreach (var unit in Units.Where(item => item.Active && !item.Airborne && !item.Prone)) MoveUnit(unit, delta);
+        SampleEvasiveness();
         foreach (var unit in Units.Where(item => !item.Defeated))
         {
             if (!unit.Airborne) unit.JumpRecharge = Math.Max(0, Math.Round(unit.JumpRecharge - CombatRules.StepSeconds, 9));

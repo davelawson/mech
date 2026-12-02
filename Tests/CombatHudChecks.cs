@@ -162,6 +162,13 @@ public partial class SmokeTests
             Check(!pairs.Any(overlap => overlap), $"labels of mechs standing together do not overlap: {string.Join("; ", field.Labels.Select(label => label.Rect))}");
             enemy.Position = new(0, -CombatRules.DetectionRadius(friends[0], enemy) * .75f); sim.RefreshDetection(); await Frames(); await Frames();
             Check(!sim.DetailsVisible(CombatSide.Friendly, enemy.Id) && field.Labels.Single(label => label.Unit == enemy).Condition == false, "an enemy's condition stays hidden until its details are known");
+            var plain = field.Labels.Single(label => label.Unit == friends[0]).Size.Y;
+            friends[0].SpeedEvasiveness = 2.2; friends[0].JankEvasiveness = .4; enemy.SpeedEvasiveness = 1.6; enemy.JankEvasiveness = 2.5; await Frames();
+            var (own, theirs) = (field.Labels.Single(label => label.Unit == friends[0]), field.Labels.Single(label => label.Unit == enemy));
+            Check(own is { SpeedIcons: 2, JankIcons: 0 } && theirs is { SpeedIcons: 2, JankIcons: 3 } && field.Labels.Single(label => label.Unit == friends[1]) is { SpeedIcons: 0, JankIcons: 0 },
+                $"each mech's label shows a speed and a jank icon per whole point of evasiveness, an enemy's even before its details are known: {own.SpeedIcons}/{own.JankIcons}, {theirs.SpeedIcons}/{theirs.JankIcons}");
+            Check(own.Size.Y == plain + CombatViewport.EvasivenessIconSize + 2, $"the icon row sits beneath the label's bars: {plain} → {own.Size.Y}");
+            friends[0].SpeedEvasiveness = friends[0].JankEvasiveness = enemy.SpeedEvasiveness = enemy.JankEvasiveness = 0;
             Check(CombatViewport.ConditionBarColor(friends[0]) == CombatPaperdoll.Healthy && friends[0].ConditionFraction == 1 && friends[0].VitalFraction == 1, "an untouched mech's bar is full and green");
             friends[0].ApplyDamage(MechLocation.CenterTorso, friends[0].Locations[MechLocation.CenterTorso].Armor + 5);
             Check(friends[0].ConditionFraction < 1 && CombatViewport.ConditionBarColor(friends[0]) != CombatPaperdoll.Healthy, "a holed center torso colours the bar even while the rest is whole");

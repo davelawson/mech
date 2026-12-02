@@ -83,6 +83,7 @@ Right clicking shouldn't go back
 - Supporting forces fighting alongside the company could use the enemy tactics layer, which is written for any AI-controlled side.
 - Enemies don't weigh the target's speed when choosing targets or deciding to run; they could favour slow targets.
 - An enemy whose surrender was refused while armed, and which then loses its last weapon, neither surrenders again nor flees.
+- A mech whose only working weapons are LRMs doesn't back away when its target is inside their minimum range. In the Lunar catapult engagement (`TerrainEngagements` test) this stalls the battle.
 - Mechs' preferred range is a third of each weapon's reach, weighted by full damage. It ignores laser damage falloff and LRMs' freedom from the range penalty, so LRM boats could stand further off and laser mechs could close in.
 
 ### Mech Cards
@@ -105,8 +106,6 @@ Right clicking shouldn't go back
 - enemy pilots should tend to be better in bigger mechs
 - enhanced cooling while in water
 - Withdrawing during the three-second wind-down of a won battle still fails the mission.
-- Implement the planned evasiveness rules in `docs/evasiveness.md` (5 s average speed plus jank), then swap the target-movement rule in `combat-tuning.md` and `combat-design.md` for links to it.
-- add an evasiveness indicator in the 3d view
 - add an evasiveness indicator in the mech details, with tooltips breaking EV into EVS and EVJ
 - incorporate piloting checks as part of evasiveness
 - A fled enemy's "? Last seen" marker stays on the battlefield for the rest of the battle; remove it once the mech has fled.

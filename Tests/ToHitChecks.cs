@@ -66,15 +66,15 @@ internal static partial class CombatChecks
         check(Names(readout) == "Gunnery (Regular) 5, Base aim +3, Range 400 m (to 1620 m) +0.4, Shooter stationary −1"
             && readout.Result == $"Needs 7.4 = {CombatRules.RollChance(5 + 3 + 4 * 130d / 1350 - 1):P0}",
             $"a plain shot lists gunnery, base aim, range and standing still, and only missiles are per missile: {Text(readout)}");
-        f.Stress = StressLevel.Stressed; f.Moving = true; e.Moving = true; e.CurrentSpeed = e.UnheatedRunningSpeed; f.AddHeat(CombatRules.HotHeat);
+        f.Stress = StressLevel.Stressed; f.Moving = true; e.SpeedEvasiveness = 2.2; e.JankEvasiveness = .6; f.AddHeat(CombatRules.HotHeat);
         f.CurrentSpeed = -f.CurrentWalkingSpeed / 2;
         readout = sim.ReadToHit(f, gun);
-        check(Names(readout) == $"Gunnery (Regular) 5, MechWarrior stressed +1, Base aim +3, Range 400 m (to 1620 m) +0.4, Heat (hot) +2, Shooter reversing ({f.GroundKmh} km/h) +1, Target running ({e.GroundKmh} km/h) {CombatRules.ModifierText(e.TargetMovementModifier)}"
-            && readout.Result == "Needs 13.9 = cannot hit", $"stress, heat and both mechs' movement have their own lines: {Text(readout)}");
+        check(Names(readout) == $"Gunnery (Regular) 5, MechWarrior stressed +1, Base aim +3, Range 400 m (to 1620 m) +0.4, Heat (hot) +2, Shooter reversing ({f.GroundKmh} km/h) +1, Evasiveness +2.8"
+            && readout.Result == "Needs 15.2 = cannot hit", $"stress, heat, the shooter's movement and the target's evasiveness have their own lines: {Text(readout)}");
         Agrees(sim, f, e, gun);
         f.Airborne = e.Airborne = true; e.JumpFrom = e.Position; e.JumpTo = e.Position + new Vector2(45, 0); e.JumpDuration = 2.25f;
         readout = sim.ReadToHit(f, gun);
-        check(Names(readout).EndsWith("Shooter jumping +3, Target jumping (72 km/h) +3.4"), $"jumping replaces the shooter's ground movement and adds one to the target's speed: {Text(readout)}");
+        check(Names(readout).EndsWith("Shooter jumping +3, Evasiveness +2.8"), $"jumping replaces the shooter's ground movement, and the target's evasiveness is as last sampled: {Text(readout)}");
         Agrees(sim, f, e, gun);
 
         sim = HeatFixture([rifle with { Rear = true }], gunnery: 5); f = Friendly(sim); e = Enemy(sim); gun = f.Weapons[0];

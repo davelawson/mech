@@ -312,7 +312,9 @@ internal static class NetworkChecks
         "PulledBackAt", "Regrouping", "BreachesSeen", "LastShotAt", "LastHitAt", "LastAttackFrom", "LastAttackerId", "AiRole", "RecentDamage", "Routed", "FleeExit", "FleeRefuge", "FleeHeadway", "FleeDetours",
         // Service-history notes go only into the leader's mission report.
         // How the current Follow was ordered only steers when the leader goes on to the next queued order.
-        "FollowQueued", "AutoEjected", "KillLog", "Death", "InjuryCauses"];
+        "FollowQueued", "AutoEjected", "KillLog", "Death", "InjuryCauses",
+        // The evasiveness samples and the jank they give stay with the leader; other players receive speed and jank evasiveness.
+        "Jank"];
     private static IEnumerable<string> Differences(CombatSimulation a, CombatSimulation b)
     {
         foreach (var name in new[] { nameof(CombatSimulation.Elapsed), nameof(CombatSimulation.Outcome), nameof(CombatSimulation.WindDownEnds), nameof(CombatSimulation.Paused) })

@@ -7,7 +7,7 @@ namespace Mech;
 public enum ToHitSource
 {
     Gunnery, Stress, BaseAim, Range, MinimumRange, Vegetation, IndirectFire, Heat, Interference, WeaponDamage, Sensors, Shoulder,
-    ArmActuators, ShooterMovement, TargetMovement
+    ArmActuators, ShooterMovement, Evasiveness
 }
 public readonly record struct ToHitModifier(ToHitSource Source, double Value);
 
@@ -30,14 +30,10 @@ public static partial class CombatRules
     public const double MaxRangeModifier = 4, MaxMinimumRangeModifier = 3;
     /// <summary>The shooter's own movement: standing still, at its full walk and at its full run, scaling evenly between them.</summary>
     public const double StationaryAimModifier = -1, WalkingAimModifier = 1, RunningAimModifier = 2;
-    /// <summary>Each this many km/h makes a target 1 harder to hit, up to the maximum.</summary>
-    public const double TargetKmhPerModifier = 30, MaxTargetSpeedModifier = 5;
     /// <summary>The chance of meeting a target number. It follows the bell curve of 2d6: exactly the odds of rolling a whole target
     /// number or more, and the same quadratics between them, from certain at 2 to impossible at 13.</summary>
     public static double RollChance(double targetNumber) => targetNumber <= 2 ? 1 : targetNumber >= 13 ? 0
         : targetNumber >= 7 ? (13 - targetNumber) * (14 - targetNumber) / 72 : 1 - (targetNumber - 1) * (targetNumber - 2) / 72;
-    /// <summary>How much harder a target is to hit for its actual speed over the ground, whatever its gait.</summary>
-    public static double TargetSpeedModifier(double kmh) => Math.Min(kmh / TargetKmhPerModifier, MaxTargetSpeedModifier);
     /// <summary>The share of the range modifier a weapon family takes: lasers half, LRMs none, everything else all of it.</summary>
     public static double RangeModifierShare(WeaponFamily family) => family switch { WeaponFamily.Laser => .5, WeaponFamily.Lrm => 0, _ => 1 };
     /// <summary>Rises evenly from nothing at the weapon's minimum range, or at point-blank range without one, to its most at maximum range,
@@ -59,13 +55,8 @@ public static partial class CombatRules
 
 public sealed partial class CombatUnit
 {
-    /// <summary>Exact km/h over the ground, reverse as positive; in flight, the jump's distance over its flight time.</summary>
-    private float ExactGroundKmh => CombatRules.KmhPerMetrePerSecond
-        * (Airborne ? JumpFrom.DistanceTo(JumpTo) / JumpDuration : Math.Abs(CurrentSpeed));
-    /// <summary>The speed over the ground in whole km/h, for display.</summary>
-    public int GroundKmh => (int)MathF.Round(ExactGroundKmh, MidpointRounding.AwayFromZero);
-    /// <summary>The target number this mech's movement adds to shots at it.</summary>
-    public double TargetMovementModifier => CombatRules.TargetSpeedModifier(ExactGroundKmh) + (Airborne ? CombatRules.JumpTargetModifier : 0);
+    /// <summary>The speed over the ground in whole km/h, for display; in flight, the jump's distance over its flight time.</summary>
+    public int GroundKmh => (int)MathF.Round(ExactGroundSpeed * CombatRules.KmhPerMetrePerSecond, MidpointRounding.AwayFromZero);
     /// <summary>The target number this mech's movement adds to its own shots. Its speed is measured against its full walk and run
     /// after damage, heat and the ground's <paramref name="groundSpeed"/> factor, so a full walk or run always costs the same.
     /// Reversing at a full walk aims as badly as running.</summary>
@@ -103,7 +94,7 @@ public sealed partial class CombatSimulation
         values[(int)ToHitSource.Shoulder] = attacker.ShoulderAimModifier(weapon);
         values[(int)ToHitSource.ArmActuators] = attacker.ArmActuatorAimModifier(weapon);
         values[(int)ToHitSource.ShooterMovement] = attacker.ShooterMovementModifier(groundSpeed);
-        values[(int)ToHitSource.TargetMovement] = target.TargetMovementModifier;
+        values[(int)ToHitSource.Evasiveness] = target.Evasiveness;
     }
     /// <summary>The terrain's speed factor under a mech moving on the ground. Any other mech's aim does not depend on it.</summary>
     private float GroundSpeedFactor(CombatUnit unit) => unit.Moving && !unit.Airborne ? Terrain.SpeedFactor(unit.Position) : 1;
@@ -164,8 +155,6 @@ public sealed partial class CombatSimulation
     }
     private string ToHitLabel(CombatUnit unit, CombatUnit target, CombatWeapon weapon, ToHitModifier modifier, CombatUnit? spotter)
     {
-        static string Movement(CombatUnit mech) => mech.Airborne ? "jumping" : mech.Gait switch
-        { Gait.Running => "running", Gait.Reverse => "reversing", _ => "walking" };
         return modifier.Source switch
         {
             ToHitSource.Gunnery => $"Gunnery ({WarriorSkills.Descriptor(unit.Warrior.Gunnery)})",
@@ -183,7 +172,7 @@ public sealed partial class CombatSimulation
             ToHitSource.ArmActuators => "Arm actuators damaged",
             ToHitSource.ShooterMovement => unit.Airborne ? "Shooter jumping" : !unit.Moving ? "Shooter stationary"
                 : $"Shooter {(unit.Gait == Gait.Reverse ? "reversing" : "moving")} ({unit.GroundKmh} km/h)",
-            ToHitSource.TargetMovement => $"Target {Movement(target)} ({target.GroundKmh} km/h)",
+            ToHitSource.Evasiveness => "Evasiveness",
             _ => throw new ArgumentOutOfRangeException(nameof(modifier))
         };
     }

@@ -122,7 +122,8 @@ public partial class CombatViewport
         DrawPolyline([.. shape, shape[0]], Casing, 2, true);
     }
 
-    /// <summary>A mech's label: its text and, for a friendly, its stress face, over its condition bar and a friendly's heat bar.</summary>
+    /// <summary>A mech's label: its text and, for a friendly, its stress face, over its condition bar and a friendly's heat bar, and
+    /// at the bottom a row of speed and jank icons, one per whole point of each.</summary>
     internal sealed class MechLabel
     {
         public required CombatUnit Unit { get; init; }
@@ -135,9 +136,16 @@ public partial class CombatViewport
         public bool Stress { get; init; }
         public bool Condition { get; init; }
         public bool Heat { get; init; }
+        public int SpeedIcons { get; init; }
+        public int JankIcons { get; init; }
         public Rect2 Rect { get; set; }
     }
     private const float LabelText = 15, ConditionHeight = 4, HeatHeight = 2, StressIconSize = 14, StressIconGap = 3;
+    /// <summary>The evasiveness row's icons, the gap between two icons of a kind, and between the speed and jank icons.</summary>
+    internal const float EvasivenessIconSize = 10, EvasivenessIconGap = 1, EvasivenessGroupGap = 4;
+    private static float EvasivenessRowWidth(int speed, int jank) =>
+        (speed + jank) * (EvasivenessIconSize + EvasivenessIconGap) - (speed + jank > 0 ? EvasivenessIconGap : 0)
+        + (speed > 0 && jank > 0 ? EvasivenessGroupGap - EvasivenessIconGap : 0);
     /// <summary>The condition bar's width over a mech, and a heat bar's beneath it.</summary>
     public const float LabelBarWidth = 44;
     private List<MechLabel> _labels = [];
@@ -158,12 +166,17 @@ public partial class CombatViewport
         else if (unit.Ejected && unit.Status != CombatStatus.Destroyed) text += " · Ejected";
         // Enemy stress is never shown, and an enemy's condition only once its details are.
         var stress = friendly && !unit.Defeated; var condition = detailed && !unit.Defeated; var heat = friendly && !unit.Defeated;
+        // Every mech still in the fight shows its evasiveness, whatever is known of its details.
+        var speedIcons = unit.Defeated ? 0 : CombatRules.EvasivenessIcons(unit.SpeedEvasiveness);
+        var jankIcons = unit.Defeated ? 0 : CombatRules.EvasivenessIcons(unit.JankEvasiveness);
         var width = font.GetStringSize(text, fontSize: 12).X;
-        var block = new Vector2(Math.Max(width + (stress ? StressIconGap + StressIconSize : 0), condition ? LabelBarWidth + 2 : 0),
-            LabelText + (condition ? ConditionHeight + 2 : 0) + (heat ? HeatHeight + 1 : 0));
+        var block = new Vector2(Math.Max(Math.Max(width + (stress ? StressIconGap + StressIconSize : 0), condition ? LabelBarWidth + 2 : 0),
+                EvasivenessRowWidth(speedIcons, jankIcons)),
+            LabelText + (condition ? ConditionHeight + 2 : 0) + (heat ? HeatHeight + 1 : 0) + (speedIcons + jankIcons > 0 ? EvasivenessIconSize + 2 : 0));
         var anchor = Unproject(over);
         if (IconsShown) anchor = new(anchor.X, Math.Min(anchor.Y, ScreenPoint(unit.Position).Y - IconRadius - 5));
         return new() { Unit = unit, Text = text, Color = color, Anchor = anchor, Size = block, TextWidth = width, Stress = stress, Condition = condition, Heat = heat,
+            SpeedIcons = speedIcons, JankIcons = jankIcons,
             Rect = new Rect2(anchor.X - block.X / 2, anchor.Y - block.Y, block.X, block.Y) };
     }
     /// <summary>Lifts each label clear of those nearer the bottom of the screen.</summary>
@@ -200,6 +213,7 @@ public partial class CombatViewport
             if (label.Stress)
                 DrawTextureRect(CombatPaperdoll.StressIcon(unit.Stress), new Rect2(at + new Vector2(label.TextWidth + StressIconGap, -StressIconSize + 2),
                     new Vector2(StressIconSize, StressIconSize)), false, CombatPaperdoll.StressColor(unit.Stress));
+            DrawEvasiveness(label);
             if (!label.Condition) continue;
             var left = rect.GetCenter().X - LabelBarWidth / 2; var top = rect.Position.Y + LabelText;
             DrawRect(new Rect2(left - 1, top - 1, LabelBarWidth + 2, ConditionHeight + 2 + (label.Heat ? HeatHeight + 1 : 0)), new Color(TextCasing, .9f));
@@ -208,6 +222,30 @@ public partial class CombatViewport
             var heatColor = unit.Shutdown ? new Color("ed735e") : unit.Heat >= CombatRules.HotHeat ? new Color("e7a185") : unit.Heat >= CombatRules.WarmHeat ? Ui.Gold : Ui.Muted;
             DrawRect(new Rect2(left, top + ConditionHeight + 1, LabelBarWidth * CombatPaperdoll.HeatFraction(unit), HeatHeight), heatColor);
         }
+    }
+
+    /// <summary>The label's bottom row, beneath its bars: a speed icon per whole point of speed evasiveness, then a jank icon
+    /// per whole point of jank evasiveness, centred, each on a dark edge.</summary>
+    private void DrawEvasiveness(MechLabel label)
+    {
+        if (label.SpeedIcons + label.JankIcons == 0) return;
+        var rect = label.Rect;
+        var top = rect.Position.Y + LabelText + (label.Condition ? ConditionHeight + 2 : 0) + (label.Heat ? HeatHeight + 1 : 0) + 1;
+        var x = rect.GetCenter().X - EvasivenessRowWidth(label.SpeedIcons, label.JankIcons) / 2;
+        var size = new Vector2(EvasivenessIconSize, EvasivenessIconSize);
+        void Icons(int count, bool jank)
+        {
+            var (icon, tint) = CombatPaperdoll.EvasivenessIcon(jank);
+            for (var i = 0; i < count; i++, x += EvasivenessIconSize + EvasivenessIconGap)
+            {
+                foreach (var offset in new[] { Vector2.Left, Vector2.Right, Vector2.Up, Vector2.Down })
+                    DrawTextureRect(icon, new Rect2(new Vector2(x, top) + offset, size), false, new Color(TextCasing, .9f));
+                DrawTextureRect(icon, new Rect2(new Vector2(x, top), size), false, tint);
+            }
+        }
+        Icons(label.SpeedIcons, false);
+        if (label.SpeedIcons > 0 && label.JankIcons > 0) x += EvasivenessGroupGap - EvasivenessIconGap;
+        Icons(label.JankIcons, true);
     }
 
     /// <summary>How far inside the uncovered battlefield's edge a marker sits; more at the top, under the time panel.</summary>

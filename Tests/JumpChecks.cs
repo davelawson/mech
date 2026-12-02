@@ -101,21 +101,26 @@ internal static partial class CombatChecks
             var jumper = attackerJumps ? shooter : target;
             sim.Jump([jumper.Id], jumper.Position + new Vector2(45, 0));
             sim.Advance(1);
-            // 45 m in 2.25 s is 72 km/h: +2.4 for the speed, +1 for jumping. An attacker's +3 replaces the −1 for standing still.
-            var (source, before, after) = attackerJumps ? (ToHitSource.ShooterMovement, -1d, 3d) : (ToHitSource.TargetMovement, 0d, 3.4);
+            // An attacker's +3 replaces the −1 for standing still. A target 1 s into a 45 m jump (72 km/h) has about ten samples at
+            // 72 km/h and about 19 m flown as jank, since its predictions were made standing still, plus 1 for being airborne.
+            var evasive = CombatRules.SpeedEvasiveness(72d * 10 / CombatRules.EvasivenessSamples) + CombatRules.JankEvasiveness(19, true);
+            var (source, before, after) = attackerJumps ? (ToHitSource.ShooterMovement, -1d, 3d) : (ToHitSource.Evasiveness, 0d, evasive);
             var flying = sim.ToHit(shooter, target, laser)!;
-            check(jumper.Airborne && grounded[source] == before && Math.Abs(flying[source] - after) < 1e-5
+            check(jumper.Airborne && grounded[source] == before && Math.Abs(flying[source] - after) < .05
                 && Math.Abs(CombatSimulation.HitChance(shooter, target, laser) - CombatRules.RollChance(flying.TargetNumber)) < 1e-9,
                 $"a jumping {(attackerJumps ? "attacker" : "target")} counts +{after} hit difficulty: {flying[source]}");
         }
-        foreach (var (distance, kmh, modifier) in new[] { (15, 31, 2.03), (45, 72, 3.4), (90, 108, 4.6), (225, 154, 6) })
+        foreach (var (distance, kmh) in new[] { (15, 31), (45, 72), (90, 108), (225, 154) })
         {
             sim = Battle(1, "jenner"); Arrange(sim, 600); Quiet(sim);
             var jumper = Friendly(sim); sim.Jump([jumper.Id], jumper.Position + new Vector2(0, distance + .01f));
-            check(jumper.Airborne && jumper.GroundKmh == kmh && Math.Abs(jumper.TargetMovementModifier - modifier) < .005,
-                $"a {distance} m jump is a {kmh} km/h target at +{modifier}: {jumper.GroundKmh} km/h, +{jumper.TargetMovementModifier}");
+            sim.Advance(.1);
+            check(jumper.Airborne && jumper.GroundKmh == kmh && jumper.JankEvasiveness >= 1,
+                $"a {distance} m jump is a {kmh} km/h target with at least +1 jank evasiveness: {jumper.GroundKmh} km/h, +{jumper.JankEvasiveness:0.00}");
             Fly(sim, jumper);
-            check(!jumper.Airborne && jumper.TargetMovementModifier == 0, "a landed mech standing still is no harder to hit");
+            check(!jumper.Airborne && jumper.Evasiveness > 0, $"a mech that just landed is still evasive: +{jumper.Evasiveness:0.00}");
+            sim.Advance(5.1);
+            check(jumper.Evasiveness == 0, "a landed mech standing still for 5 seconds is no harder to hit");
         }
 
         // Height in flight sees over terrain.

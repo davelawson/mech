@@ -144,6 +144,7 @@ internal static partial class CombatChecks
 
         CheckTargeting(check);
         CheckExtendedRanges(check);
+        CheckEvasiveness(check);
         CheckToHit(check);
         CheckReadouts(check);
         CheckDetection(check);
@@ -454,15 +455,77 @@ internal static partial class CombatChecks
         var facing = enemies[0].Facing; enemies[0].Facing = Vector2.Left;
         var reply = enemies[0].Weapons.First(weapon => !weapon.Spec.Rear);
         var shotAtStill = CombatSimulation.HitChance(enemies[0], f, reply);
-        foreach (var (kmh, modifier) in new[] { (0, 0d), (3, .1), (40, 4d / 3), (45, 1.5), (90, 3), (149, 149d / 30), (150, 5), (170, 5) })
-            foreach (var direction in new[] { 1, -1 })
+        f.SpeedEvasiveness = 1.5; f.JankEvasiveness = .5;
+        check(CombatSimulation.HitChance(enemies[0], f, reply) < shotAtStill, "an evasive target is harder to hit than a standing one");
+        f.SpeedEvasiveness = f.JankEvasiveness = 0; enemies[0].Facing = facing;
+    }
+    /// <summary>The rules and worked examples of docs/evasiveness.md.</summary>
+    private static void CheckEvasiveness(Action<bool, string> check)
+    {
+        static bool Near(double a, double b, double tolerance = .01) => Math.Abs(a - b) < tolerance;
+        check(Near(CombatRules.ReferenceJank, 208.33), $"the reference jank is 150 km/h for 5 seconds: {CombatRules.ReferenceJank:0.00} m");
+        foreach (var (kmh, evs) in new[] { (0d, 0d), (50, 1), (110, 2.2), (150, 3), (200, 3) })
+            check(Near(CombatRules.SpeedEvasiveness(kmh), evs, 1e-6), $"an average of {kmh} km/h is +{evs} speed evasiveness");
+        foreach (var (share, airborne, evj) in new[] { (0d, false, 0d), (1d / 3, false, 1), (1, false, 3), (2, false, 3), (0, true, 1), (.5, true, 2.5), (1, true, 3) })
+            check(Near(CombatRules.JankEvasiveness(share * CombatRules.ReferenceJank, airborne), evj, 1e-6),
+                $"jank of {share:0.##} of the reference{(airborne ? ", airborne," : "")} is +{evj} jank evasiveness");
+        foreach (var (value, icons) in new[] { (0d, 0), (.49, 0), (.5, 1), (1.4, 1), (2.6, 3), (3, 3) })
+            check(CombatRules.EvasivenessIcons(value) == icons, $"{value} evasiveness shows {icons} icons");
+
+        // The worked examples sample a Jenner directly every 0.1 s, moving it by hand as the simulation would.
+        var jenner = Friendly(Battle(1, "jenner"));
+        var run = 110 / CombatRules.KmhPerMetrePerSecond;
+        void Sample(int count, float speed, Vector2 heading)
+        {
+            for (var i = 0; i < count; i++)
             {
-                f.CurrentSpeed = direction * kmh / CombatRules.KmhPerMetrePerSecond;
-                check(Math.Abs(f.TargetMovementModifier - modifier) < 1e-5, $"a target moving at {direction * kmh} km/h adds +{modifier}, whatever its gait: +{f.TargetMovementModifier}");
+                jenner.Facing = heading; jenner.CurrentSpeed = speed;
+                jenner.Position += heading * speed * (float)CombatRules.EvasivenessSampleSeconds;
+                jenner.SampleEvasiveness();
             }
-        f.CurrentSpeed = -50 / CombatRules.KmhPerMetrePerSecond;
-        check(CombatSimulation.HitChance(enemies[0], f, reply) < shotAtStill, "a fast target is harder to hit than a standing one");
-        f.Moving = false; f.CurrentSpeed = 0; enemies[0].Facing = facing;
+        }
+        jenner.Position = Vector2.Zero; jenner.ResetEvasiveness();
+        Sample(1, 0, Vector2.Right);
+        check(jenner.Evasiveness == 0, "a mech's first sample is standing still where it is");
+        Sample(60, run, Vector2.Right);
+        check(Near(jenner.SpeedEvasiveness, 2.2) && Near(jenner.JankEvasiveness, 0, 1e-3), $"a steady straight run at 110 km/h is +2.2 and no jank: {jenner.SpeedEvasiveness:0.00}, {jenner.JankEvasiveness:0.00}");
+        Sample(25, run, Vector2.Up);
+        check(Near(jenner.Jank, 108, .1) && Near(jenner.JankEvasiveness, 1.56) && Near(jenner.SpeedEvasiveness, 2.2),
+            $"2.5 s after a sharp turn at speed, jank is 108 m (+1.56): {jenner.Jank:0.0} m, +{jenner.JankEvasiveness:0.00}");
+        Sample(25, run, Vector2.Up);
+        check(jenner.JankEvasiveness == 3, $"5 s after the turn, jank evasiveness peaks at +3: {jenner.JankEvasiveness:0.00}");
+        Sample(1, run, Vector2.Up);
+        check(Near(jenner.JankEvasiveness, 0, 1e-3), "once the predictions made after the turn come due, jank is gone");
+        Sample(60, -run / 2, Vector2.Up);
+        check(Near(jenner.SpeedEvasiveness, 1.1) && Near(jenner.JankEvasiveness, 0, 1e-3), "reversing in a straight line counts its speed and has no jank");
+        Sample(60, 0, Vector2.Up);
+        check(jenner.Evasiveness == 0, "a mech standing still for 5 seconds has no evasiveness");
+
+        jenner.Airborne = true; jenner.JumpFrom = jenner.Position; jenner.JumpTo = jenner.Position + new Vector2(45, 0); jenner.JumpDuration = 2.25f;
+        jenner.CurrentSpeed = 0; jenner.SampleEvasiveness();
+        check(Near(jenner.JankEvasiveness, 1) && Near(jenner.SpeedEvasiveness, 3 * 72d / 150 / 50, 1e-4),
+            $"an airborne mech adds 1 to its jank evasiveness and counts its jump's speed: +{jenner.JankEvasiveness:0.00}, +{jenner.SpeedEvasiveness:0.000}");
+        jenner.Airborne = false;
+
+        // In a battle every mech on the field samples every second step, and the hit roll reads it.
+        var sim = Battle(1, "jenner"); Arrange(sim, 600);
+        foreach (var unit in sim.Units) unit.Firing = FiringMode.HoldFire;
+        var mover = Friendly(sim); var shooter = Enemy(sim);
+        var laser = shooter.Weapons.First(weapon => weapon.Spec.Kind == WeaponKind.MediumLaser);
+        var still = sim.ToHit(shooter, mover, laser)!;
+        mover.Movement = MovementMode.Run; sim.Move([mover.Id], mover.Position + new Vector2(0, -400));
+        // Samples fall on the odd steps: after a second's 20 steps, the 21st samples, the 22nd holds and the 23rd samples again.
+        sim.Paused = false; sim.Advance(1);
+        sim.Advance(.05); var sampled = mover.Evasiveness;
+        sim.Advance(.05); var held = mover.Evasiveness;
+        sim.Advance(.05);
+        check(sampled > 0 && held == sampled && mover.Evasiveness != held, $"evasiveness is sampled every 0.1 s and holds between samples: {sampled}, {held}, {mover.Evasiveness}");
+        sim.Advance(2);
+        var moving = sim.ToHit(shooter, mover, laser)!;
+        check(still[ToHitSource.Evasiveness] == 0 && moving[ToHitSource.Evasiveness] == mover.Evasiveness && mover.SpeedEvasiveness > .5 && mover.JankEvasiveness > .5,
+            $"a mech that ran off is evasive, from its speed and from starting to move: +{mover.SpeedEvasiveness:0.00} speed, +{mover.JankEvasiveness:0.00} jank");
+        check(sim.State().Units.Single(unit => unit.Id == mover.Id) is { } state && state.SpeedEvasiveness == mover.SpeedEvasiveness && state.JankEvasiveness == mover.JankEvasiveness,
+            "the battle state carries each mech's evasiveness to other players");
     }
     private static void CheckExtendedRanges(Action<bool, string> check)
     {

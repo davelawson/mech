@@ -457,6 +457,10 @@ public partial class CombatPaperdoll : Control
     /// <summary>A white glyph in <c>Assets/Icons/</c>, loaded once and tinted when drawn.</summary>
     private static Texture2D Icon(string name) => _icons.TryGetValue(name, out var icon) ? icon
         : _icons[name] = GD.Load<Texture2D>($"res://Assets/Icons/{name}.svg");
+    /// <summary>The battlefield label's evasiveness icon and tint: the sprinting figure in pale blue for speed, the zigzag in
+    /// orange for jank.</summary>
+    public static (Texture2D Icon, Color Tint) EvasivenessIcon(bool jank) =>
+        jank ? (Icon("jank"), new Color("f2a03d")) : (Icon("speed"), new Color("9fd3f0"));
     /// <summary>The face for a stress level, tinted with <see cref="StressColor"/> when drawn.</summary>
     public static Texture2D StressIcon(StressLevel level) => Icon($"stress-{level.ToString().ToLowerInvariant()}");
     /// <summary>A unit card's status glyph and tint: the mech's most pressing state, or null for an active mech on its feet.</summary>
