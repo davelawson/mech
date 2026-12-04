@@ -13,3 +13,6 @@ dist/
 test-results/
 playwright-report/
 __pycache__/
+
+# Voice tools: their Python environment (scripts/voice/voice-references/ is kept).
+scripts/voice/.venv/

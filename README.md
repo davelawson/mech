@@ -240,6 +240,36 @@ The Windows updater is **unverified on real Windows**. Under Wine 11 (from Proto
 
 The native acceptance loop is: launch without a separately installed .NET runtime → open the wall map → pan/zoom with mouse and keyboard → resize the window → return to the office and reopen the map. Producing and inspecting a cross-platform export on Linux does not establish native runtime verification.
 
+## Voice clips
+
+Pilot voice clips are rendered offline with text-to-speech by the Python tools in `scripts/voice/`, into `Assets/Audio/voice/` as Ogg files the game ships. The tools themselves are development only and are not exported with the game. What each script does is in [docs/audio.md](docs/audio.md#voice-tools).
+
+Prerequisites: an NVIDIA GPU, [uv](https://docs.astral.sh/uv/), `ffmpeg` with the `rubberband` filter, `espeak-ng`, and VLC for playback. On Debian or Ubuntu:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+sudo apt install ffmpeg espeak-ng vlc
+```
+
+Set up the Python environment once. `uv sync` creates `scripts/voice/.venv/` from `pyproject.toml` and `uv.lock`, with Python 3.11 and every pinned package:
+
+```sh
+cd scripts/voice
+uv sync
+```
+
+Generate the clips, then play them. `uv run` uses `.venv/` without activating it. The first run downloads a few GB of model weights into the Hugging Face cache.
+
+```sh
+uv run python generate-assets.py    # renders new or changed Assets/Audio/voice/<line>/<voice>_<level>.ogg clips
+cd ../../Assets/Audio/voice
+cvlc --play-and-exit heavy-mech-spotted/am_onyx_calm.ogg    # play one clip
+cvlc --play-and-exit heavy-mech-spotted/*_stressed.ogg      # play several, one after another
+cvlc --play-and-exit */am_onyx_*.ogg                        # every line from one voice
+```
+
+A clip is rendered again when the script's text or settings for it, or its reference voice, have changed; clips that are still current are kept. Delete a clip to render a new take of it. Commit new clips with their `.import` files (made by `./scripts/mech build` or `run`) and `scripts/voice/manifest.json`, which records what each clip was rendered from. To regenerate the reference voices in `voice-references/`, run `uv run python kokoro_voices.py`.
+
 ## Structure and design
 
 `Scenes/` contains the command shell, office, and map scenes. `Scripts/` contains their C# behavior, native menus/dialogs, shared Control styling, map geometry, the scene-independent campaign model with atomic manual saves, the isolated combat model plus procedural battlefield/UI, and the co-op session, protocol and ENet transport. `Assets/` holds only active runtime artwork, prepared models, their required textures and import settings. Model preparation reads external MW5 source exports directly; see [mech models](docs/mech-models.md). `Tests/` contains the native acceptance scene and campaign/combat checks; `Tests.Unit/` holds the engine-free model checks. There is no browser application or Node.js dependency.

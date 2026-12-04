@@ -152,29 +152,64 @@ Right clicking shouldn't go back
 ## Audio
 - Flamers make no sound where the stream lands, unlike shells, bullets and missiles. Add a fire-roar cue, and check that the firing cue lasts as long as the one-second stream.
 - Pilots should be speaking when shit happens to them.
-  - Movement ack
-  - Target ack
-  - Panic report
-  - Suffered crit report
-  - Ammo depleted report
-  - Shutdown report
-  - Target destroyed report
-  - Target component report
-  - Ammo explosion report
-  - Eject report (friend)
-  - Eject report (enemy)
-  - Death report
-  - Mech destroyed report (friend)
-  - Mech destroyed report (enemy)
-  - New enemy contact report
-  - Enemy fleeing report
-  - Capture begun report (friend)
-  - Capture complete report (friend)
-  - Capture begun report (enemy)
-  - Capture complete report (enemy)
-  - Enemy surrender report
-  - Exfiltration report
-  - Patrol point reached report
+  - Acks:
+    - Movement
+      - On the way
+    - Target
+      - Target acquired
+  - Reports: 
+    - Panic
+      - We need to pull back!
+    - Suffered crit
+      - Systems damaged!
+    - Suffered component loss
+      - Component lost!
+    - Suffered ammo explosion
+      - My ammo's been hit!
+    - Suffered ejection
+      - Punching out!
+    - Ammo exhausted
+      - Weapon's dry!
+    - Shutdown
+      - Shutting down!
+    - Target destroyed
+      - Target down!
+    - Target component destroyed
+      - Component destroyed!
+    - Enemy ammo explosion
+      - Their ammo is cooking off!
+    - Target ejected
+      - They're ejecting!
+    - Target pilot killed
+      - I don't think they'll be walking away from that!
+    - Suffered death
+      - No!  No!  NOOO!  AAAAAHHHH!
+    - Friendly mech destroyed
+      - Lancemate down!
+    - Light mech contact
+      - Light mech spotted
+    - Medium mech contact
+      - Medium mech spotted
+    - Heavy mech contact
+      - Heavy mech spotted
+    - Assault mech contact
+      - Assault mech spotted
+    - Enemy fleeing
+      - They're making a run for it!
+    - Friendly capture begun
+      - We're claiming an objective
+    - Friendly capture complete
+      - The object is ours
+    - Enemy capture begun
+      - They're taking the objective!
+    - Enemy capture complete
+      - They've claimed it!
+    - Enemy surrender
+      - Sir, are we taking prisoners?
+    - Enemy fled
+      - They got away!
+    - Patrol point reached
+      - Objective reached
 
 
 ## File Menu

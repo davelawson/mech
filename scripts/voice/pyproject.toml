@@ -1,0 +1,19 @@
+# Offline text-to-speech tools that render pilot voice lines. Development only: export_presets.cfg excludes
+# scripts/*, and .gdignore keeps Godot from importing the WAVs here. See docs/audio.md, "Voice tools".
+[project]
+name = "mech-voice"
+version = "0.1.0"
+requires-python = "==3.11.*"
+dependencies = [
+    "chatterbox-tts==0.1.7",
+    "kokoro==0.9.4",
+    "soundfile>=0.13",
+    "torchaudio==2.6.0",
+    # resemble-perth, Chatterbox's watermarker, imports pkg_resources, which setuptools 81 removed.
+    "setuptools<81",
+    # Kokoro's English phonemizer loads this spaCy model, and downloads it at run time when missing.
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+]
+
+[tool.uv]
+package = false
