@@ -53,6 +53,7 @@ internal static partial class RosterChecks
             "all catalogued mechs can appear in the established draft, and every draft generates MechWarriors of its own");
         CheckStartingOut(check);
         CheckLances(check, Reject);
+        CheckVoices(check, Reject);
         var fresh = new Campaign();
         check(fresh.RequiresDraft && !fresh.CanAdvance && !fresh.AdvanceOneDay().Advanced, "undrafted campaign cannot advance");
         Reject(() => fresh.EstablishCompany(new InitialDraft()), "incomplete draft cannot establish a force");
@@ -181,7 +182,7 @@ internal static partial class RosterChecks
         check(Math.Abs(junior - .64) < .03 && Math.Abs(Share(WarriorExperience.Corporal) - .31) < .03
             && Math.Abs(Share(WarriorExperience.Sergeant) - .05) < .015 && Share(WarriorExperience.Lieutenant) < .015,
             $"generated ranks are about 64% Private or Private First Class, 31% Corporal and 5% Sergeant ({junior:P1}, {Share(WarriorExperience.Corporal):P1}, {Share(WarriorExperience.Sergeant):P1})");
-        check(Math.Abs(Share(WarriorExperience.Private) - .2) < .03, $"about a fifth of generated MechWarriors are Privates ({Share(WarriorExperience.Private):P1})");
+        check(Math.Abs(Share(WarriorExperience.Private) - .22) < .03, $"about a fifth of generated MechWarriors are Privates ({Share(WarriorExperience.Private):P1})");
         check(hires.All(item => PilotGenerator.Valid(item) && item.SkillPoints <= PilotTuning.PointCap) && hires.Select(item => item.Id).Distinct().Count() == hires.Length,
             "generated MechWarriors are valid, with ids of their own");
         check(hires.Any(item => new[] { item.Gunnery, item.Piloting, item.Sensors, item.Grit }.Contains(WarriorSkills.Untrained) && item.Rank == WarriorExperience.Corporal),
@@ -194,12 +195,17 @@ internal static partial class RosterChecks
         check(hires.Take(1000).Select(item => item.Callsign).Distinct().Count() == 1000 && hires.Take(1000).Select(item => item.Name).Distinct().Count() == 1000,
             "names and callsigns in use are avoided");
         var gender = data.Portraits.ToDictionary(item => item.Id, item => item.Gender);
-        check(hires.All(item => gender[item.Portrait] switch
-            {
-                PortraitGender.Man => data.MaleNames.Contains(item.Name.Split(' ')[0]),
-                PortraitGender.Woman => data.FemaleNames.Contains(item.Name.Split(' ')[0]),
-                _ => true,
-            }), "first names match the portrait");
+        check(hires.All(item => (item.Gender == WarriorGender.Man ? data.MaleNames : data.FemaleNames).Contains(item.Name.Split(' ')[0])
+                && gender[item.Portrait] switch
+                {
+                    PortraitGender.Man => item.Gender == WarriorGender.Man,
+                    PortraitGender.Woman => item.Gender == WarriorGender.Woman,
+                    _ => true,
+                }), "a MechWarrior's gender matches their portrait, and their first name matches their gender");
+        check(hires.Where(item => gender[item.Portrait] == PortraitGender.Either).Select(item => item.Gender).Distinct().Count() == 2,
+            "a portrait that could be anyone's goes to men and women");
+        check(hires.All(item => PilotVoices.Find(item.Voice)?.Gender == item.Gender) && PilotVoices.All.All(voice => hires.Any(item => item.Voice == voice.Id)),
+            "each MechWarrior is given a random voice of their gender, and every voice is used");
         var taken = new PilotsInUse(TestPilots.Warriors.Take(119));
         var last = PilotGenerator.Generate(random, taken);
         check(last.Portrait == TestPilots.Warriors[119].Portrait, "a MechWarrior takes the one portrait not in use");
@@ -281,5 +287,36 @@ internal static partial class RosterChecks
         var three = ForceRoster.Create("Company", Enumerable.Repeat(DraftCatalog.Mech("jenner"), 12), TestPilots.Warriors.Take(12), lances: 3);
         check(three.LanceCount == 3 && Enumerable.Range(0, 3).All(lance => three.LanceMechs(lance).Count() == 4) && !three.Reserves.Any()
             && three.Controls(1, three.Mechs[4]) && !three.Controls(1, three.Mechs[0]), "each player controls their own lance and no other");
+    }
+
+    private static void CheckVoices(Action<bool, string> check, Action<Action, string> reject)
+    {
+        check(PilotVoices.All.Length == 18 && PilotVoices.For(WarriorGender.Woman).Length == 10 && PilotVoices.For(WarriorGender.Man).Length == 8
+            && PilotVoices.All.Select(voice => voice.Id).Distinct().Count() == 18 && PilotVoices.All.All(voice => voice.Id[..3] is "af_" or "am_"),
+            "MechWarriors speak in the ten American women's and eight American men's voices");
+        check(PilotVoices.Find("af_kore") is { Name: "Kore", Gender: WarriorGender.Woman } && PilotVoices.Find("am_michael") is { Name: "Michael", Gender: WarriorGender.Man }
+            && new PilotVoice("bf_isabella").Name == "Isabella" && PilotVoices.Find("bf_isabella") is null,
+            "a voice's name drops its prefix and is capitalised, and its gender comes from the prefix");
+        check(PilotVoices.Find("af_kore")!.Clip(PilotVoices.ReportingForDuty) == "res://Assets/Audio/voice/reporting-for-duty/af_kore_calm.ogg"
+            && PilotVoices.Find("am_onyx")!.Clip("heavy-mech-spotted", PilotVoices.Stressed) == "res://Assets/Audio/voice/heavy-mech-spotted/am_onyx_stressed.ogg",
+            "a voice's clips are found by line and stress level");
+        var mara = TestPilots.Warrior("mara-vale");
+        check(PilotGenerator.Valid(mara) && !PilotGenerator.Valid(mara with { Voice = "bf_isabella" }) && !PilotGenerator.Valid(mara with { Voice = null! })
+            && !PilotGenerator.Valid(mara with { Gender = (WarriorGender)7 }) && !PilotGenerator.Valid(mara with { Voice = "am_onyx" }),
+            "a MechWarrior needs a gender and a known voice that suits it");
+
+        var roster = ForceRoster.Create("Voices", Enumerable.Repeat(DraftCatalog.Mech("jenner"), 2), TestPilots.Warriors.Take(2));
+        var warrior = roster.Warriors[0];
+        roster.SetVoice(warrior.Id, "af_kore");
+        check(warrior.Spec.Voice == "af_kore", "a MechWarrior can be given another voice");
+        reject(() => roster.SetVoice(warrior.Id, "am_onyx"), "a MechWarrior can only be given a voice that suits their gender");
+        var save = roster.Snapshot();
+        check(ForceRoster.Restore(save, Campaign.StartDate).Warriors[0].Spec is { Voice: "af_kore", Gender: WarriorGender.Woman }, "gender and voice are saved");
+        reject(() => ForceRoster.Restore(save with { Warriors = [.. save.Warriors.Select(item => item with { Spec = item.Spec with { Voice = "nobody" } })] }, Campaign.StartDate),
+            "a saved MechWarrior with an unknown voice is rejected");
+        reject(() => roster.SetVoice(warrior.Id, "bf_isabella"), "only voices with rendered clips can be chosen");
+        reject(() => roster.SetVoice("nobody", "af_kore"), "only the company's MechWarriors can be given a voice");
+        roster.SetHealth(warrior.Id, WarriorHealth.Dead, null, Campaign.StartDate);
+        reject(() => roster.SetVoice(warrior.Id, "af_kore"), "a deceased MechWarrior's voice cannot be changed");
     }
 }

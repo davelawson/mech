@@ -743,6 +743,11 @@ internal static class CampaignChecks
 
         Throws(() => campaign.Execute(new SetLanceCommand(leaderMech.Id, null), 1), check, "a player cannot move another player's mech to the reserves");
         Throws(() => campaign.Execute(new OrderRefitCommand(leaderMech.Id, LoadoutPlan.Removing([leaderMech.Spec.Weapons[0].Id]), []), 1), check, "a player cannot refit another player's mech");
+        var leaderPilot = roster.Pilot(leaderMech)!;
+        var newVoice = PilotVoices.For(leaderPilot.Spec.Gender).First(item => item.Id != leaderPilot.Spec.Voice).Id;
+        Throws(() => campaign.Execute(new SetWarriorVoiceCommand(leaderPilot.Id, newVoice), 1), check, "a player cannot change the voice of a MechWarrior in another player's lance");
+        campaign.Execute(new SetWarriorVoiceCommand(leaderPilot.Id, newVoice), Campaign.LeaderSlot);
+        check(leaderPilot.Spec.Voice == newVoice, "the voice command gives a MechWarrior another voice");
         Throws(() => campaign.Execute(new AssignWarriorCommand(playerMech.Id, leaderMech.WarriorId, true), 1), check,
             "a player cannot take a MechWarrior from another player's mech");
         campaign.Execute(new SetLanceCommand(playerMech.Id, null), 1);

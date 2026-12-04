@@ -10,6 +10,12 @@ public partial class SmokeTests
         Check(SoundBank.Cues.Values.SelectMany(spec => spec.Files).Concat(SoundBank.Music.Values).All(path => ResourceLoader.Exists(path)),
             "every cue and music file is packaged");
         Check(Enum.GetValues<Cue>().All(SoundBank.Cues.ContainsKey), "every cue has files");
+        Check(PilotVoices.All.All(voice => PilotVoices.Lines.All(line => new[] { PilotVoices.Calm, PilotVoices.Stressed }.All(level => ResourceLoader.Exists(voice.Clip(line, level))))),
+            "every voice speaks every line, calm and stressed");
+        var clip = PilotVoices.All[0].Clip(PilotVoices.ReportingForDuty);
+        Check(sound.PlayVoice(clip) && sound.VoiceClip == clip && sound.GetNode<AudioStreamPlayer>("Voice") is { Playing: true } player && player.Bus == "Ui",
+            "a voice clip plays flat on the interface bus");
+        Check(!sound.PlayVoice("res://Assets/Audio/voice/missing.ogg") && sound.VoiceClip == clip, "a missing voice clip is silent");
         Check(sound.Load("res://Assets/Audio/missing.ogg") is null, "a missing sound file loads as silence");
         await Frames();
         Check(sound.Music == MusicContext.Menu && sound.MusicTrack == SoundBank.Music[MusicContext.Menu], "the main menu plays the menu track");

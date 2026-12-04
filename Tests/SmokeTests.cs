@@ -1042,6 +1042,7 @@ public partial class SmokeTests : Node
         Check(tabs.CurrentTab == RolodexPanel.HistoryTab && HistoryRows().SequenceEqual([(today, founding)]), "flipping cards stays on the History tab");
         tabs.CurrentTab = RolodexPanel.RecordTab;
         await Capture("rolodex");
+        await TestRolodexVoice();
         for (var i = 0; i < 8; i++) { await PressKey(Key.Tab); Check(_app.Rolodex.IsAncestorOf(GetViewport().GuiGetFocusOwner()), "rolodex retains keyboard focus"); }
         await PressKey(Key.Escape); Check(!_app.Rolodex.Visible && _app.Office.Visible, "rolodex Escape returns to office");
         var roster = _app.State.Roster!;
@@ -1065,8 +1066,56 @@ public partial class SmokeTests : Node
             "memorial section retains a deceased warrior and clears assignment");
         Check(_app.Office.ReadyCount.Text == "3", "office count excludes memorial records");
         Check(!_app.Rolodex.Tabs.IsTabHidden(RolodexPanel.HistoryTab), "a memorial card keeps its History tab");
+        Check(_app.Rolodex.VoicePicker.Disabled && !_app.Rolodex.VoiceApplyButton.Visible && !_app.Rolodex.VoicePlayButton.Disabled,
+            "a memorial card's voice can be played but not changed");
         await Capture("rolodex-memorial"); await PressKey(Key.Escape);
         await TestHiringUi();
+    }
+
+    /// <summary>The voice controls on an active personnel card: choosing a voice plays it, Reset drops it and Apply keeps it.</summary>
+    private async Task TestRolodexVoice()
+    {
+        var rolodex = _app.Rolodex; var picker = rolodex.VoicePicker; var sound = _app.Sound;
+        var shown = _app.State.Roster!.Warriors.Single(item => item.Id == rolodex.SelectedId);
+        string Picked() => PilotVoices.All[picker.GetItemId(picker.Selected)].Id;
+        string Reporting(string voice) => PilotVoices.Find(voice)!.Clip(PilotVoices.ReportingForDuty);
+        Check(picker.IsVisibleInTree() && !picker.Disabled && Picked() == shown.Spec.Voice && rolodex.VoiceApplyButton.Visible && rolodex.VoiceApplyButton.Disabled
+            && rolodex.VoiceResetButton.Disabled && !rolodex.VoicePlayButton.Disabled, "an active card shows the MechWarrior's voice, with Apply and Reset disabled until it changes");
+        string[] Listed() => [.. Enumerable.Range(0, picker.ItemCount).Select(picker.GetItemText)];
+        bool Suits(WarriorSpec spec) => Listed().SequenceEqual(PilotVoices.For(spec.Gender).Select(item => item.Name))
+            && Enumerable.Range(0, picker.ItemCount).All(i => !picker.IsItemSeparator(i));
+        Check(Suits(shown.Spec) && Listed().Contains(PilotVoices.Find(shown.Spec.Voice)!.Name) && Listed().All(name => name.Length > 0 && char.IsUpper(name[0]) && !name.Contains('_')),
+            "the voice list holds only the voices that suit the MechWarrior, named without their prefix and capitalised");
+        var roster = _app.State.Roster!;
+        var suited = true;
+        foreach (var _ in roster.Warriors.Where(item => item.Health != WarriorHealth.Dead))
+        {
+            await Click(rolodex.NextButton);
+            suited &= Suits(roster.Warriors.Single(item => item.Id == rolodex.SelectedId).Spec);
+        }
+        Check(suited, $"the voice list changes with the card to suit each MechWarrior ({string.Join(", ", roster.Warriors.Select(item => item.Spec.Gender))})");
+        while (rolodex.SelectedId != shown.Id) await Click(rolodex.NextButton);
+        var saved = shown.Spec.Voice; var other = PilotVoices.For(shown.Spec.Gender).First(item => item.Id != saved);
+        async Task Choose(PilotVoice voice)
+        {
+            var index = picker.GetItemIndex(PilotVoices.All.IndexOf(voice));
+            picker.Select(index); picker.EmitSignal(OptionButton.SignalName.ItemSelected, (long)index); await Frames();
+        }
+        await Choose(other);
+        Check(sound.VoiceClip == other.Clip(PilotVoices.ReportingForDuty) && !rolodex.VoiceApplyButton.Disabled && !rolodex.VoiceResetButton.Disabled && shown.Spec.Voice == saved,
+            "choosing a voice plays it reporting for duty and enables Apply and Reset, without changing the MechWarrior yet");
+        await Capture("rolodex-voice");
+        _app.Rolodex.Refresh(_app.State); await Frames();
+        Check(Picked() == other.Id, "a chosen voice stays chosen while the card is refreshed");
+        await Click(rolodex.VoiceResetButton);
+        Check(Picked() == saved && rolodex.VoiceApplyButton.Disabled && rolodex.VoiceResetButton.Disabled && shown.Spec.Voice == saved, "Reset goes back to the MechWarrior's voice");
+        await Click(rolodex.VoicePlayButton);
+        Check(sound.VoiceClip == Reporting(saved), "Play plays the chosen voice reporting for duty");
+        await Choose(other); await Click(rolodex.NextButton); await Click(rolodex.PreviousButton);
+        Check(rolodex.SelectedId == shown.Id && Picked() == saved, "turning the card drops a voice that was not applied");
+        await Choose(other); await Click(rolodex.VoiceApplyButton);
+        Check(shown.Spec.Voice == other.Id && Picked() == other.Id && rolodex.VoiceApplyButton.Disabled && rolodex.VoiceResetButton.Disabled,
+            "Apply gives the MechWarrior the chosen voice");
     }
 
     /// <summary>The rolodex History tab's rows, top to bottom: each date and sentence.</summary>
@@ -1090,6 +1139,10 @@ public partial class SmokeTests : Node
             && _app.Rolodex.ActionButton.TooltipText.Contains($"{cost.DaysLeft} days left this quarter"), "a card for hire shows the salary, the hiring cost and its breakdown");
         Check(_app.Rolodex.CardName.Text.Contains(recruit.Name) && _app.Rolodex.NextButton.Disabled == false, "both MechWarriors for hire are listed");
         Check(_app.Rolodex.Tabs.IsTabHidden(RolodexPanel.HistoryTab) && _app.Rolodex.Tabs.CurrentTab == RolodexPanel.RecordTab, "a card for hire has no History tab");
+        await Click(_app.Rolodex.VoicePlayButton);
+        Check(_app.Rolodex.VoicePicker.Disabled && !_app.Rolodex.VoiceApplyButton.Visible && !_app.Rolodex.VoiceResetButton.Visible
+            && _app.Sound.VoiceClip == PilotVoices.Find(recruit.Voice)!.Clip(PilotVoices.ReportingForDuty) && _app.Rolodex.VoicePicker.TooltipText.Contains("recruited"),
+            "a card for hire plays the MechWarrior's voice, which can be changed once they are recruited");
         await Capture("rolodex-for-hire");
         var cash = state.Cash;
         await Click(_app.Rolodex.ActionButton);

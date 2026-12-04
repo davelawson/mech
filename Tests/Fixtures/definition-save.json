@@ -209,6 +209,8 @@
           "Name": "Mara Vale",
           "Callsign": "Kestrel",
           "Portrait": "mara-vale",
+          "Gender": "Woman",
+          "Voice": "af_alloy",
           "Gunnery": 4,
           "Piloting": 4,
           "Sensors": 4,

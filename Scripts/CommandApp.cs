@@ -171,6 +171,7 @@ public partial class CommandApp : Control
         Rolodex.Closed += CloseWarriors;
         Rolodex.RecruitRequested += id => { Execute(new RecruitWarriorCommand(id)); AfterPersonnelChange(); };
         Rolodex.DismissRequested += ConfirmDismissal;
+        Rolodex.VoiceRequested += (id, voice) => { Execute(new SetWarriorVoiceCommand(id, voice)); AfterPersonnelChange(); };
         Office.MissionsRequested += ShowMissions;
         Missions.Closed += ShowOffice;
         Missions.NegotiateRequested += ShowNegotiation;

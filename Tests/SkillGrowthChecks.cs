@@ -8,7 +8,7 @@ internal static partial class RosterChecks
     {
         check(new[] { 7, 6, 5, 4, 3 }.Select(SkillGrowth.Threshold).SequenceEqual([2, 3, 4, 5, 6]),
             "a skill rises after 2 successes from Untrained, and one more for each level above it");
-        var pilot = new WarriorSpec("pilot-growth", "Ada Okafor", "Anvil", "mara-vale", 7, 6, 4, 2);
+        var pilot = new WarriorSpec("pilot-growth", "Ada Okafor", "Anvil", "mara-vale", WarriorGender.Woman, "af_kore", 7, 6, 4, 2);
         double[] gunneryOnly = [1, 0, 0, 0]; int[] none = [0, 0, 0, 0];
         double SuccessRate(int rating)
         {

@@ -153,11 +153,12 @@ public static class MissionTuning
     /// <summary>Two Houses border each other at a location when the other holds a system this many jumps from it.</summary>
     public const int BorderJumps = 2;
 
-    /// <summary>The unnamed pilot of the numbered enemy mech, skilled by rank.</summary>
+    /// <summary>The unnamed pilot of the numbered enemy mech, skilled by rank, with a voice that follows from the number.</summary>
     public static WarriorSpec EnemyPilot(EnemyPilotRank rank, int number)
     {
         var skill = EnemySkill[(int)rank];
-        return new($"enemy-pilot-{number}", $"{rank} pilot", $"{rank} {number}", "", skill, skill, skill, skill);
+        var voice = PilotVoices.All[Math.Abs(number) % PilotVoices.All.Length];
+        return new($"enemy-pilot-{number}", $"{rank} pilot", $"{rank} {number}", "", voice.Gender, voice.Id, skill, skill, skill, skill);
     }
 }
 

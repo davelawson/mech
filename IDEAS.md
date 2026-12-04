@@ -210,6 +210,8 @@ Right clicking shouldn't go back
       - They got away!
     - Patrol point reached
       - Objective reached
+- Give pilot voices their own Voice bus and a slider in the Audio panel; they play on the Interface bus for now.
+- Render the British voices (`bf_*`, `bm_*`; their reference clips are already in `scripts/voice/voice-references/`) and add them to `PilotVoices.All`.
 
 
 ## File Menu
@@ -222,4 +224,4 @@ Right clicking shouldn't go back
 - The multiplayer checks wait a fixed number of frames for the network, so a wait can run out under load (`the battle runs once both toggles are off` failed once in a full run); wait by time instead.
 - `scripts/mech capture` crashes in the NVIDIA driver (615.71) at start-up, before any game code runs.
 - The combat-ui check `rendered mechs stand at the simulation hill elevation` is unreliable in slow rendered runs.
-- The unit check `generated-terrain engagement completes without entering impassable terrain` (`TerrainEngagements`) fails on main as of December 3, 2026.
+- The unit check `generated-terrain engagement completes without entering impassable terrain` (`TerrainEngagements`) fails on main as of December 3, 2026, and still did on December 4. It fails the same way every run: mech-1 and enemy-1 are still attacking after 1,200 s without a result.

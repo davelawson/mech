@@ -8,6 +8,8 @@ public partial class RolodexPanel : Control
     public event Action? Closed;
     public event Action<string>? RecruitRequested;
     public event Action<string>? DismissRequested;
+    /// <summary>Apply was pressed on a voice change: the MechWarrior's id and the chosen voice's.</summary>
+    public event Action<string, string>? VoiceRequested;
     public Label CardName { get; private set; } = null!;
     public Button BackButton { get; private set; } = null!;
     public Button PreviousButton { get; private set; } = null!;
@@ -32,6 +34,19 @@ public partial class RolodexPanel : Control
     public const int RecordTab = 0, HistoryTab = 1;
     /// <summary>The History tab's rows, newest first: a date and a sentence each, then any note that the record began late.</summary>
     public VBoxContainer HistoryList { get; private set; } = null!;
+    /// <summary>The card's voice list: the voices that suit the MechWarrior shown, each item's id its index in <see cref="PilotVoices.All"/>.
+    /// Only an active MechWarrior's voice can be changed.</summary>
+    public OptionButton VoicePicker { get; private set; } = null!;
+    /// <summary>Plays the chosen voice reporting for duty, as choosing one from the list does.</summary>
+    public Button VoicePlayButton { get; private set; } = null!;
+    /// <summary>Keep the chosen voice, or go back to the saved one. Enabled while they differ; shown only where the voice can change.</summary>
+    public Button VoiceApplyButton { get; private set; } = null!;
+    public Button VoiceResetButton { get; private set; } = null!;
+    /// <summary>The voice chosen on the card, which may not be applied yet, and the MechWarrior it was chosen for.</summary>
+    private string? _voice, _voiceFor;
+    private VBoxContainer _voiceBox = null!;
+    /// <summary>Whose voices the list holds, so it is refilled only when a card needs others.</summary>
+    private WarriorGender? _listed;
     private int _selected;
     private sealed record Entry(WarriorSpec Spec, RosterWarrior? Warrior);
     private Entry[] _visible = [];
@@ -58,7 +73,20 @@ public partial class RolodexPanel : Control
         var record = new HBoxContainer { Name = "Record", SizeFlagsVertical = SizeFlags.ExpandFill }; record.AddThemeConstantOverride("separation", 20); Tabs.AddChild(record);
         _portrait = RosterUi.Picture(record, "", new Vector2(185, 160)); _portrait.SizeFlagsVertical = SizeFlags.ExpandFill;
         var details = RosterUi.Scroll(record);
-        Skills = new SkillBars { CustomMinimumSize = new Vector2(220, 0), SizeFlagsHorizontal = SizeFlags.ShrinkBegin }; details.AddChild(Skills);
+        // The skill bars, with the voice controls in the space beside them.
+        var summary = new HBoxContainer(); summary.AddThemeConstantOverride("separation", 24); details.AddChild(summary);
+        Skills = new SkillBars { CustomMinimumSize = new Vector2(220, 0), SizeFlagsHorizontal = SizeFlags.ShrinkBegin }; summary.AddChild(Skills);
+        _voiceBox = new VBoxContainer(); _voiceBox.AddThemeConstantOverride("separation", 6); summary.AddChild(_voiceBox);
+        Ui.Label(_voiceBox, "Voice", 16, Ui.Muted);
+        var choose = new HBoxContainer(); choose.AddThemeConstantOverride("separation", 8); _voiceBox.AddChild(choose);
+        var keep = new HBoxContainer(); keep.AddThemeConstantOverride("separation", 8); _voiceBox.AddChild(keep);
+        VoicePicker = new OptionButton { CustomMinimumSize = new Vector2(120, 34), FocusMode = FocusModeEnum.All }; choose.AddChild(VoicePicker);
+        VoicePicker.ItemSelected += index => { _voice = PilotVoices.All[VoicePicker.GetItemId((int)index)].Id; ShowVoice(); PlayVoice(); };
+        VoicePlayButton = Ui.Silent(Ui.Button(choose, "Play")); VoicePlayButton.Pressed += PlayVoice;
+        VoiceApplyButton = Ui.Sound(Ui.Button(keep, "Apply"), Cue.UiConfirm); VoiceApplyButton.Pressed += ApplyVoice;
+        VoiceResetButton = Ui.Sound(Ui.Button(keep, "Reset"), Cue.UiCancel);
+        VoiceResetButton.Pressed += () => { if (SelectedId is not null) { _voice = _visible[_selected].Spec.Voice; ShowVoice(); } };
+        foreach (var button in new[] { VoicePlayButton, VoiceApplyButton, VoiceResetButton }) button.CustomMinimumSize = new Vector2(64, 34);
         _record = RosterUi.Text(details, "", 16);
         var actions = new HBoxContainer(); details.AddChild(actions);
         ActionButton = Ui.Button(actions, "Recruit"); ActionButton.CustomMinimumSize = new Vector2(190, 38);
@@ -114,7 +142,7 @@ public partial class RolodexPanel : Control
         PreviousButton.Disabled = NextButton.Disabled = _visible.Length < 2;
         if (_visible.Length == 0)
         {
-            ActionButton.Hide(); Skills.Hide(); _portrait.Texture = null; _position.Text = "0 / 0"; ShowHistory(null);
+            ActionButton.Hide(); Skills.Hide(); _portrait.Texture = null; _voice = _voiceFor = null; ShowVoice(); _position.Text = "0 / 0"; ShowHistory(null);
             (CardName.Text, _record.Text) = Section.Selected switch
             {
                 MemorialSection => ("No memorial records", "No MechWarriors have been lost."),
@@ -129,6 +157,9 @@ public partial class RolodexPanel : Control
         _portrait.Texture = RosterUi.Portrait(spec); CardName.Text = $"“{spec.Callsign}”\n{spec.Name}";
         var salary = $"Salary: {RosterUi.Money(spec.Salary)} a quarter";
         ShowHistory(entry.Warrior);
+        // A voice chosen but not applied stays chosen while the same MechWarrior is shown, and is dropped on turning the card.
+        if (_voiceFor != spec.Id) { _voiceFor = spec.Id; _voice = spec.Voice; }
+        ShowVoice();
         if (entry.Warrior is not { } warrior)
         {
             Skills.Hide();
@@ -171,6 +202,40 @@ public partial class RolodexPanel : Control
         }
         if (warrior.RecordsSince is { } since) RosterUi.Text(HistoryList, ServiceRecord.EarlierNote(since), 14, Ui.Muted);
         else if (warrior.History.Count == 0) RosterUi.Text(HistoryList, "No service record yet.", 14, Ui.Muted);
+    }
+    /// <summary>Shows the chosen voice, and what can be done with it: any card plays it, but only an active MechWarrior's own (in co-op,
+    /// one not in another player's lance) can be given another.</summary>
+    private void ShowVoice()
+    {
+        var entry = _visible.Length == 0 ? null : _visible[Math.Clamp(_selected, 0, _visible.Length - 1)];
+        var chosen = PilotVoices.Find(_voice);
+        _voiceBox.Visible = entry is not null;
+        if (entry is null) return;
+        if (_listed != entry.Spec.Gender)
+        {
+            _listed = entry.Spec.Gender; VoicePicker.Clear();
+            foreach (var item in PilotVoices.For(entry.Spec.Gender)) VoicePicker.AddItem(item.Name, PilotVoices.All.IndexOf(item));
+        }
+        if (chosen is null) VoicePicker.Select(-1); else VoicePicker.Select(VoicePicker.GetItemIndex(PilotVoices.All.IndexOf(chosen)));
+        var assignment = entry.Warrior is null ? null : Roster.Assignment(entry.Warrior.Id);
+        var foreign = assignment is not null && !Roster.Controls(_slot, assignment);
+        var editable = entry.Warrior is { Health: not WarriorHealth.Dead } && !foreign;
+        VoicePicker.Disabled = !editable;
+        VoicePicker.TooltipText = editable ? "Choose a voice to hear it; Apply keeps it."
+            : entry.Warrior is null ? "A MechWarrior's voice can be changed once they are recruited."
+            : foreign ? "This MechWarrior pilots a BattleMech in another player's lance." : "";
+        VoicePlayButton.Disabled = chosen is null;
+        VoiceApplyButton.Visible = VoiceResetButton.Visible = editable;
+        VoiceApplyButton.Disabled = VoiceResetButton.Disabled = chosen is null || _voice == entry.Spec.Voice;
+    }
+    private void PlayVoice()
+    {
+        if (PilotVoices.Find(_voice) is { } chosen) SoundPlayer.For(this)?.PlayVoice(chosen.Clip(PilotVoices.ReportingForDuty));
+    }
+    private void ApplyVoice()
+    {
+        if (VoiceApplyButton.Disabled || SelectedId is not { } id || _voice is null) return;
+        VoiceRequested?.Invoke(id, _voice);
     }
     private void Act()
     {

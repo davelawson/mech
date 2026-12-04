@@ -30,6 +30,7 @@ namespace Mech;
 [JsonDerivedType(typeof(ViewRecruitsCommand), "view-recruits")]
 [JsonDerivedType(typeof(RecruitWarriorCommand), "recruit-warrior")]
 [JsonDerivedType(typeof(DismissWarriorCommand), "dismiss-warrior")]
+[JsonDerivedType(typeof(SetWarriorVoiceCommand), "set-warrior-voice")]
 public abstract record CampaignCommand
 {
     [JsonIgnore] public virtual bool LeaderOnly => false;
@@ -228,6 +229,19 @@ public sealed record DismissWarriorCommand(string WarriorId) : CampaignCommand
         var roster = campaign.RequireRoster();
         if (roster.Assignment(WarriorId) is { } mech) Campaign.RequireControl(roster, slot, mech.Id);
         campaign.Dismiss(WarriorId);
+        return null;
+    }
+}
+
+/// <summary>Gives a living MechWarrior in the company another voice. One piloting a mech in another player's lance is that player's to
+/// change.</summary>
+public sealed record SetWarriorVoiceCommand(string WarriorId, string Voice) : CampaignCommand
+{
+    internal override object? Run(Campaign campaign, int slot)
+    {
+        var roster = campaign.RequireRoster();
+        if (roster.Assignment(WarriorId) is { } mech) Campaign.RequireControl(roster, slot, mech.Id);
+        roster.SetVoice(WarriorId, Voice);
         return null;
     }
 }

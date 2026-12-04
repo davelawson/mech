@@ -72,8 +72,8 @@ public sealed class PilotsInUse
     public bool HasCallsign(string callsign) => _callsigns.Contains(callsign);
 }
 
-/// <summary>Makes a MechWarrior when one is needed: a free portrait, a name to match and a callsign, and skills bought one level at a
-/// time from a rolled number of points.</summary>
+/// <summary>Makes a MechWarrior when one is needed: a free portrait, a gender and name to match, a callsign, a random voice of their
+/// gender, and skills bought one level at a time from a rolled number of points.</summary>
 public static class PilotGenerator
 {
     private const int NameAttempts = 64;
@@ -87,8 +87,12 @@ public static class PilotGenerator
         data ??= PilotData.Instance;
         var free = data.Portraits.Where(item => !inUse.HasPortrait(item.Id)).ToArray();
         var portrait = Pick(random, free.Length > 0 ? free : [.. data.Portraits]);
-        var gender = portrait.Gender == PortraitGender.Either ? (random.Next(2) == 0 ? PortraitGender.Man : PortraitGender.Woman) : portrait.Gender;
-        var firstNames = gender == PortraitGender.Man ? data.MaleNames : data.FemaleNames;
+        var gender = portrait.Gender switch
+        {
+            PortraitGender.Man => WarriorGender.Man, PortraitGender.Woman => WarriorGender.Woman,
+            _ => random.Next(2) == 0 ? WarriorGender.Man : WarriorGender.Woman,
+        };
+        var firstNames = gender == WarriorGender.Man ? data.MaleNames : data.FemaleNames;
         var name = "";
         for (var attempt = 0; attempt < NameAttempts; attempt++)
         {
@@ -101,7 +105,8 @@ public static class PilotGenerator
         do id = $"pilot-{random.NextInt64():x16}"; while (inUse.HasId(id));
         var (start, cap) = pool is { } rank ? WarriorSkills.Bracket(rank) : (PilotTuning.StartingPoints, PilotTuning.PointCap);
         var skills = BuySkills(random, RollPoints(random, Math.Max(start, PilotTuning.StartingPoints), cap));
-        var warrior = new WarriorSpec(id, name, callsign, portrait.Id, skills[0], skills[1], skills[2], skills[3]);
+        var voice = PilotVoices.Pick(random, gender);
+        var warrior = new WarriorSpec(id, name, callsign, portrait.Id, gender, voice.Id, skills[0], skills[1], skills[2], skills[3]);
         inUse.Add(warrior);
         return warrior;
     }
@@ -140,6 +145,7 @@ public static class PilotGenerator
     public static bool Valid(WarriorSpec? warrior, PilotData? data = null) => warrior is not null
         && !string.IsNullOrWhiteSpace(warrior.Id) && !string.IsNullOrWhiteSpace(warrior.Name) && !string.IsNullOrWhiteSpace(warrior.Callsign)
         && warrior.Portrait is not null && (data ?? PilotData.Instance).HasPortrait(warrior.Portrait)
+        && Enum.IsDefined(warrior.Gender) && PilotVoices.Find(warrior.Voice)?.Gender == warrior.Gender
         && new[] { warrior.Gunnery, warrior.Piloting, warrior.Sensors, warrior.Grit }.All(v => v is >= WarriorSkills.Expert and <= WarriorSkills.Untrained);
 
     private static T Pick<T>(Random random, IReadOnlyList<T> items) => items[random.Next(items.Count)];

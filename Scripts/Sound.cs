@@ -104,6 +104,7 @@ public partial class SoundPlayer : Node
     private readonly List<(Cue Cue, double At)> _recent = [];
     private AudioStreamPlayer _musicA = null!, _musicB = null!;
     private AudioStreamPlayer _musicCurrent = null!;
+    private AudioStreamPlayer? _voice;
     private double _musicFade = 1;
     /// <summary>Cues actually played, oldest first, so tests can check routing without listening.</summary>
     public IReadOnlyList<(Cue Cue, double At)> Recent => _recent;
@@ -128,6 +129,19 @@ public partial class SoundPlayer : Node
         _musicA = new AudioStreamPlayer { Bus = SoundBank.BusName(SoundBus.Music), Name = "MusicA" };
         _musicB = new AudioStreamPlayer { Bus = SoundBank.BusName(SoundBus.Music), Name = "MusicB" };
         AddChild(_musicA); AddChild(_musicB); _musicCurrent = _musicA;
+    }
+
+    /// <summary>The path of the latest MechWarrior voice clip played, for tests.</summary>
+    public string? VoiceClip { get; private set; }
+
+    /// <summary>Plays a MechWarrior's voice clip flat on the interface bus. A new clip cuts off the one before, so previews never overlap.</summary>
+    public bool PlayVoice(string path)
+    {
+        if (Load(path) is not { } stream) return false;
+        if (_voice is null) { _voice = new AudioStreamPlayer { Name = "Voice", Bus = SoundBank.BusName(SoundBus.Ui) }; AddChild(_voice); }
+        _voice.Stop(); _voice.Stream = stream; _voice.Play();
+        VoiceClip = path;
+        return true;
     }
 
     public int Count(Cue cue) => _recent.Count(item => item.Cue == cue);

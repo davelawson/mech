@@ -14,7 +14,8 @@ from pathlib import Path
 import torchaudio as ta
 from chatterbox.tts import ChatterboxTTS
 
-# Line id (its output folder) and what the pilot says. The transcripts are in IDEAS.md, under Audio.
+# Line id (its output folder) and what the pilot says. The transcripts are in IDEAS.md, under Audio. The game finds clips by
+# path, so add a new line's id to PilotVoices.Lines, and a new voice's to PilotVoices.All, in Scripts/PilotVoices.cs.
 LINES = {
     "light-mech-spotted": "Light mech spotted!",
     "medium-mech-spotted": "Medium mech spotted!",

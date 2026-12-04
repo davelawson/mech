@@ -41,9 +41,10 @@ public sealed record MechSpec(string Id, string Chassis, string Variant, int Ton
     public int CoolingPerSink => HeatSinkType switch
     { HeatSinkKind.Single => 1, HeatSinkKind.Double => 2, _ => throw new ArgumentOutOfRangeException(nameof(HeatSinkType)) };
 }
-/// <summary>A MechWarrior: a generated combination of portrait, name and callsign with skills bought from rolled points. Portrait is the
-/// id of a picture in Assets/Roster.</summary>
-public sealed record WarriorSpec(string Id, string Name, string Callsign, string Portrait, int Gunnery, int Piloting, int Sensors, int Grit)
+/// <summary>A MechWarrior: a generated combination of portrait, gender, name, callsign and voice with skills bought from rolled points.
+/// Portrait is the id of a picture in Assets/Roster; Voice is the id of a <see cref="PilotVoice"/>.</summary>
+public sealed record WarriorSpec(string Id, string Name, string Callsign, string Portrait, WarriorGender Gender, string Voice,
+    int Gunnery, int Piloting, int Sensors, int Grit)
 {
     [JsonIgnore] public string DisplayName => $"{Name}  “{Callsign}”";
     [JsonIgnore] public string Artwork => $"res://Assets/Roster/{Portrait}.png";

@@ -469,6 +469,7 @@ public sealed class RosterWarrior
         var (spec, progress, advanced) = SkillGrowth.Gain(Spec, Progress, skill);
         Spec = spec; Progress = progress; return advanced;
     }
+    internal void SetVoice(string voice) => Spec = Spec with { Voice = voice };
     public bool Ready => Health == WarriorHealth.Healthy;
     public string Status => Health switch { WarriorHealth.Healthy => "Healthy · ready for deployment", WarriorHealth.Injured => $"Injured · recovers {RecoveryDate:dd MMM yyyy}", _ => "In memoriam" };
     internal WarriorSnapshot Snapshot() => new(Spec, Health, RecoveryDate, Deployments, Kills, Progress == SkillProgress.None ? null : Progress,
@@ -553,6 +554,15 @@ public sealed class ForceRoster
         if (warrior.Health == WarriorHealth.Dead) throw new InvalidOperationException("A deceased MechWarrior cannot be dismissed.");
         if (Assignment(warriorId) is { } mech) mech.WarriorId = null;
         _warriors.Remove(warrior);
+    }
+    /// <summary>Gives a living MechWarrior in the company another of the <see cref="PilotVoices">voices</see> that suit their gender.</summary>
+    public void SetVoice(string warriorId, string voice)
+    {
+        var warrior = Warriors.SingleOrDefault(item => item.Id == warriorId) ?? throw new ArgumentException("Unknown owned MechWarrior.");
+        if (warrior.Health == WarriorHealth.Dead) throw new InvalidOperationException("A deceased MechWarrior's voice cannot be changed.");
+        var chosen = PilotVoices.Find(voice) ?? throw new ArgumentException("Unknown voice.");
+        if (chosen.Gender != warrior.Spec.Gender) throw new ArgumentException("That voice does not suit this MechWarrior.");
+        warrior.SetVoice(chosen.Id);
     }
     /// <summary>The company's quarterly salaries: every living MechWarrior, injured or not.</summary>
     public long Salaries => Warriors.Where(item => item.Health != WarriorHealth.Dead).Sum(item => item.Spec.Salary);
