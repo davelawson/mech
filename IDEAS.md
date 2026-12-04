@@ -191,7 +191,7 @@ Right clicking shouldn't go back
     - Friendly capture begun
       - We're claiming an objective
     - Friendly capture complete
-      - The object is ours
+      - The objective is ours.
     - Enemy capture begun
       - They're taking the objective!
     - Enemy capture complete

@@ -17,11 +17,40 @@ from chatterbox.tts import ChatterboxTTS
 # Line id (its output folder) and what the pilot says. The transcripts are in IDEAS.md, under Audio. The game finds clips by
 # path, so add a new line's id to PilotVoices.Lines, and a new voice's to PilotVoices.All, in Scripts/PilotVoices.cs.
 LINES = {
+    "reporting-for-duty": "Reporting for duty, sir!",
+    # Contact calls.
     "light-mech-spotted": "Light mech spotted!",
     "medium-mech-spotted": "Medium mech spotted!",
     "heavy-mech-spotted": "Heavy mech spotted!",
     "assault-mech-spotted": "Assault mech spotted!",
-    "reporting-for-duty": "Reporting for duty, sir!",
+    # Acknowledging orders.
+    "movement-ack": "On the way.",
+    "target-ack": "Target acquired.",
+    # Reports on the pilot's own mech.
+    "panic": "We need to pull back!",
+    "suffered-crit": "Systems damaged!",
+    "suffered-component-loss": "Component lost!",
+    "suffered-ammo-explosion": "My ammo's been hit!",
+    "suffered-ejection": "Punching out!",
+    "ammo-exhausted": "Weapon's dry!",
+    "shutdown": "Shutting down!",
+    "suffered-death": "No! No! NOOO! AAAAAHHHH!",
+    # Reports on the pilot's target.
+    "target-destroyed": "Target down!",
+    "target-component-destroyed": "Component destroyed!",
+    "enemy-ammo-explosion": "Their ammo is cooking off!",
+    "target-ejected": "They're ejecting!",
+    "target-pilot-killed": "I don't think they'll be walking away from that!",
+    # Reports on the battle.
+    "friendly-mech-destroyed": "Lancemate down!",
+    "enemy-fleeing": "They're making a run for it!",
+    "friendly-capture-begun": "We're claiming an objective.",
+    "friendly-capture-complete": "The objective is ours.",
+    "enemy-capture-begun": "They're taking the objective!",
+    "enemy-capture-complete": "They've claimed it!",
+    "enemy-surrender": "Sir, are we taking prisoners?",
+    "enemy-fled": "They got away!",
+    "patrol-point-reached": "Objective reached.",
 }
 
 # (level, exaggeration, cfg_weight). Higher exaggeration is more emotional and speeds speech up;
