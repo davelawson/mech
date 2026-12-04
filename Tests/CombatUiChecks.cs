@@ -441,7 +441,11 @@ public partial class SmokeTests
     private async Task TestSalvageUi()
     {
         var hangar = _app.Hangar; var tactical = _app.Tactical; var state = _app.State;
-        var offer = state.Missions.Available.First(item => item.Kind is MissionKind.Raid or MissionKind.Defense); state.AcceptMission(offer.Id);
+        // Its lightest enemy must fit within the allotment plus the extra picks, so it can be claimed whole.
+        static int LightestWhole(MissionOffer item) =>
+            item.Opposition.Min(enemy => SalvageTuning.Picks(DraftCatalog.AllMechs.Single(mech => mech.Id == enemy.MechId).WeightClass));
+        var offer = state.Missions.Available.First(item => item.Kind is MissionKind.Raid or MissionKind.Defense
+            && LightestWhole(item) <= item.SalvagePicks + SalvageTuning.ExtraPicks); state.AcceptMission(offer.Id);
         if (!_app.Office.Visible) _app.ShowOffice();
         await Frames(); await Click(_app.Office.HangarButton);
         var mechs = state.Roster!.Mechs.Count;

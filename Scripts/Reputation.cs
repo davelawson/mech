@@ -28,10 +28,10 @@ public static class ReputationTuning
     public const int Hated = -60, Hostile = -20, Friendly = 20, Honored = 60;
 
     // Mission changes, in tenths.
-    public const int EmployerSuccess = 60, EmployerFailureWithEffort = -20, EmployerFailureWithoutEffort = -80, EmployerSalvagePerPick = -20;
+    public const int EmployerSuccess = 60, EmployerFailureWithEffort = -20, EmployerFailureWithoutEffort = -80, EmployerSalvagePerPick = -10;
     public const int OpponentBase = -30, OpponentWarriorSpared = 10, OpponentMechFled = 10;
     public const int ComStarSuccess = 10, ComStarFailureWithoutEffort = -10, ComStarWarriorSpared = 5, ComStarMechFled = 5,
-        ComStarSalvagePerPick = -10, ComStarBuilding = -5, ComStarPirateWork = -20;
+        ComStarSalvagePerPick = -5, ComStarBuilding = -5, ComStarPirateWork = -20;
     public const int OwnerBuilding = -10, OwnerPirateWork = -20;
     /// <summary>Buildings a battle may destroy before anyone minds.</summary>
     public const int BuildingAllowance = 3;

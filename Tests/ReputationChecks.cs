@@ -80,8 +80,8 @@ internal static class ReputationChecks
         check(Is(offer, Conduct(MissionOutcome.Abandoned), (Faction.Davion, -80), (Faction.ComStar, -10))
             && Is(offer, Conduct(MissionOutcome.MissedDeadline), (Faction.Davion, -80), (Faction.ComStar, -10)),
             "abandoning or missing the deadline counts as no effort, and no battle touches the opponent");
-        check(Is(offer, Conduct(MissionOutcome.Success, salvage: 4), (Faction.Davion, 20), (Faction.Kurita, -30), (Faction.ComStar, -10)),
-            "each salvage pick over the allotment costs 2 with the employer and 1 with ComStar");
+        check(Is(offer, Conduct(MissionOutcome.Success, salvage: 6), (Faction.Davion, 20), (Faction.Kurita, -30), (Faction.ComStar, -10)),
+            "each salvage pick over the allotment costs 1 with the employer and 0.5 with ComStar");
         check(Is(offer, Conduct(MissionOutcome.Success, buildings: 5), (Faction.Davion, 60), (Faction.Kurita, -30), (Faction.Steiner, -20), (Faction.ComStar, 0))
             && Is(offer, Conduct(MissionOutcome.Success, buildings: 3), (Faction.Davion, 60), (Faction.Kurita, -30), (Faction.ComStar, 10)),
             "each building beyond three costs 1 with the system's owner and 0.5 with ComStar");

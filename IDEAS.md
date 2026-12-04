@@ -92,6 +92,7 @@ Right clicking shouldn't go back
 ### Mech Cards
 
 ### Balance
+- Whole-mech salvage cost goes by weight class (6/9/12/15 picks); consider scaling it with tonnage or the mech's value, so a 20-ton and a 35-ton Light don't cost the same.
 - Give the remaining weapons (autocannons, PPCs, SRMs, machine guns, flamers) their own maximum-range penalties instead of the shared +4; lasers and LRMs already have theirs.
 - Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.  Consider calculating it for each weapon individually from their mount points. The firing arc fill's sight field (`BattlefieldTerrain.SightField`) uses the same eye height and would need the same change.
 
@@ -135,6 +136,7 @@ Right clicking shouldn't go back
 - Spacebar shouldn't press buttons
 - See mech conditions in the salvage screen
 - Should you even get salvage if you left a patrol mission?
+- Show how many picks claiming a mech whole would leave over, or how far over the allotment it goes, before you select it.
 
 ### Debriefing Screen
 - Get rid of a ton of noise

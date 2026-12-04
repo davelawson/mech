@@ -7,9 +7,9 @@ public static class SalvageTuning
     public static readonly long[] Ransom = [20_000, 40_000, 80_000, 150_000];
     public static long RansomFor(EnemyPilotRank rank) => Ransom[(int)rank];
     /// <summary>Picks a player may take beyond the contract's allotment, each at a reputation cost.</summary>
-    public const int ExtraPicks = 3;
+    public const int ExtraPicks = 6;
     /// <summary>Picks to claim a whole mech, by MechWeightClass order.</summary>
-    public static readonly int[] MechPicks = [2, 3, 4, 5];
+    public static readonly int[] MechPicks = [6, 9, 12, 15];
     public static int Picks(MechWeightClass weight) => MechPicks[(int)weight];
 }
 

@@ -132,8 +132,8 @@ public static class MissionTuning
     public const long CBillsPerDifficulty = 4_000;
     public const double RewardVariation = .2;
     public const double MinPaymentShare = .4;
-    public const long CBillsPerSalvagePick = 100_000;
-    public const int MaxSalvagePicks = 6;
+    public const long CBillsPerSalvagePick = 50_000;
+    public const int MaxSalvagePicks = 12;
     public const long RewardRounding = 1_000;
     public const string RaidObjective = "Defeat the defending force.";
     public const string DefenseObjective = "Defeat the attacking force.";

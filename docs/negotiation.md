@@ -31,13 +31,13 @@ A changed payment or insurance limit must be a multiple of 10,000 C-bills. Offer
 
 The location, opposition, deadline, contract kind, employer and opponent are fixed.
 
-Salvage picks have no upper bound. A battle can leave fewer items on the field than the contract allows, and the picks left over go unused. The existing rule for taking up to 3 picks over the allotment, at a reputation cost (see [Salvage and insurance](design.md#salvage-and-insurance-confirmed-november-17-2026)), applies on top of the negotiated allotment.
+Salvage picks have no upper bound. A battle can leave fewer items on the field than the contract allows, and the picks left over go unused. The existing rule for taking up to 6 picks over the allotment, at a reputation cost (see [Salvage and insurance](design.md#salvage-and-insurance-confirmed-november-17-2026)), applies on top of the negotiated allotment.
 
 ### Value of a set of terms
 
 Every set of terms has a **value** in C-bills, at the same rates that offer generation uses to split its budget:
 
-> value = payment + insurance limit + 100,000 × salvage picks
+> value = payment + insurance limit + 50,000 × salvage picks
 
 The insurance limit is counted at face value, even though insurance pays only the cost of the damage, up to that limit.
 
@@ -74,7 +74,7 @@ Patience can fall to 0 or below. It never recovers.
 
 The refusal roll follows the saved campaign state, like offer generation. Reloading a save and submitting the same proposal gives the same answer.
 
-A proposal that mixes gains and losses is judged only on its net value. For example, adding 100,000 C-bills of payment while giving up one salvage pick has a P-D of 0, so it is a concession.
+A proposal that mixes gains and losses is judged only on its net value. For example, adding 100,000 C-bills of payment while giving up two salvage picks has a P-D of 0, so it is a concession.
 
 ## Exhaustion
 
@@ -141,12 +141,12 @@ Reputation is shown exactly elsewhere, so a player who knows these rules could w
 
 ## Worked example
 
-A Federated Suns offer pays 300,000 C-bills, with a 100,000 C-bill insurance limit and 2 salvage picks. Its initial value is 300,000 + 100,000 + 200,000 = **600,000**. The force's reputation with the Federated Suns is +20, so P-I is **120** (Accommodating).
+A Federated Suns offer pays 300,000 C-bills, with a 100,000 C-bill insurance limit and 4 salvage picks. Its initial value is 300,000 + 100,000 + 200,000 = **600,000**. The force's reputation with the Federated Suns is +20, so P-I is **120** (Accommodating).
 
 | Round | Proposal | P-D | Refusal chance | Cost (P-R + P-D) | Result | Patience after |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Payment 360,000 (+60,000) | 10 | 10 ÷ 120 = 8.3% (Very likely) | 3 + 10 = 13 (Minor) | Accepted | 107 (Accommodating) |
-| 2 | Salvage 3 (+100,000) | 16.7 | 16.7 ÷ 107 = 15.6% (Likely) | 6 + 16.7 = 22.7 (Minor) | Refused | 84.3 (Receptive) |
+| 2 | Salvage 6 (+100,000) | 16.7 | 16.7 ÷ 107 = 15.6% (Likely) | 6 + 16.7 = 22.7 (Minor) | Refused | 84.3 (Receptive) |
 | 3 | Payment 400,000, insurance 60,000 (+40,000 − 40,000) | 0 | 0% (Certain) | 9 (Minor) | Accepted | 75.3 (Receptive) |
 
-The leader then accepts the standing terms: 400,000 C-bills payment, a 60,000 C-bill insurance limit and 2 salvage picks. Any other open negotiations end as if the leader had walked away.
+The leader then accepts the standing terms: 400,000 C-bills payment, a 60,000 C-bill insurance limit and 4 salvage picks. Any other open negotiations end as if the leader had walked away.

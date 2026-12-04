@@ -16,14 +16,14 @@ internal static class NegotiationChecks
 
     private static bool Near(double a, double b) => Math.Abs(a - b) < 1e-9;
 
-    /// <summary>An offer with the worked example's terms: 300,000 payment, 2 picks and a 100,000 insurance limit, worth 600,000.</summary>
+    /// <summary>An offer with the worked example's terms: 300,000 payment, 4 picks and a 100,000 insurance limit, worth 600,000.</summary>
     private static MissionOffer Offer(Party employer) => new("offer-1", "Checks", "Briefing.", "Objective.", StarChart.Instance.StartingSystemId,
-        Campaign.StartDate, [new(DraftCatalog.AllMechs[0].Id, EnemyPilotRank.Sergeant)], 300_000, 2, 100_000, employer, Party.Pirates, MissionKind.Raid);
+        Campaign.StartDate, [new(DraftCatalog.AllMechs[0].Id, EnemyPilotRank.Sergeant)], 300_000, 4, 100_000, employer, Party.Pirates, MissionKind.Raid);
 
     private static void CheckRules(Action<bool, string> check)
     {
         var reputation = new Reputation();
-        check(new ContractTerms(300_000, 2, 100_000).Value == 600_000, "terms are worth their payment, insurance limit and 100,000 C-bills a pick");
+        check(new ContractTerms(300_000, 4, 100_000).Value == 600_000, "terms are worth their payment, insurance limit and 50,000 C-bills a pick");
         check(Negotiation.InitialPatienceFor(Party.Of(Faction.Davion), reputation) == 100 && Negotiation.InitialPatienceFor(Party.Pirates, reputation) == 100,
             "initial patience is 100 at neutral reputation, and for pirates");
         reputation.Adjust(Faction.Davion, 245); reputation.Adjust(Faction.Kurita, -590);
@@ -33,46 +33,46 @@ internal static class NegotiationChecks
 
         var negotiation = new Negotiation(Offer(Party.Pirates), new());
         check(!negotiation.Open && negotiation.CanPropose && negotiation.Standing == negotiation.Initial, "a fresh negotiation stands on the offer's own terms");
-        var doubled = negotiation.Assess(new(900_000, 2, 100_000));
+        var doubled = negotiation.Assess(new(900_000, 4, 100_000));
         check(Near(doubled.Demand, 100) && Near(doubled.RefusalChance, 1) && Near(doubled.Cost, 103),
             "asking for the whole initial value again is a 100% demand, refused for certain at 100 patience, and costs 103");
-        var traded = negotiation.Assess(new(400_000, 1, 100_000));
+        var traded = negotiation.Assess(new(400_000, 2, 100_000));
         check(traded.Concession && traded.RefusalChance == 0 && Near(traded.Cost, 3), "a trade worth nothing net is a concession costing only the round");
-        var given = negotiation.Assess(new(200_000, 2, 100_000));
+        var given = negotiation.Assess(new(200_000, 4, 100_000));
         check(given.Concession && Near(given.Cost, 3) && given.RefusalChance == 0, "a concession gives no patience back");
 
         check(negotiation.Refusal(negotiation.Standing) is not null, "a proposal must change the standing terms");
-        check(negotiation.Refusal(new(305_000, 2, 100_000)) is not null && negotiation.Refusal(new(300_000, 2, 101_000)) is not null
-            && negotiation.Refusal(new(310_000, 2, 90_000)) is null, "payment and insurance change in steps of 10,000 C-bills");
+        check(negotiation.Refusal(new(305_000, 4, 100_000)) is not null && negotiation.Refusal(new(300_000, 4, 101_000)) is not null
+            && negotiation.Refusal(new(310_000, 4, 90_000)) is null, "payment and insurance change in steps of 10,000 C-bills");
         var offGrid = new Negotiation(Offer(Party.Pirates) with { Payment = 292_000, InsuranceLimit = 31_000 }, new());
-        check(offGrid.Refusal(new(292_000, 3, 31_000)) is null && offGrid.Refusal(new(300_000, 2, 31_000)) is null
-            && offGrid.Refusal(new(302_000, 2, 31_000)) is not null, "a C-bill term left unchanged keeps its posted value; a changed one lands on the grid");
-        check(negotiation.Refusal(new(-1_000, 2, 100_000)) is not null && negotiation.Refusal(new(300_000, -1, 100_000)) is not null
-            && negotiation.Refusal(new(300_000, 2, -1_000)) is not null, "no term goes below zero");
+        check(offGrid.Refusal(new(292_000, 5, 31_000)) is null && offGrid.Refusal(new(300_000, 4, 31_000)) is null
+            && offGrid.Refusal(new(302_000, 4, 31_000)) is not null, "a C-bill term left unchanged keeps its posted value; a changed one lands on the grid");
+        check(negotiation.Refusal(new(-1_000, 4, 100_000)) is not null && negotiation.Refusal(new(300_000, -1, 100_000)) is not null
+            && negotiation.Refusal(new(300_000, 4, -1_000)) is not null, "no term goes below zero");
         check(negotiation.Refusal(new(0, 40, 0)) is null, "salvage picks have no upper bound");
 
         // A roll below the refusal chance refuses; at or above it accepts. Both pay the round's cost.
         var refused = new Negotiation(Offer(Party.Pirates), new());
-        var refusedResult = refused.Review(new(360_000, 2, 100_000), .09);
+        var refusedResult = refused.Review(new(360_000, 4, 100_000), .09);
         check(refusedResult == NegotiationResult.Refused && refused.Standing == refused.Initial && Near(refused.Patience, 87) && refused.Rounds == 1
             && refused.Open && refused.LastResult == NegotiationResult.Refused, "a refused proposal leaves the standing terms and still costs patience");
         var accepted = new Negotiation(Offer(Party.Pirates), new());
-        var acceptedResult = accepted.Review(new(360_000, 2, 100_000), .1);
-        check(acceptedResult == NegotiationResult.Accepted && accepted.Standing == new ContractTerms(360_000, 2, 100_000) && Near(accepted.Patience, 87),
+        var acceptedResult = accepted.Review(new(360_000, 4, 100_000), .1);
+        check(acceptedResult == NegotiationResult.Accepted && accepted.Standing == new ContractTerms(360_000, 4, 100_000) && Near(accepted.Patience, 87),
             "an accepted proposal becomes the standing terms and costs the same");
-        check(Near(accepted.Assess(new(420_000, 2, 100_000)).Demand, 10), "a demand is measured against the initial value, not the standing value");
+        check(Near(accepted.Assess(new(420_000, 4, 100_000)).Demand, 10), "a demand is measured against the initial value, not the standing value");
 
         // A demand of all the remaining patience is always refused; the round that exhausts patience still counts.
         var exhausted = new Negotiation(Offer(Party.Pirates), new());
-        var greedy = new ContractTerms(900_000, 2, 100_000);
+        var greedy = new ContractTerms(900_000, 4, 100_000);
         check(exhausted.Review(greedy, .999999) == NegotiationResult.Refused && exhausted.Exhausted && !exhausted.CanPropose
-            && exhausted.PatienceWord == "Exhausted" && exhausted.Refusal(new(310_000, 2, 100_000)) is not null,
+            && exhausted.PatienceWord == "Exhausted" && exhausted.Refusal(new(310_000, 4, 100_000)) is not null,
             "exhausted patience ends proposals: only accepting or walking away remain");
         var lastRound = new Negotiation(Offer(Party.Pirates), new());
-        lastRound.Review(new(780_000, 2, 100_000), .9);
+        lastRound.Review(new(780_000, 4, 100_000), .9);
         check(lastRound.Standing.Payment == 780_000 && Near(lastRound.Patience, 100 - 3 - 80) && lastRound.CanPropose,
             "a proposal accepted against long odds stands");
-        lastRound.Review(new(780_000, 2, 190_000), .99);
+        lastRound.Review(new(780_000, 4, 190_000), .99);
         check(lastRound.Standing.InsuranceLimit == 190_000 && lastRound.Exhausted && Near(lastRound.Patience, 17 - 6 - 15),
             "the proposal that exhausts patience can still be accepted");
     }
@@ -83,15 +83,15 @@ internal static class NegotiationChecks
         var reputation = new Reputation(); reputation.Adjust(Faction.Davion, 200);
         var negotiation = new Negotiation(Offer(Party.Of(Faction.Davion)), reputation);
         check(negotiation.Patience == 120 && negotiation.PatienceWord == "Accommodating", "example: patience starts at 120, Accommodating");
-        var first = new ContractTerms(360_000, 2, 100_000); var one = negotiation.Assess(first);
+        var first = new ContractTerms(360_000, 4, 100_000); var one = negotiation.Assess(first);
         check(Near(one.Demand, 10) && one.AcceptanceWord == "Very likely" && Near(one.Cost, 13) && one.CostWord == "Minor", "example round 1 assessment");
         negotiation.Review(first, .5);
         check(Near(negotiation.Patience, 107) && negotiation.PatienceWord == "Accommodating" && negotiation.Standing == first, "example round 1 is accepted");
-        var second = new ContractTerms(360_000, 3, 100_000); var two = negotiation.Assess(second);
+        var second = new ContractTerms(360_000, 6, 100_000); var two = negotiation.Assess(second);
         check(Near(two.RefusalChance, 100_000 / 6_000.0 / 107) && two.AcceptanceWord == "Likely" && two.CostWord == "Minor", "example round 2 assessment");
         negotiation.Review(second, .01);
         check(Near(negotiation.Patience, 107 - 6 - 100 / 6.0) && negotiation.PatienceWord == "Receptive" && negotiation.Standing == first, "example round 2 is refused");
-        var third = new ContractTerms(400_000, 2, 60_000); var three = negotiation.Assess(third);
+        var third = new ContractTerms(400_000, 4, 60_000); var three = negotiation.Assess(third);
         check(three.Concession && three.AcceptanceWord == "Certain" && Near(three.Cost, 9) && three.CostWord == "Minor", "example round 3 is a concession");
         negotiation.Review(third, 0);
         check(Near(negotiation.Patience, 107 - 6 - 100 / 6.0 - 9) && negotiation.PatienceWord == "Receptive" && negotiation.Standing == third, "example round 3 is accepted");
