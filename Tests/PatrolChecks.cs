@@ -213,13 +213,17 @@ internal static class PatrolChecks
         var sim = Patrol(3, company: 2, terrainSeed: 12); sim.EnemyAiEnabled = false; sim.Paused = false;
         var layout = sim.Patrol!.Layout;
         var (lead, wing) = (sim.Units.First(unit => unit.Side == CombatSide.Friendly), sim.Units.Last(unit => unit.Side == CombatSide.Friendly));
+        var watch = new CombatAlertWatch(sim, Campaign.LeaderSlot);
         lead.Position = layout.Locations[1];
         sim.Advance(.05);
         check(sim.Patrol.Visited == 0, "patrol points count only in order");
+        watch.Poll();
         lead.Position = layout.Locations[0] + new Vector2(CombatRules.PatrolVisitRadius - 5, 0);
         sim.Advance(.05);
         check(sim.Patrol.Visited == 1 && sim.Patrol.Events.Last().Text.StartsWith("Patrol point 1 of 2", StringComparison.Ordinal),
             "a company mech within 100 m of the current point visits it, and the log records it");
+        check(watch.Poll().Where(alert => alert.Kind == AlertKind.Radio).ToArray() is [{ Text: "Objective reached." } reached]
+            && reached.Voice == PilotVoices.Clip(lead, "patrol-point-reached"), "the mech nearest the point calls it reached");
         wing.Position = layout.Extraction; sim.Advance(.05);
         check(wing.Extracted && wing.Status == CombatStatus.Extracted && wing.Defeated && !wing.Solid && !sim.Detected(CombatSide.Enemy, wing.Id),
             "a mech entering the extraction zone leaves the battle at any time");

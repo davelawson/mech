@@ -105,8 +105,10 @@ public partial class CombatScreen
         var pause = false;
         foreach (var alert in _watch.Poll())
         {
+            if (alert.Voice is { } clip && SoundPlayer.For(this) is { } sound) { if (alert.Chatter) sound.TryVoice(clip); else sound.QueueVoice(clip); }
+            // A Radio alert is only a MechWarrior's call: no line, flash or pause.
+            if (alert.Kind == AlertKind.Radio) continue;
             AlertFeed.Add(alert);
-            if (alert.Voice is { } clip) SoundPlayer.For(this)?.QueueVoice(clip);
             if (alert.UnitId is { } id && alert.Level is AlertLevel.Warning or AlertLevel.Critical) _cardFlash[alert.UnitId!] = CardFlashSeconds;
             // Contact pauses only for the first of the battle.
             pause |= Options.Pauses(alert.Kind) && (alert.Kind != AlertKind.Contact || !_contactMade);

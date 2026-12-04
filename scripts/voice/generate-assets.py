@@ -34,7 +34,7 @@ LINES = {
     "suffered-ejection": "Punching out!",
     "ammo-exhausted": "Weapon's dry!",
     "shutdown": "Shutting down!",
-    "suffered-death": "No! No! NOOO! AAAAAHHHH!",
+    "suffered-death": "No! No! NOOO!!!",
     # Reports on the pilot's target.
     "target-destroyed": "Target down!",
     "target-component-destroyed": "Component destroyed!",

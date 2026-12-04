@@ -24,7 +24,15 @@ public partial class SmokeTests
         Check(sound.VoiceClip == calls[0] && sound.VoicesWaiting == 2, "the next call plays when the one before finishes");
         sound.PlayVoice(clip);
         Check(sound.VoicesWaiting == 0 && sound.VoiceClip == clip, "a preview cuts off the calls waiting");
-        sound.GetNode<AudioStreamPlayer>("Voice").Stop();
+        var answer = PilotVoices.All[1].Clip(PilotVoices.MovementAck);
+        Check(!sound.TryVoice(answer) && sound.VoiceClip == clip && sound.VoicesWaiting == 0, "an answer to an order is dropped while a voice speaks");
+        sound.QueueVoice(calls[0]); sound.GetNode<AudioStreamPlayer>("Voice").Stop();
+        Check(!sound.TryVoice(answer) && sound.VoiceClip == clip, "and while a call waits");
+        sound.StopVoice();
+        Check(sound.VoiceClip is null && sound.VoicesWaiting == 0 && !sound.GetNode<AudioStreamPlayer>("Voice").Playing,
+            "stopping the voice silences it and drops the calls waiting");
+        Check(sound.TryVoice(answer) && sound.VoiceClip == answer, "an answer plays at once on a quiet radio");
+        sound.StopVoice();
         Check(sound.Load("res://Assets/Audio/missing.ogg") is null, "a missing sound file loads as silence");
         await Frames();
         Check(sound.Music == MusicContext.Menu && sound.MusicTrack == SoundBank.Music[MusicContext.Menu], "the main menu plays the menu track");

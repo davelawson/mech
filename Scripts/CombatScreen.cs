@@ -832,20 +832,36 @@ public partial class CombatScreen : Control
         if (SettingJump)
         {
             // Mechs are not landing points: a click on one keeps jump targeting armed.
-            if (target is null) { Order(new JumpCommand([.. _selected], ground)); SettingJump = false; }
+            if (target is null)
+            {
+                var jumper = Answering(unit => unit.JumpUnavailableReason is null);
+                Order(new JumpCommand([.. _selected], ground)); SettingJump = false; Answer(jumper, PilotVoices.MovementAck);
+            }
             RefreshDetails(); return;
         }
         // Alt/Ctrl+right-click keeps the chosen mode, exactly as the Walk/Run buttons do.
         if (mode is { } movement) Order(new MovementCommand([.. _selected], movement));
         // An enemy becomes the priority target; players direct movement only with Move and Follow.
         if (target is not null && Simulation.Unit(target) is { Side: CombatSide.Enemy } enemy)
-        { if (!enemy.Defeated) Order(new PriorityCommand([.. _selected], target)); }
+        {
+            if (!enemy.Defeated) { Order(new PriorityCommand([.. _selected], target)); Answer(Answering(_ => true), PilotVoices.TargetAck); }
+        }
         else
         {
             if (queue) NoticeFullQueues();
+            var mover = Answering(unit => !queue || !unit.OrderQueueFull);
             Order(target is null ? new MoveCommand([.. _selected], ground, queue) : new FollowCommand([.. _selected], target, queue));
+            Answer(mover, PilotVoices.MovementAck);
         }
         RefreshDetails();
+    }
+    /// <summary>The MechWarrior who answers an order for the selection: the first selected mech still in the fight that takes it.</summary>
+    private CombatUnit? Answering(Func<CombatUnit, bool> takes) =>
+        _selected.Select(Simulation!.Unit).FirstOrDefault(unit => !unit.Defeated && takes(unit));
+    /// <summary>Plays the answer over the radio, if it is quiet; see SoundPlayer.TryVoice.</summary>
+    private void Answer(CombatUnit? unit, string line)
+    {
+        if (unit is not null && PilotVoices.Clip(unit, line) is { } clip) SoundPlayer.For(this)?.TryVoice(clip);
     }
     private void NoticeFullQueues()
     {

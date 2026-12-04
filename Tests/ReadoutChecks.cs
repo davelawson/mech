@@ -69,9 +69,11 @@ internal static partial class CombatChecks
         while (mate.ConsumeAmmo(ammo)) { }
         check(Kinds() == $"AmmoOut:{mate.Id}", "running dry is reported");
         mate.ApplyDamage(MechLocation.CenterTorso, 10000);
-        check(watch.Poll() is [{ Kind: AlertKind.MechLost, Level: AlertLevel.Critical } gone] && gone.Text.EndsWith("is destroyed"), "a lost mech is reported once, without what it lost on the way down");
+        check(watch.Poll() is [{ Kind: AlertKind.MechLost, Level: AlertLevel.Critical } gone, { Kind: AlertKind.Radio }] && gone.Text.EndsWith("is destroyed"),
+            "a lost mech is reported once, without what it lost on the way down");
         other.ApplyDamage(MechLocation.CenterTorso, 10000);
-        check(watch.Poll() is [{ Kind: AlertKind.EnemyDown, Level: AlertLevel.Good } down] && down.Text == $"{other.Spec.Chassis} destroyed", "a kill in sight is good news");
+        check(watch.Poll() is [{ Kind: AlertKind.EnemyDown, Level: AlertLevel.Good } down] && down.Text == $"{other.Spec.Chassis} destroyed"
+            && down.Voice == PilotVoices.Clip(f, "target-destroyed"), "a kill in sight is good news, called by the nearest mech when none of the company hit it");
 
         // Another player's mechs are only reported lost.
         var roster = ForceRoster.Create("Two lances", Enumerable.Repeat(DraftCatalog.Mech("griffin"), 5), TestPilots.Warriors.Take(5), lances: 2);
@@ -83,8 +85,128 @@ internal static partial class CombatChecks
         ally.ApplyDamage(MechLocation.CenterTorso, 10000);
         check(watch.Poll() is [{ Kind: AlertKind.MechLost, Level: AlertLevel.Warning }], "but losing their mech does");
         CheckContactCalls(check, roster);
+        CheckPilotReports(check);
+        CheckTargetReports(check);
         check(new CombatOptions { PauseOnCrippled = true } is var options && options.Pauses(AlertKind.Crippled) && options.Pauses(AlertKind.MechLost)
             && !options.Pauses(AlertKind.Contact) && !options.Pauses(AlertKind.Overheating) && !new CombatOptions().Pauses(AlertKind.Panicked), "auto-pause answers only to the options switched on");
+    }
+
+    /// <summary>What MechWarriors report over the radio about their own mechs, watched on a replica so critical hits arrive in the shot history as
+    /// they do in play: the gravest report each look, riding on its alert or alone.</summary>
+    private static void CheckPilotReports(Action<bool, string> check)
+    {
+        var sim = Battle(2, "griffin"); Arrange(sim, 300);
+        var replica = Battle(2, "griffin"); replica.BecomeReplica();
+        var f = Friendly(sim); var mate = sim.Units.Last(unit => unit.Side == CombatSide.Friendly); var e = Enemy(sim);
+        var shots = new List<CombatLogEntry>();
+        void Sync() { var state = sim.State(); replica.Apply(state with { History = [.. state.History, .. shots] }); }
+        Sync();
+        var watch = new CombatAlertWatch(replica, Campaign.LeaderSlot);
+        var log = new CombatLogUnit(CombatSide.Enemy, 1, e.Spec.Chassis, e.Warrior.Callsign, ContactLevel.Detailed, 0);
+        void Strike(CombatUnit target, params CombatCritical[] criticals) => shots.Add(new(sim.Elapsed,
+            new CombatShot(e.Id, target.Id, Vector2.Zero, Vector2.Zero, "Test", true, MechLocation.LeftTorso, 0) { Criticals = criticals }, log, log));
+        var systems = new CombatCritical(MechLocation.LeftTorso, "heat-sink", "Heat sink damaged");
+        var blast = new CombatCritical(MechLocation.LeftTorso, "ammo", "Ammunition explodes", Explosion: 20);
+        static void Sever(CombatUnit unit, MechLocation part) => unit.ApplyDamage(part, unit.Locations[part].Armor + unit.Locations[part].Structure);
+        string Clip(CombatUnit unit, string line, string level = PilotVoices.Calm) => PilotVoices.Find(unit.Warrior.Voice)!.Clip(line, level);
+        IReadOnlyList<CombatAlert> Look() { Sync(); return watch.Poll(); }
+
+        Strike(f, systems);
+        check(Look() is [{ Kind: AlertKind.Radio, Chatter: true, Text: "Systems damaged!" } crit] && crit.UnitId == f.Id && crit.Voice == Clip(f, "suffered-crit"),
+            "a critical hit on a system is minor radio chatter, with no line of its own");
+        Strike(f, systems, blast);
+        check(Look() is [{ Kind: AlertKind.Radio, Chatter: false } boom] && boom.Voice == Clip(f, "suffered-ammo-explosion"),
+            "an ammunition explosion outranks the systems hit with it, and is no chatter");
+        Strike(f, blast); Sever(f, MechLocation.LeftArm);
+        check(Look() is [{ Kind: AlertKind.Radio } exploded, { Kind: AlertKind.Crippled, Voice: null }] && exploded.Voice == Clip(f, "suffered-ammo-explosion"),
+            "one report a look: the explosion is called, and the location it cost is only a line");
+        Sever(f, MechLocation.RightArm);
+        check(Look() is [{ Kind: AlertKind.LocationLost } arm] && arm.Voice == Clip(f, "suffered-component-loss") && !arm.Chatter, "a location lost is reported on its alert");
+        f.AddHeat(CombatRules.ShutdownHeat + 1);
+        check(Look().Single(alert => alert.Kind == AlertKind.Shutdown).Voice == Clip(f, "shutdown"), "so is shutting down");
+        f.Stress = StressLevel.Panicked; Strike(f, systems);
+        check(Look() is [{ Kind: AlertKind.Panicked } panic] && panic.Voice == Clip(f, "panic", PilotVoices.Stressed),
+            "panic outranks a systems hit, and a panicking MechWarrior sounds it");
+        var ammo = mate.Weapons.First(weapon => weapon.Spec.AmmoKind is not null).Spec.AmmoKind!.Value;
+        while (mate.ConsumeAmmo(ammo)) { }
+        check(Look() is [{ Kind: AlertKind.AmmoOut, Chatter: true } dry] && dry.Voice == Clip(mate, "ammo-exhausted"), "running dry is minor chatter");
+        sim.Execute(new EjectCommand([mate.Id]), Campaign.LeaderSlot);
+        check(Look() is [{ Kind: AlertKind.MechLost } ejected, { Kind: AlertKind.Radio, Text: "Lancemate down!" } mourned] && ejected.Voice == Clip(mate, "suffered-ejection")
+            && mourned.Voice == Clip(f, "friendly-mech-destroyed", PilotVoices.Stressed) && mourned.UnitId == f.Id,
+            "an ejecting MechWarrior punches out, and the nearest of their lance calls them down");
+        Strike(f, systems); f.ApplyDamage(MechLocation.Head, 10000);
+        check(Look() is [{ Kind: AlertKind.MechLost } dead] && dead.Voice == Clip(f, "suffered-death", PilotVoices.Stressed) && replica.Unit(f.Id).WarriorKilled,
+            "a MechWarrior killed screams, and nothing they took on the way down is reported");
+        Strike(f, systems);
+        check(Look().Count == 0, "a mech out of the fight reports nothing more");
+    }
+
+    /// <summary>A battle and its replica, kept in step with made-up shots added to the history and surrender offers, and an alert watch on the
+    /// replica, as a co-op player's alerts see it.</summary>
+    private sealed class WatchedBattle
+    {
+        public CombatSimulation Sim { get; }
+        private readonly CombatSimulation _replica;
+        private readonly CombatAlertWatch _watch;
+        private readonly List<CombatLogEntry> _shots = [];
+        public List<string> Offers { get; } = [];
+        public WatchedBattle(int count)
+        {
+            Sim = Battle(count, "griffin"); Sim.EnemyAiEnabled = false; Sim.NerveChecksEnabled = false;
+            var friends = Sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray(); var foes = Sim.Units.Where(unit => unit.Side == CombatSide.Enemy).ToArray();
+            for (var i = 0; i < friends.Length; i++) friends[i].Position = new(0, 60 * i);
+            for (var i = 0; i < foes.Length; i++) foes[i].Position = new(300, 60 * i);
+            Sim.RefreshDetection();
+            _replica = Battle(count, "griffin"); _replica.BecomeReplica(); Sync();
+            _watch = new CombatAlertWatch(_replica, Campaign.LeaderSlot);
+        }
+        private void Sync()
+        {
+            var state = Sim.State();
+            _replica.Apply(state with { History = [.. state.History, .. _shots], SurrenderOffers = [.. state.SurrenderOffers ?? [], .. Offers] });
+        }
+        public void Hit(CombatUnit from, CombatUnit target, params CombatCritical[] criticals)
+        {
+            var log = new CombatLogUnit(from.Side, 1, from.Spec.Chassis, from.Warrior.Callsign, ContactLevel.Detailed, 0);
+            _shots.Add(new(Sim.Elapsed, new CombatShot(from.Id, target.Id, from.Position, target.Position, "Test", true, MechLocation.LeftTorso, 5)
+                { Criticals = criticals }, log, log));
+        }
+        public IReadOnlyList<CombatAlert> Look() { Sync(); return _watch.Poll(); }
+    }
+
+    /// <summary>What MechWarriors report about the enemies they fight: the last of the company to hit an enemy reports what becomes of it, and
+    /// the nearest reports it fleeing, gone or surrendering.</summary>
+    private static void CheckTargetReports(Action<bool, string> check)
+    {
+        var battle = new WatchedBattle(3); var sim = battle.Sim;
+        var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray(); var foes = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).ToArray();
+        static void Sever(CombatUnit unit, MechLocation part) => unit.ApplyDamage(part, unit.Locations[part].Armor + unit.Locations[part].Structure);
+        static string Clip(CombatUnit unit, string line) => PilotVoices.Clip(unit, line)!;
+        check(battle.Look().Count == 0, "nothing has happened yet");
+        battle.Hit(friends[0], foes[0]); Sever(foes[0], MechLocation.LeftArm);
+        check(battle.Look() is [{ Kind: AlertKind.Radio, Chatter: true, Text: "Component destroyed!" } part] && part.Voice == Clip(friends[0], "target-component-destroyed"),
+            "a location destroyed on an enemy is minor chatter from the MechWarrior who hit it");
+        battle.Hit(friends[1], foes[0], new CombatCritical(MechLocation.LeftTorso, "ammo", "Ammunition explodes", Explosion: 20)); Sever(foes[0], MechLocation.RightArm);
+        check(battle.Look() is [{ Kind: AlertKind.Radio, Chatter: false, Text: "Their ammo is cooking off!" } boom] && boom.Voice == Clip(friends[1], "enemy-ammo-explosion"),
+            "an ammunition explosion set off by a company shot outranks the location it cost, in the shooter's voice");
+        foes[0].ApplyDamage(MechLocation.CenterTorso, 10000);
+        check(battle.Look() is [{ Kind: AlertKind.EnemyDown } down] && foes[0].Ejected && down.Voice == Clip(friends[1], "target-destroyed"),
+            "the last MechWarrior to hit an enemy calls it down when it is destroyed, though its pilot ejected");
+        battle.Hit(friends[0], foes[1]); foes[1].Eject();
+        check(battle.Look() is [{ Kind: AlertKind.EnemyDown } ejecting] && ejecting.Voice == Clip(friends[0], "target-ejected"), "an enemy ejecting from a standing mech");
+        battle.Hit(friends[2], foes[2]); foes[2].ApplyDamage(MechLocation.Head, 10000);
+        check(battle.Look() is [{ Kind: AlertKind.EnemyDown } killed] && foes[2].WarriorKilled && killed.Voice == Clip(friends[2], "target-pilot-killed"),
+            "and an enemy MechWarrior killed");
+
+        var chase = new WatchedBattle(2); sim = chase.Sim;
+        friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray(); foes = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).ToArray();
+        chase.Look();
+        chase.Offers.Add(foes[0].Id);
+        check(chase.Look() is [{ Kind: AlertKind.Surrender } offer] && offer.Voice == Clip(friends[0], "enemy-surrender"), "the nearest MechWarrior asks about prisoners");
+        foes[1].Fleeing = true;
+        check(chase.Look() is [{ Kind: AlertKind.Fleeing } fleeing] && fleeing.Voice == Clip(friends[1], "enemy-fleeing"), "the nearest MechWarrior sees an enemy run");
+        foes[1].Fled = true;
+        check(chase.Look() is [{ Kind: AlertKind.Fleeing } fled] && fled.Voice == Clip(friends[1], "enemy-fled"), "and get away");
     }
 
     /// <summary>Contact calls in co-op: the closest of the mechs that first see an enemy calls it in, heard only by its own player.</summary>

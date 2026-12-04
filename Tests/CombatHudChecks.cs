@@ -121,6 +121,7 @@ public partial class SmokeTests
             friends[1].ApplyDamage(MechLocation.LeftArm, friends[1].Locations[MechLocation.LeftArm].Armor + friends[1].Locations[MechLocation.LeftArm].Structure); await Delay(.25);
             Check(feed.Alerts[0] is { Kind: AlertKind.Crippled, Level: AlertLevel.Critical } lost && lost.Text == $"{friends[1].Warrior.Callsign} lost the left arm"
                 && tactical.CardFlashing(friends[1].Id) && !tactical.CardFlashing(friends[0].Id), $"a lost location raises an urgent alert and flashes that mech's card: {feed.Alerts[0]}");
+            Check(feed.Alerts[0].Voice == PilotVoices.Clip(friends[1], "suffered-component-loss"), $"and its MechWarrior reports it ({feed.Alerts[0].Voice})");
             await Capture("combat-alerts");
             await Click(feed.Buttons[0]); await Delay(CombatViewport.FocusSeconds + .2);
             Check(field.ScreenPoint(friends[1].Position).DistanceTo(field.ViewCenter) < 2, "clicking an alert carries the camera to its mech");

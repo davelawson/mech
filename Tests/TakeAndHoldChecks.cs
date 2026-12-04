@@ -33,6 +33,7 @@ internal static class TakeAndHoldChecks
         CheckControl(check);
         CheckLayout(check);
         CheckCapture(check);
+        CheckCaptureCalls(check);
         CheckWaves(check);
         CheckOutcomes(check);
         CheckLeadingTheAdvance(check);
@@ -147,6 +148,30 @@ internal static class TakeAndHoldChecks
         early.Advance(60);
         check(early.TakeAndHold!.Arrived == 0 && early.TakeAndHold.NextWaveAt is null && early.Outcome == CombatOutcome.Ongoing,
             "destroying the garrison brings no wave until the objective is taken");
+    }
+
+    /// <summary>The company mech nearest the objective calls its capture, begun and complete, by either side.</summary>
+    private static void CheckCaptureCalls(Action<bool, string> check)
+    {
+        var sim = Hold(waves: 1, company: 1); sim.EnemyAiEnabled = false; sim.Paused = false;
+        foreach (var unit in sim.Units.Where(unit => unit.Wave == 0)) Destroy(unit);
+        var friend = Side(sim, CombatSide.Friendly)[0]; var zone = sim.Objective!;
+        var watch = new CombatAlertWatch(sim, Campaign.LeaderSlot); watch.Poll();
+        var calls = new List<CombatAlert>();
+        void Step() { sim.Advance(CombatRules.StepSeconds); calls.AddRange(watch.Poll().Where(alert => alert.Kind == AlertKind.Radio)); }
+        friend.Position = sim.Terrain.ReachableDestination(sim.FriendlyZone!.Anchor, Spot(sim, 60));
+        for (var i = 0; i < 2000 && !sim.TakeAndHold!.Taken; i++) Step();
+        check(calls.Select(alert => alert.Voice).SequenceEqual([PilotVoices.Clip(friend, "friendly-capture-begun"), PilotVoices.Clip(friend, "friendly-capture-complete")])
+            && calls.Select(alert => alert.Text).SequenceEqual(["We're claiming an objective.", "The objective is ours."]),
+            $"the company's capture is called as it begins and completes: {string.Join(", ", calls.Select(alert => alert.Text))}");
+        for (var i = 0; i < 20_000 && sim.TakeAndHold!.Arrived == 0; i++) sim.Advance(CombatRules.StepSeconds);
+        var wave = Side(sim, CombatSide.Enemy).First(unit => unit.Wave == 1);
+        watch.Poll(); calls.Clear();
+        wave.Position = sim.Terrain.ReachableDestination(wave.Position, zone.Center);
+        friend.Position = sim.Terrain.ReachableDestination(friend.Position, zone.Center + new Vector2(zone.Radius + 80, 0));
+        for (var i = 0; i < 2000 && zone.Owner == CombatSide.Friendly; i++) Step();
+        check(calls.Select(alert => alert.Voice).SequenceEqual([PilotVoices.Clip(friend, "enemy-capture-begun"), PilotVoices.Clip(friend, "enemy-capture-complete")]),
+            $"and the enemy's, by the company mech nearest it: {string.Join(", ", calls.Select(alert => alert.Text))}");
     }
 
     private static void CheckWaves(Action<bool, string> check)

@@ -157,6 +157,16 @@ public partial class SoundPlayer : Node
         return true;
     }
 
+    /// <summary>Plays a minor voice clip, such as a MechWarrior's answer to an order, at once, but only while no voice clip plays or waits: it is
+    /// never queued, since it would be stale by the time it played, and never talks over a call. Returns whether it plays.</summary>
+    public bool TryVoice(string path) => _voice is not { Playing: true } && _voiceQueue.Count == 0 && StartVoice(path);
+
+    /// <summary>Stops the voice clip playing and drops those waiting.</summary>
+    public void StopVoice()
+    {
+        _voiceQueue.Clear(); _voice?.Stop(); VoiceClip = null;
+    }
+
     private bool StartVoice(string path)
     {
         if (Load(path) is not { } stream) return false;

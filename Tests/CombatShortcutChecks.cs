@@ -78,8 +78,12 @@ public partial class SmokeTests
             await PressKey(Key.M); Check(tactical.Minimap.Visible, "M shows it again");
             tactical.SelectUnits([], false); await PressKey(Key.Key5);
             Check(tactical.Selected.SequenceEqual(friends.Select(unit => unit.Id)), "5 selects the whole lance");
+            var sound = _app.Sound; sound.StopVoice();
             tactical.IssueCommand(new Vector2(0, 600), null);
             Check(friends.All(unit => unit.Order == CombatOrder.Move), "a ground command moves the group");
+            Check(sound.VoiceClip == PilotVoices.Clip(friends[0], PilotVoices.MovementAck) && sound.VoicesWaiting == 0,
+                $"the first mech selected answers a move, and only it: {sound.VoiceClip}");
+            sound.StopVoice();
             await PressKey(Key.Z);
             Check(friends.All(unit => unit.Order == CombatOrder.Hold), "Z stops the selected mechs and clears their orders");
             var labels = tactical.FindChildren("*", "Button", true, false).OfType<Button>().Select(button => button.Text).ToArray();
@@ -130,6 +134,8 @@ public partial class SmokeTests
             for (var i = 0; i < 20; i++) tactical.IssueCommand(new Vector2(i * 30, 600), null, queue: true);
             Check(friends.All(unit => unit.QueuedOrders.Count == CombatRules.OrderQueueLimit) && tactical.Notice?.Contains("queue full") == true,
                 $"a full queue ignores more orders and says so: {tactical.Notice}");
+            sound.StopVoice(); tactical.IssueCommand(new Vector2(0, 600), null, queue: true);
+            Check(sound.VoiceClip is null, "no one answers an order every full queue refuses");
             await PressKey(Key.Z);
             Check(friends.All(unit => unit.Order == CombatOrder.Hold && unit.QueuedOrders.Count == 0), "Z clears queued orders");
             // Later checks expect no notice on show.
@@ -138,9 +144,15 @@ public partial class SmokeTests
             await ModifiedRightClick(ctrl: false, alt: false);
             var enemy = sim.Units.First(unit => unit.Side == CombatSide.Enemy);
             var enemyHome = enemy.Position; enemy.Position = friends[0].Position + new Vector2(0, -300); sim.RefreshDetection();
+            sound.StopVoice(); friends[0].Stress = StressLevel.Stressed;
             tactical.IssueCommand(Vector2.Zero, enemy.Id, MovementMode.Run);
             Check(friends.All(unit => unit.Movement == MovementMode.Run && unit.Order == CombatOrder.Move && unit.PriorityTarget == enemy.Id),
                 "Ctrl+right-click on an enemy sets Run and the priority target without replacing the Move order");
+            var acquired = PilotVoices.Clip(friends[0], PilotVoices.TargetAck);
+            Check(sound.VoiceClip == acquired && acquired!.EndsWith("_stressed.ogg"), $"a priority target is answered, stressed by a stressed MechWarrior: {sound.VoiceClip}");
+            tactical.IssueCommand(new Vector2(0, 600), null);
+            Check(sound.VoiceClip == acquired && sound.VoicesWaiting == 0, "an order while a MechWarrior speaks goes unanswered rather than waiting");
+            friends[0].Stress = StressLevel.Calm; sound.StopVoice();
             enemy.Position = enemyHome; sim.RefreshDetection();
             sim.SetPriority(tactical.Selected, null); sim.Hold(tactical.Selected);
 
@@ -209,11 +221,14 @@ public partial class SmokeTests
         Check(tactical.SettingJump, "J arms jump targeting again after Escape");
         await Frames(); await Capture("combat-jump-targeting");
         var enemy = sim.Units.First(unit => unit.Side == CombatSide.Enemy);
+        _app.Sound.StopVoice();
         tactical.IssueCommand(enemy.Position, enemy.Id);
-        Check(tactical.SettingJump && !jumper.Airborne, "right-clicking a mech keeps jump targeting armed");
+        Check(tactical.SettingJump && !jumper.Airborne && _app.Sound.VoiceClip is null, "right-clicking a mech keeps jump targeting armed, unanswered");
         tactical.IssueCommand(jumper.Position + jumper.Facing * 100, null);
         Check(!tactical.SettingJump && jumper.Airborne && jumper.JumpTo.DistanceTo(jumper.Position) <= jumper.JumpRange + .01f,
             "a ground right-click sends the selection on a jump and disarms targeting");
+        Check(_app.Sound.VoiceClip == PilotVoices.Clip(jumper, PilotVoices.MovementAck), $"the jumper answers the jump: {_app.Sound.VoiceClip}");
+        _app.Sound.StopVoice();
         var paused = sim.Paused; sim.Paused = false; sim.Advance(1); sim.Paused = paused; await Frames();
         await Capture("combat-jump-flight");
         Check(jumper.Altitude > 10 && tactical.JumpBlockedReason?.Contains("Airborne") == true,

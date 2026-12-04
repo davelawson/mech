@@ -151,59 +151,12 @@ Right clicking shouldn't go back
 
 ## Audio
 - Flamers make no sound where the stream lands, unlike shells, bullets and missiles. Add a fire-roar cue, and check that the firing cue lasts as long as the one-second stream.
-- Pilots should be speaking when shit happens to them.
-  - Acks:
-    - Movement
-      - On the way
-    - Target
-      - Target acquired
-  - Reports: 
-    - Panic
-      - We need to pull back!
-    - Suffered crit
-      - Systems damaged!
-    - Suffered component loss
-      - Component lost!
-    - Suffered ammo explosion
-      - My ammo's been hit!
-    - Suffered ejection
-      - Punching out!
-    - Ammo exhausted
-      - Weapon's dry!
-    - Shutdown
-      - Shutting down!
-    - Target destroyed
-      - Target down!
-    - Target component destroyed
-      - Component destroyed!
-    - Enemy ammo explosion
-      - Their ammo is cooking off!
-    - Target ejected
-      - They're ejecting!
-    - Target pilot killed
-      - I don't think they'll be walking away from that!
-    - Suffered death
-      - No!  No!  NOOO!  AAAAAHHHH!
-    - Friendly mech destroyed
-      - Lancemate down!
-    - Enemy fleeing
-      - They're making a run for it!
-    - Friendly capture begun
-      - We're claiming an objective
-    - Friendly capture complete
-      - The objective is ours.
-    - Enemy capture begun
-      - They're taking the objective!
-    - Enemy capture complete
-      - They've claimed it!
-    - Enemy surrender
-      - Sir, are we taking prisoners?
-    - Enemy fled
-      - They got away!
-    - Patrol point reached
-      - Objective reached
 - Give pilot voices their own Voice bus and a slider in the Audio panel; they play on the Interface bus for now.
 - Render the British voices (`bf_*`, `bm_*`; their reference clips are already in `scripts/voice/voice-references/`) and add them to `PilotVoices.All`.
+- Vary order answers so repeated orders sound less samey: render a few takes of each line and pick one at random, or let the selected MechWarriors take turns answering instead of always the first selected.
+- Let a MechWarrior's death and ejection reports cut in ahead of the radio calls waiting: one is dropped when three calls already wait (`SoundPlayer.VoiceQueueLimit`).
+- In co-op, battle reports (surrender offers, capture calls, *Objective reached.*) are heard only by the player whose mech is nearest. Consider letting every player hear the ones about the whole company.
+- A control zone capture that stalls and starts again (control falls back to the enemy's end, then the company pushes again) is called *We're claiming an objective.* again. Consider calling each side's capture once per zone.
 
 
 ## File Menu

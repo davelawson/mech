@@ -26,10 +26,16 @@ public static class PilotVoices
     public const string Calm = "calm", Stressed = "stressed";
     /// <summary>The line a MechWarrior speaks when their voice is previewed in the rolodex.</summary>
     public const string ReportingForDuty = "reporting-for-duty";
+    /// <summary>A MechWarrior's answer to a Move, Follow or Jump order (On the way.) and to a priority target (Target acquired.).</summary>
+    public const string MovementAck = "movement-ack", TargetAck = "target-ack";
     /// <summary>The contact call for a newly spotted enemy of this weight class, such as heavy-mech-spotted.</summary>
     public static string Spotted(MechWeightClass weight) => $"{weight.ToString().ToLowerInvariant()}-mech-spotted";
     /// <summary>Every rendered line, by its folder.</summary>
-    public static readonly ImmutableArray<string> Lines = [ReportingForDuty, "light-mech-spotted", "medium-mech-spotted", "heavy-mech-spotted", "assault-mech-spotted"];
+    public static readonly ImmutableArray<string> Lines = [ReportingForDuty, "light-mech-spotted", "medium-mech-spotted", "heavy-mech-spotted", "assault-mech-spotted",
+        MovementAck, TargetAck, "panic", "suffered-crit", "suffered-component-loss", "suffered-ammo-explosion", "suffered-ejection", "ammo-exhausted",
+        "shutdown", "suffered-death", "target-destroyed", "target-component-destroyed", "enemy-ammo-explosion", "target-ejected", "target-pilot-killed",
+        "friendly-mech-destroyed", "enemy-fleeing", "friendly-capture-begun", "friendly-capture-complete", "enemy-capture-begun", "enemy-capture-complete",
+        "enemy-surrender", "enemy-fled", "patrol-point-reached"];
 
     /// <summary>Every voice, women's then men's, each in alphabetical order. The list is fixed rather than read from the folder, which an
     /// exported game cannot list reliably.</summary>
@@ -41,5 +47,8 @@ public static class PilotVoices
 
     public static PilotVoice? Find(string? id) => All.FirstOrDefault(item => item.Id == id);
     public static ImmutableArray<PilotVoice> For(WarriorGender gender) => [.. All.Where(item => item.Gender == gender)];
+    /// <summary>A mech's MechWarrior saying a line in their voice, stressed once they are stressed or panicking; null if the voice is unknown.</summary>
+    public static string? Clip(CombatUnit unit, string line) =>
+        Find(unit.Warrior.Voice)?.Clip(line, unit.Stress >= StressLevel.Stressed ? Stressed : Calm);
     public static PilotVoice Pick(Random random, WarriorGender gender) { var voices = For(gender); return voices[random.Next(voices.Length)]; }
 }
