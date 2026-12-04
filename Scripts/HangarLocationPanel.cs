@@ -64,7 +64,9 @@ public partial class HangarLocationPanel : Control
         var bar = Bar(rear ? 1 : 0);
         return new(bar.End.X - (BarHeight + 1) * (plus ? 1 : 2) + 1, bar.Position.Y, BarHeight, BarHeight);
     }
-    private bool ArmorEditable => _mech is not null && _mech.LocationIntact(Location);
+    /// <summary>A mech shown for sale: its armor cannot be changed, so the − and + buttons are hidden.</summary>
+    public bool ReadOnly { get; set; }
+    private bool ArmorEditable => !ReadOnly && _mech is not null && _mech.LocationIntact(Location);
     private (bool Rear, bool Plus)? ButtonAt(Vector2 at)
     {
         if (!ArmorEditable) return null;

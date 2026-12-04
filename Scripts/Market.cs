@@ -103,6 +103,23 @@ public static class MarketTuning
         }
     }
 
+    /// <summary>The number of complete mechs a market of each capacity holds on average.</summary>
+    public static int MechBase(IndustrialCapacity capacity) => capacity switch
+    {
+        IndustrialCapacity.Backwater => 0, IndustrialCapacity.Developing => 1, IndustrialCapacity.Industrial => 2,
+        IndustrialCapacity.MajorIndustrial => 3, IndustrialCapacity.FactoryWorld => 5, _ => throw new ArgumentOutOfRangeException(nameof(capacity))
+    };
+    /// <summary>The mech count wanders between these shares of the base, the minimum rounded up.</summary>
+    public const double MechMinimumShare = .5, MechMaximumShare = 2;
+    public static int MechMinimum(IndustrialCapacity capacity) => (int)Math.Ceiling(MechBase(capacity) * MechMinimumShare);
+    public static int MechMaximum(IndustrialCapacity capacity) => (int)Math.Ceiling(MechBase(capacity) * MechMaximumShare);
+    /// <summary>The daily chance that each listed mech sells elsewhere.</summary>
+    public const double MechDailyDeparture = .05;
+    /// <summary>The daily chance that a new mech arrives: the departure chance times the base, so the count settles around the base.</summary>
+    public static double MechDailyArrival(IndustrialCapacity capacity) => MechDailyDeparture * MechBase(capacity);
+    /// <summary>A mech market unseen for more than this many days is stocked afresh rather than simulated day by day.</summary>
+    public const int MechRestockDays = 50;
+
     /// <summary>Items a market of this technology level can stock, with their draw weights.</summary>
     public static IReadOnlyList<(string Id, int Weight)> Stock(TechLevel tech) =>
         [.. StorageCatalog.All.Select(item => (item.Id, Spec: Spec(item.Id)!.Value)).Where(item => item.Spec.Tech <= tech).Select(item => (item.Id, item.Spec.Weight))];

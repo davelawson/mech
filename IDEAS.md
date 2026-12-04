@@ -27,11 +27,14 @@ Right clicking shouldn't go back
 - Add control for selling systems from inventory
 - swapping pilot from the mech hangar view shouldn't require a confirmation
 - mouse over on ammo stacks should specify how many shots are contained within that slot/system
-- buying and selling mechs
 - Add a per-mech history, like the MechWarriors' service history (pilots, kills, damage taken, battles fought)
 - repair at the same time as refitting.  Maybe clicking on repair armour sets armour to be repaired, but still requires 'Apply'
 - manually making and undoing a change on a mech still triggers a refitting job
 - Weapon tooltips don't mention laser damage falloff or show cooldowns, so SRMs' faster fire isn't visible outside battle.
+- Buy used or damaged mechs at a discount in the mech market.
+- Weight the mech market's chassis draws to fit the setting: factory worlds favouring the chassis they build, rarer designs drawn less often, and the owning faction's designs more common.
+- Limit the roster by DropShip mech bays, now that mechs can be bought without limit.
+- In co-op, a joined player who buys a mech isn't shown it in the bay; the purchase arrives with the leader's next update, after the hangar has already returned to their selected mech.
 
 ### Roster Interface
 - Specialist staff.  These are people that add specific one-off bonuses.
@@ -182,3 +185,4 @@ Right clicking shouldn't go back
 - The multiplayer checks wait a fixed number of frames for the network, so a wait can run out under load (`the battle runs once both toggles are off` failed once in a full run); wait by time instead.
 - `scripts/mech capture` crashes in the NVIDIA driver (615.71) at start-up, before any game code runs.
 - The combat-ui check `rendered mechs stand at the simulation hill elevation` is unreliable in slow rendered runs.
+- The unit check `generated-terrain engagement completes without entering impassable terrain` (`TerrainEngagements`) fails on main as of December 3, 2026.

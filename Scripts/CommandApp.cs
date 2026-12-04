@@ -209,6 +209,9 @@ public partial class CommandApp : Control
             if (Navigation.CurrentScreen != CommandScreen.Hangar) return;
             Execute(new BuyToStorageCommand(storageId, count)); Hangar.Cash = State.Cash; Hangar.Refresh(); RefreshCampaign();
         };
+        Hangar.MechMarketViewed += () => { if (Navigation.CurrentScreen == CommandScreen.Hangar) { Execute(new ViewMechMarketCommand()); Hangar.Refresh(); } };
+        Hangar.BuyMechRequested += BuyMech;
+        Hangar.SellMechRequested += SellMech;
         Hangar.DeploymentRequested += ShowDeployment;
         Hangar.QuickLaunchRequested += ShowQuickLaunch;
         Tactical.Closed += CloseTactical;
@@ -922,7 +925,7 @@ public partial class CommandApp : Control
     public void ShowQuickLaunch()
     {
         if (State.RequiresDraft || Navigation.CurrentScreen != CommandScreen.Hangar || State.Missions.Current is not { } mission
-            || Hangar.HasPendingChanges || !State.CanAdvance) return;
+            || Hangar.HasPendingChanges || !State.CanAdvance || !Hangar.HasMechs) return;
         _settlement = null;
         if (Host is not null)
         {
@@ -930,12 +933,12 @@ public partial class CommandApp : Control
             if (Host.DeploymentProblem is not null) return;
             Host.OpenDeployment();
             Navigation.Push(CommandScreen.Tactical, Hangar.QuickLaunchButton);
-            Tactical.OpenMission(State.Roster!, mission, Hangar.SelectedMech.Id, SettleMission, coop: true);
+            Tactical.OpenMission(State.Roster!, mission, Hangar.SelectedMechId ?? "", SettleMission, coop: true);
             Tactical.ShowDeployment(Host.Deployment!, Host.OthersReady); RefreshWaiting();
             return;
         }
         Navigation.Push(CommandScreen.Tactical, Hangar.QuickLaunchButton);
-        Tactical.OpenMission(State.Roster!, mission, Hangar.SelectedMech.Id, SettleMission);
+        Tactical.OpenMission(State.Roster!, mission, Hangar.SelectedMechId ?? "", SettleMission);
     }
 
     /// <summary>The leader launches a co-op mission with every player's force, saving the campaign as the battle begins.</summary>
@@ -978,7 +981,7 @@ public partial class CommandApp : Control
             UpdateQuickLaunch();
         }
         Navigation.Push(CommandScreen.Tactical, Hangar.BackButton);
-        Tactical.OpenMission(State.Roster, mission, Hangar.SelectedMech.Id, null, coop: true);
+        Tactical.OpenMission(State.Roster, mission, Hangar.SelectedMechId ?? "", null, coop: true);
         Tactical.Orders = Client.Send; RefreshWaiting();
     }
 
@@ -1024,7 +1027,7 @@ public partial class CommandApp : Control
 
     public void ShowDeployment()
     {
-        if (State.RequiresDraft || Navigation.CurrentScreen != CommandScreen.Hangar) return;
+        if (State.RequiresDraft || Navigation.CurrentScreen != CommandScreen.Hangar || !Hangar.HasMechs) return;
         Navigation.Push(CommandScreen.Tactical, Hangar.DeploymentButton);
         // Simulations deploy pending loadouts; the hangar keeps them pending for the return.
         Tactical.Reputation = State.Reputation;
@@ -1076,6 +1079,48 @@ public partial class CommandApp : Control
         void Keep() { CloseDialog(); Navigation.RestoreFocus(Hangar.CancelRepairButton); }
         OpenDialog("Cancel repair?", $"Work has started. Cancelling forfeits the {HangarScreen.Money(order.Cost)} paid, and the damage stays.", Keep,
             new DialogAction("Keep repairing", Keep), new DialogAction("Cancel repair", Cancel));
+    }
+
+    /// <summary>Buying a mech asks first; once bought it joins the buyer's lance, or the reserves, and the bay shows it.</summary>
+    private void BuyMech(MechOffer offer)
+    {
+        if (Navigation.CurrentScreen != CommandScreen.Hangar || Hangar.BuyProblem is not null) return;
+        var spec = offer.Spec;
+        var lance = State.Roster!.LanceMechs(LocalSlot).Count() < ForceRoster.LanceSize ? ForceRoster.LanceName(LocalSlot) : "the reserves";
+        void Keep() { CloseDialog(); Navigation.RestoreFocus(Hangar.BuyButton); }
+        void Buy()
+        {
+            var before = State.Roster!.Mechs.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            Execute(new BuyMechCommand(offer.Id));
+            CloseDialog();
+            Hangar.Cash = State.Cash; RefreshCampaign(); UpdateQuickLaunch();
+            // A joined player's purchase reaches the hangar with the leader's next update.
+            var bought = State.Roster!.Mechs.FirstOrDefault(item => !before.Contains(item.Id));
+            if (bought is null || !Hangar.SelectMech(bought.Id)) Hangar.LeaveOffer();
+            Navigation.RestoreFocus(Hangar.BackButton);
+        }
+        OpenDialog($"Buy {spec.DisplayName}?",
+            $"Buy a new {spec.DisplayName} ({spec.Tonnage} t) for {HangarScreen.Money(offer.Price)}.\nIt joins {lance} with no pilot, its stock loadout and full ammunition.",
+            Keep, new DialogAction("Cancel", Keep), new DialogAction("Buy Mech", Buy));
+    }
+
+    /// <summary>Selling a mech always asks first, showing how its price is worked out and what else the sale does.</summary>
+    private void SellMech(string mechId)
+    {
+        if (Navigation.CurrentScreen != CommandScreen.Hangar || Hangar.SellProblem is not null
+            || State.Roster!.Mechs.SingleOrDefault(item => item.Id == mechId) is not { } mech) return;
+        var quote = MechValue.Quote(mech);
+        void Keep() { CloseDialog(); Navigation.RestoreFocus(Hangar.SellButton); }
+        void Sell()
+        {
+            Hangar.Forget(mechId);
+            Execute(new SellMechCommand(mechId));
+            CloseDialog();
+            Hangar.Cash = State.Cash; Hangar.Refresh(); RefreshCampaign(); UpdateQuickLaunch();
+            Navigation.RestoreFocus(Hangar.BackButton);
+        }
+        OpenDialog($"Sell {mech.Spec.DisplayName} for {HangarScreen.Money(quote.Price)}?", Hangar.SaleDetails(mech), Keep,
+            new DialogAction("Cancel", Keep), new DialogAction("Sell Mech", Sell));
     }
 
     private void AfterRepairChange()

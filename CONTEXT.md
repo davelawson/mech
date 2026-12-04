@@ -42,6 +42,18 @@ Spare weapons, ammunition, heat sinks and jump jets held by the mercenary force 
 **Market**:
 An inhabited system's stock of mech systems for sale, finite and shared by every player, bought from the hangar's Market tab where the DropShip is in orbit: installed directly on a BattleMech as pending purchases, or bought straight into storage.
 
+**Mech market**:
+An inhabited system's complete BattleMechs for sale, a few at a time depending on its Industrial Capacity, shared by every player and bought from the hangar's Mechs tab where the DropShip is in orbit.
+
+**Mech value**:
+A BattleMech's canon construction cost for its installed loadout: what it costs to buy, and the base of what it sells for.
+
+**Sale price**:
+What selling a BattleMech fetches: 60% of its mech value less twice the cost of a full repair, never below its scrap floor.
+
+**Scrap floor**:
+The least a BattleMech sells for, however damaged: 10% of its mech value. A wreck sells for its scrap floor.
+
 **Technological Level**:
 A star system's rating from Primitive to Star League, setting which mech systems its market can stock.
 
@@ -75,7 +87,7 @@ A 1d6 roll after a mission for a surviving MechWarrior's skill, succeeding below
 _Avoid_: experience points
 
 **Industrial Capacity**:
-A star system's rating from Backwater to Factory World, setting how many items its market holds.
+A star system's rating from Backwater to Factory World, setting how many items its market holds and how many mechs its mech market lists.
 
 **Rollover**:
 The share of a market's stock replaced over time, 5% a day, applied each time the market is viewed.

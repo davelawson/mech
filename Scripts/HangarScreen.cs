@@ -24,6 +24,12 @@ public partial class HangarScreen : Control
     public event Action? MarketViewed;
     /// <summary>Buys a number of an item from the market straight into storage.</summary>
     public event Action<string, int>? BuyToStorageRequested;
+    /// <summary>Opening the Mechs tab: the mech market is stocked, or brought up to today.</summary>
+    public event Action? MechMarketViewed;
+    /// <summary>Asks to buy the viewed mech from the mech market.</summary>
+    public event Action<MechOffer>? BuyMechRequested;
+    /// <summary>Asks to sell an owned mech.</summary>
+    public event Action<string>? SellMechRequested;
     /// <summary>Shift+right-click buys this many into storage.</summary>
     public const int BulkPurchase = 5;
     /// <summary>The campaign, for the date and repair bays; null shows repair orders without dates or queue places.</summary>
@@ -51,7 +57,7 @@ public partial class HangarScreen : Control
     /// <summary>Why the current mission cannot be launched apart from pending loadout changes, or null when it can.</summary>
     public string? QuickLaunchBlock { get => _quickLaunchBlock; set { _quickLaunchBlock = value; UpdateQuickLaunch(); } }
     private string? _quickLaunchBlock = "Accept a mission from the office phone first.";
-    public bool CanQuickLaunch => QuickLaunchBlock is null && !HasPendingChanges;
+    public bool CanQuickLaunch => QuickLaunchBlock is null && !HasPendingChanges && HasMechs;
     public Button ApplyButton { get; private set; } = null!;
     public Button ResetButton { get; private set; } = null!;
     public OptionButton PilotPicker { get; private set; } = null!;
@@ -63,6 +69,39 @@ public partial class HangarScreen : Control
     /// <summary>The lance the roster strip shows, or null for the reserves; it always holds the selected mech.</summary>
     public int? ShownLance { get; private set; }
     public OwnedMech SelectedMech => _roster.Mechs[_selected];
+    /// <summary>The selected owned mech's id, or null when the company owns none.</summary>
+    public string? SelectedMechId => HasMechs ? SelectedMech.Id : null;
+    public bool HasMechs => _roster is not null && _roster.Mechs.Count > 0;
+    /// <summary>A mech from the mech market shown read-only in the blueprint and summary instead of the selected owned mech.</summary>
+    public MechOffer? ViewedOffer { get; private set; }
+    /// <summary>Whether the blueprint and summary show something other than an owned mech: a mech for sale, or nothing when the
+    /// company owns no mechs.</summary>
+    public bool Browsing => ViewedOffer is not null || !HasMechs;
+    public const int MechsTab = 2;
+    /// <summary>The mech market where the DropShip orbits, as last viewed; null in transit, before it is viewed, or on a world with none.</summary>
+    public SystemMechMarket? OrbitMechMarket => MarketSystemId is { } system ? Campaign?.MechMarket(system) : null;
+    public VBoxContainer MechMarketList { get; private set; } = null!;
+    /// <summary>The mech market's name and how many mechs it lists, above its lines.</summary>
+    public Label MechMarketText { get; private set; } = null!;
+    /// <summary>One line per mech for sale, grouped by weight class.</summary>
+    public List<Button> MechOfferButtons { get; } = [];
+    public Button BuyButton { get; private set; } = null!;
+    public Button SellButton { get; private set; } = null!;
+    /// <summary>Why the viewed mech cannot be bought, or null when it can.</summary>
+    public string? BuyProblem => ViewedOffer is not { } offer ? "Choose a mech from the Mechs tab"
+        : OrbitMechMarket?.Offer(offer.Id) is not { } listed || listed.MechId != offer.MechId ? "Already sold"
+        : offer.Price > Cash ? "Not enough C-bills" : null;
+    /// <summary>What the selected mech would sell for now.</summary>
+    public SaleQuote SelectedSaleQuote => MechValue.Quote(SelectedMech);
+    /// <summary>Why the selected mech cannot be sold, or null when it can.</summary>
+    public string? SellProblem => !HasMechs ? "No mech selected" : !SelectedControlled ? "Another player's lance"
+        : MarketSystemId is not { } system ? "Mechs can only be sold in orbit"
+        : !SystemRatings.HasMarket(StarChart.Instance[system]) ? "No buyers on this world" : null;
+    // The summary's owned-mech controls (pilot, lance, repairs, sale), hidden while browsing.
+    private readonly List<Control> _ownedOnly = [];
+    // The mech's figures in the summary, hidden when there is nothing to show.
+    private readonly List<Control> _mechDetails = [];
+    private OwnedMech? _offerMech;
     /// <summary>The selected mech as shown: its pending loadout, when it has one.</summary>
     public OwnedMech DisplayedMech => Displayed(SelectedMech);
     public bool HasPendingChanges => _pending.Count > 0;
@@ -102,7 +141,7 @@ public partial class HangarScreen : Control
     public string? SelectedStorageShortage => !SelectedHasPendingChanges ? null : PendingStorageChange(SelectedMech.Id)
         .Where(pair => _roster.Stored(pair.Key) + pair.Value < 0).Select(pair => $"Not enough {StorageCatalog.Describe(pair.Key)!.Name} in storage")
         .FirstOrDefault();
-    public bool SelectedCanApply => SelectedHasPendingChanges && !SelectedOverTonnageLimit && SelectedAffordable && SelectedControlled && !SelectedLocked
+    public bool SelectedCanApply => !Browsing && SelectedHasPendingChanges && !SelectedOverTonnageLimit && SelectedAffordable && SelectedControlled && !SelectedLocked
         && SelectedShortage is null && SelectedStorageShortage is null;
     /// <summary>How many of an item the market holds beyond every mech's pending purchases.</summary>
     public int MarketLeft(string storageId) => (OrbitMarket?.Stock(storageId) ?? 0) - _purchases.Keys.Sum(id => Purchases(id).Count(item => item == storageId));
@@ -188,11 +227,22 @@ public partial class HangarScreen : Control
         StorageList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         StorageList.AddThemeConstantOverride("separation", 2); storage.AddChild(StorageList);
         var market = RosterUi.Scroll(StorageTabs); market.GetParent<Control>().Name = "Market";
-        StorageTabs.TabChanged += tab => { if (tab == MarketTab) MarketViewed?.Invoke(); };
+        StorageTabs.TabChanged += tab =>
+        {
+            if (tab == MarketTab) MarketViewed?.Invoke();
+            else if (tab == MechsTab) MechMarketViewed?.Invoke();
+            // Leaving the Mechs tab returns to the selected owned mech.
+            if (tab != MechsTab && ViewedOffer is not null) { ViewedOffer = null; Refresh(); }
+        };
         market.AddThemeConstantOverride("separation", 4);
         MarketText = RosterUi.Text(market, "", 12, Ui.Muted);
         MarketList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         MarketList.AddThemeConstantOverride("separation", 2); market.AddChild(MarketList);
+        var mechs = RosterUi.Scroll(StorageTabs); mechs.GetParent<Control>().Name = "Mechs";
+        mechs.AddThemeConstantOverride("separation", 4);
+        MechMarketText = RosterUi.Text(mechs, "", 12, Ui.Muted);
+        MechMarketList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        MechMarketList.AddThemeConstantOverride("separation", 4); mechs.AddChild(MechMarketList);
 
         SummaryPanel = Panel();
         var summary = RosterUi.Scroll(SummaryPanel);
@@ -231,6 +281,12 @@ public partial class HangarScreen : Control
         RepairText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         CancelRepairButton = Ui.Sound(Ui.Button(repairs, "Cancel Repair"), Cue.UiCancel);
         CancelRepairButton.Pressed += () => { if (SelectedMech.Repair is not null && SelectedControlled) CancelRepairRequested?.Invoke(SelectedMech.Id); };
+        SellButton = Ui.Button(summary, "Sell Mech");
+        SellButton.Pressed += () => { if (!Browsing && SellProblem is null) SellMechRequested?.Invoke(SelectedMech.Id); };
+        BuyButton = Ui.Sound(Ui.Button(summary, "Buy"), Cue.UiConfirm);
+        BuyButton.Pressed += () => { if (BuyProblem is null) BuyMechRequested?.Invoke(ViewedOffer!); };
+        _ownedOnly.AddRange([pilotRow, PilotPicker, actions, WarriorsButton, lanceRow, repairs, SellButton]);
+        _mechDetails.AddRange([TonnageText, _mechClass, SpeedText, ArmorBar, StructureBar, CoolingBar]);
 
         DeploymentButton = Ui.Button(this, "Simulate Deployment");
         DeploymentButton.Pressed += () => DeploymentRequested?.Invoke();
@@ -325,23 +381,29 @@ public partial class HangarScreen : Control
     public void Open(ForceRoster roster, string? marketSystemId = null, long cash = 0)
     {
         if (!ReferenceEquals(_roster, roster)) { _selected = 0; AbandonPending(); }
-        _roster = roster; MarketSystemId = marketSystemId; Cash = cash; _selected = Math.Clamp(_selected, 0, roster.Mechs.Count - 1); Board.Visible = true; Show();
+        // The mech viewed in the mech market is forgotten on leaving; the market itself may since have changed.
+        ViewedOffer = null; _offerMech = null;
+        _roster = roster; MarketSystemId = marketSystemId; Cash = cash; _selected = Math.Clamp(_selected, 0, Math.Max(0, roster.Mechs.Count - 1)); Board.Visible = true; Show();
         // Opening shows the player's own lance, or the first group with mechs when it has none.
         var shown = Enumerable.Range(0, roster.LanceCount).Select(lance => (int?)lance).Append(null)
-            .Prepend(Slot).First(lance => roster.Mechs.Any(mech => mech.Lance == lance));
-        if (roster.Mechs[_selected].Lance != shown) _selected = roster.Mechs.ToList().FindIndex(mech => mech.Lance == shown);
+            .Prepend(Slot).FirstOrDefault(lance => roster.Mechs.Any(mech => mech.Lance == lance), Slot);
+        if (HasMechs && roster.Mechs[_selected].Lance != shown) _selected = roster.Mechs.ToList().FindIndex(mech => mech.Lance == shown);
         ShownLance = shown;
         BuildRosterButtons();
-        ShowStorage(); ShowMarket(); ShowFunds();
+        ShowStorage(); ShowMarket(); ShowMechMarket(); ShowFunds();
         Select(_selected); Layout(); BackButton.CallDeferred(Control.MethodName.GrabFocus);
-        if (StorageTabs.CurrentTab == MarketTab) MarketViewed?.Invoke();
+        // A company with no mechs opens on the mech market, where it can buy one.
+        if (!HasMechs && StorageTabs.CurrentTab != MechsTab) StorageTabs.CurrentTab = MechsTab;
+        else if (StorageTabs.CurrentTab == MarketTab) MarketViewed?.Invoke();
+        else if (StorageTabs.CurrentTab == MechsTab) MechMarketViewed?.Invoke();
     }
     /// <summary>Takes a newer copy of the company, as a co-op player receives it from the leader, keeping the selection and the
     /// pending changes that still apply to it.</summary>
     public void Rebind(ForceRoster roster, string? marketSystemId, long cash)
     {
         if (_roster is null) return;
-        var selected = SelectedMech.Id;
+        var selected = SelectedMechId;
+        if (marketSystemId != MarketSystemId) { ViewedOffer = null; _offerMech = null; }
         _roster = roster; MarketSystemId = marketSystemId; Cash = cash; _previews.Clear();
         foreach (var id in _pending.Keys.ToArray())
         {
@@ -367,7 +429,7 @@ public partial class HangarScreen : Control
             button.SizeFlagsVertical = SizeFlags.ShrinkBegin;
             // Small enough for a third line, the damage notice, inside the 54-pixel button.
             button.AddThemeFontSizeOverride("font_size", RosterFontSize); button.AddThemeConstantOverride("line_spacing", -3);
-            button.Pressed += () => Select(index); RosterButtons.Add(button);
+            button.Pressed += () => SelectMech(index); RosterButtons.Add(button);
         }
     }
     private OwnedMech Displayed(OwnedMech mech)
@@ -386,7 +448,7 @@ public partial class HangarScreen : Control
     /// pending purchase taken out is simply not bought.</summary>
     public bool Remove(string itemId)
     {
-        if (!SelectedControlled || SelectedLocked) return false;
+        if (Browsing || !SelectedControlled || SelectedLocked) return false;
         var plan = SelectedPlan;
         if (plan.Installed.FirstOrDefault(item => item.Id == itemId) is { } installed) Change(plan with { Installed = plan.Installed.Remove(installed) });
         else if (Loadout.Removable(SelectedMech.Definition, itemId) && !plan.Removed.Contains(itemId)) Change(plan with { Removed = plan.Removed.Add(itemId) });
@@ -409,7 +471,7 @@ public partial class HangarScreen : Control
     /// change, within zero and the location's armor limit. Returns whether the armor changed.</summary>
     public bool ChangeArmor(MechLocation location, bool rear, int points)
     {
-        if (!SelectedControlled || SelectedLocked) return false;
+        if (Browsing || !SelectedControlled || SelectedLocked) return false;
         var shown = DisplayedMech.Spec.Locations.Single(item => item.Location == location);
         if (rear && !EquipmentRules.HasRearArmor(location)) return false;
         var limit = EquipmentRules.ArmorLimit(shown);
@@ -425,7 +487,7 @@ public partial class HangarScreen : Control
     /// <summary>Why a spare from storage, or an item bought from the market, cannot go in a location of the selected mech as shown,
     /// or null when it can.</summary>
     public string? InstallProblem(string storageId, MechLocation location, bool purchase = false) =>
-        !SelectedControlled ? "Another player's lance" : SelectedLocked ? "Under repair" : purchase ? (OrbitMarket is null ? "No market here"
+        Browsing ? "Select one of your mechs" : !SelectedControlled ? "Another player's lance" : SelectedLocked ? "Under repair" : purchase ? (OrbitMarket is null ? "No market here"
                 : MarketLeft(storageId) <= 0 ? "None left in the market" : Loadout.InstallProblem(DisplayedMech, storageId, location))
             : StorageCounts().GetValueOrDefault(storageId) <= 0 ? "None in storage" : Loadout.InstallProblem(DisplayedMech, storageId, location);
     private void Change(LoadoutPlan plan)
@@ -493,7 +555,46 @@ public partial class HangarScreen : Control
         if (_roster is null) return;
         // Salvage can add mechs to the roster while the hangar is open behind a battle.
         if (RosterButtons.Count != _roster.Mechs.Count) BuildRosterButtons();
-        ShowStorage(); ShowMarket(); ShowFunds(); Select(_selected);
+        _selected = Math.Clamp(_selected, 0, Math.Max(0, _roster.Mechs.Count - 1));
+        ShowStorage(); ShowMarket(); ShowMechMarket(); ShowFunds(); Select(_selected);
+    }
+    /// <summary>Selects an owned mech from the roster strip, leaving any mech viewed in the mech market.</summary>
+    public void SelectMech(int index)
+    {
+        ViewedOffer = null; _offerMech = null;
+        Select(index);
+    }
+    /// <summary>Shows a mech for sale read-only in the blueprint and summary, with Buy.</summary>
+    public void ViewOffer(MechOffer offer)
+    {
+        ViewedOffer = offer; _offerMech = null;
+        Refresh();
+    }
+    /// <summary>Stops showing a mech for sale, returning to the selected owned mech.</summary>
+    public void LeaveOffer() { ViewedOffer = null; _offerMech = null; Refresh(); }
+    /// <summary>Selects the owned mech with this id, leaving the mech market; false when there is none.</summary>
+    public bool SelectMech(string mechId)
+    {
+        var index = _roster.Mechs.ToList().FindIndex(mech => mech.Id == mechId);
+        if (index < 0) return false;
+        ViewedOffer = null; _offerMech = null; _selected = index;
+        Refresh();
+        return true;
+    }
+    /// <summary>Forgets a sold mech's pending loadout changes and purchases.</summary>
+    public void Forget(string mechId) { _pending.Remove(mechId); _purchases.Remove(mechId); _previews.Remove(mechId); }
+    /// <summary>The sale confirmation's text: the price worked out, then what else the sale does.</summary>
+    public string SaleDetails(OwnedMech mech)
+    {
+        var lines = new List<string>(MechValue.Quote(mech).Lines) { "" };
+        if (_roster.Pilot(mech) is { } pilot) lines.Add($"“{pilot.Spec.Callsign}” {pilot.Spec.Name} will be unassigned and stays with the company.");
+        if (mech.Repair is { } order)
+            lines.Add(order.Refit ? "The refit order is cancelled; its reserved spares return to storage."
+                : order.Started is null ? "The queued repair is cancelled at no cost; its parts return to storage."
+                : $"The repair under way is cancelled: the {Money(order.Cost)} paid is forfeited.");
+        if (_pending.ContainsKey(mech.Id)) lines.Add("Unapplied loadout changes are discarded.");
+        lines.Add("Everything installed goes with it. The sale cannot be undone.");
+        return string.Join("\n", lines);
     }
     /// <summary>Space shows or hides the location panels over the mech preview; Tab cycles the preview
     /// gait still → walking → running → standing up.</summary>
@@ -535,6 +636,7 @@ public partial class HangarScreen : Control
     /// (including empty). The preview alone changes; the owned mech and save are untouched.</summary>
     public void CycleDebugMount(bool visual)
     {
+        if (Browsing) return;
         var hardpoints = PreparedMechModels.Hardpoints(SelectedMech.Spec.Id);
         if (hardpoints.Count == 0 || Preview.Model is not { } model) return;
         var showing = _debugMount is { Visible: true };
@@ -563,6 +665,7 @@ public partial class HangarScreen : Control
         if (first < 0) { RebuildLancePicker(); return false; }
         ShownLance = lance;
         if (SelectedMech.Lance != lance) _selected = first;
+        ViewedOffer = null; _offerMech = null;
         Refresh();
         return true;
     }
@@ -582,18 +685,17 @@ public partial class HangarScreen : Control
     }
     public void Select(int index)
     {
+        if (!HasMechs) { _selected = 0; ShowBrowsing(); return; }
         // The strip follows the selected mech: selecting one in another group, or moving it to one, shows that group.
         ShownLance = _roster.Mechs[index].Lance;
         if (index != _selected) { _debugHardpoint = 0; if (_debugMount is not null) _debugMount.Visible = false; }
         // Storage counts what the selected mech's refit can use, so it changes with the selection.
         var reselected = index != _selected;
         _selected = index; if (reselected) ShowStorage();
+        if (ViewedOffer is not null) { ShowBrowsing(); return; }
+        SetBrowsing(false);
         var mech = DisplayedMech; var spec = mech.Spec; var warrior = _roster.Pilot(mech);
-        Preview.Display(mech);
-        var layout = CriticalLayout.For(spec); var mounts = MountLayout.For(spec, mech.Installed, layout);
-        var purchased = _purchases.GetValueOrDefault(SelectedMech.Id, []);
-        foreach (var (location, panel) in _locations) panel.Display(mech, layout[location], mounts[location], purchased);
-        _mechName.Text = spec.DisplayName;
+        ShowMech(mech, _purchases.GetValueOrDefault(SelectedMech.Id, []));
         TonnageText.Text = TonnageSummary(mech);
         var warningColor = mech.OverTonnageLimit ? HangarLocationPanel.Destroyed : HangarLocationPanel.Warning;
         TonnageText.AddThemeColorOverride("font_color", spec.ExtraTons == 0 ? Ui.Text : warningColor);
@@ -601,15 +703,7 @@ public partial class HangarScreen : Control
         TonnageWarningText.Text = spec.ExtraTons > 0 ? "⚠ Over Tonnage" : "⚠ Under Tonnage";
         TonnageWarningText.AddThemeColorOverride("font_color", warningColor);
         TonnageWarningText.TooltipText = TonnageDetails(mech);
-        _mechClass.Text = $"{DefinitionText.WeightClass(spec.WeightClass).ToUpperInvariant()}  ·  {spec.Role}\n{spec.Engine}";
         _mechStatus.Text = mech.Status;
-        SpeedText.Text = SpeedSummary(spec);
-        var armor = mech.Locations.Sum(item => item.Armor + item.RearArmor); var structure = mech.Locations.Sum(item => item.Structure);
-        ArmorBar.Set(armor, spec.ArmorTotal, spec.Locations.Sum(EquipmentRules.ArmorLimit), "Armor");
-        StructureBar.Set(structure, spec.StructureTotal, spec.StructureTotal, "Structure");
-        var (generated, sunk) = CoolingRates(mech);
-        CoolingBar.SetRatio(sunk / generated, CoolingText(sunk / generated),
-            $"Heat generated {Rate(generated)}/s\nHeat sunk {Rate(sunk)}/s\nEvery weapon firing as soon as it is ready, while running");
         _portrait.Texture = warrior is null ? null : Ui.LoadTexture(warrior.Spec.Artwork);
         _pilot.Text = warrior is null ? "No pilot assigned" : $"“{warrior.Spec.Callsign}”\n{warrior.Spec.Name}";
         PilotSkills.Visible = warrior is not null; if (warrior is not null) PilotSkills.Show(warrior.Spec, warrior.Progress);
@@ -633,7 +727,7 @@ public partial class HangarScreen : Control
         LanceButton.TooltipText = !_roster.Controls(Slot, SelectedMech) ? "Another player's lance" : SelectedMech.Lance is null && lanceFull
             ? $"A lance holds at most {ForceRoster.LanceSize} BattleMechs" : SelectedMech.Lance is null ? "Only lance mechs deploy" : "Reserve mechs do not deploy";
         var pending = SelectedHasPendingChanges; var applicable = SelectedCanApply;
-        ResetButton.Disabled = !pending; ApplyButton.Disabled = !applicable; UpdateQuickLaunch(); UpdateRepair();
+        ResetButton.Disabled = !pending; ApplyButton.Disabled = !applicable; UpdateQuickLaunch(); UpdateRepair(); UpdateSale();
         ResetButton.FocusMode = pending ? FocusModeEnum.All : FocusModeEnum.None;
         ApplyButton.FocusMode = applicable ? FocusModeEnum.All : FocusModeEnum.None;
         var bought = SelectedPurchases.Count; var cost = SelectedPurchaseCost;
@@ -646,6 +740,78 @@ public partial class HangarScreen : Control
         if (applicable) ApplyButton.AddThemeStyleboxOverride("normal", Ui.Box(new Color("344431"), Ui.Gold));
         else ApplyButton.RemoveThemeStyleboxOverride("normal");
         RebuildLancePicker();
+        UpdateRosterButtons(index);
+    }
+    /// <summary>Shows a mech in the blueprint, location panels and the summary's figures.</summary>
+    private void ShowMech(OwnedMech mech, ImmutableHashSet<string> purchased)
+    {
+        var spec = mech.Spec;
+        Preview.Visible = _boardContent.Visible = true;
+        foreach (var control in _mechDetails) control.Visible = true;
+        Preview.Display(mech);
+        var layout = CriticalLayout.For(spec); var mounts = MountLayout.For(spec, mech.Installed, layout);
+        foreach (var (location, panel) in _locations) { panel.ReadOnly = Browsing; panel.Display(mech, layout[location], mounts[location], purchased); }
+        _mechName.Text = spec.DisplayName;
+        _mechClass.Text = $"{DefinitionText.WeightClass(spec.WeightClass).ToUpperInvariant()}  ·  {spec.Role}\n{spec.Engine}";
+        SpeedText.Text = SpeedSummary(spec);
+        var armor = mech.Locations.Sum(item => item.Armor + item.RearArmor); var structure = mech.Locations.Sum(item => item.Structure);
+        ArmorBar.Set(armor, spec.ArmorTotal, spec.Locations.Sum(EquipmentRules.ArmorLimit), "Armor");
+        StructureBar.Set(structure, spec.StructureTotal, spec.StructureTotal, "Structure");
+        var (generated, sunk) = CoolingRates(mech);
+        CoolingBar.SetRatio(sunk / generated, CoolingText(sunk / generated),
+            $"Heat generated {Rate(generated)}/s\nHeat sunk {Rate(sunk)}/s\nEvery weapon firing as soon as it is ready, while running");
+    }
+    private void SetBrowsing(bool browsing)
+    {
+        foreach (var control in _ownedOnly) control.Visible = !browsing;
+        BuyButton.Visible = browsing && ViewedOffer is not null;
+    }
+    /// <summary>The mech viewed in the mech market, read-only, with Buy; or, for a company with no mechs and nothing viewed, an empty bay.</summary>
+    private void ShowBrowsing()
+    {
+        SetBrowsing(true);
+        TonnageWarningText.Visible = false;
+        ResetButton.Disabled = ApplyButton.Disabled = true;
+        ResetButton.FocusMode = ApplyButton.FocusMode = FocusModeEnum.None;
+        ApplyButton.RemoveThemeStyleboxOverride("normal");
+        ApplyButton.TooltipText = "";
+        if (ViewedOffer is { } offer)
+        {
+            _offerMech ??= ForceRoster.Create("For sale", [offer.Spec], []).Mechs[0];
+            ShowMech(_offerMech, []);
+            TonnageText.Text = TonnageSummary(_offerMech);
+            TonnageText.AddThemeColorOverride("font_color", Ui.Text);
+            _mechStatus.Text = $"For sale · new · {Money(offer.Price)}";
+            var problem = BuyProblem;
+            BuyButton.Text = $"Buy · {Money(offer.Price)}";
+            BuyButton.Disabled = problem is not null;
+            BuyButton.FocusMode = problem is null ? FocusModeEnum.All : FocusModeEnum.None;
+            BuyButton.TooltipText = problem ?? (HasMechs && _roster.LanceMechs(Slot).Count() >= ForceRoster.LanceSize
+                ? "Joins the reserves with no pilot" : $"Joins {ForceRoster.LanceName(Slot)} with no pilot");
+        }
+        else
+        {
+            Preview.Visible = _boardContent.Visible = false;
+            foreach (var control in _mechDetails) control.Visible = false;
+            _mechName.Text = "No BattleMechs";
+            _mechStatus.Text = "Buy one from the Mechs tab";
+        }
+        UpdateQuickLaunch();
+        if (_roster is null) return;
+        RebuildLancePicker();
+        UpdateRosterButtons(null);
+    }
+    private void UpdateSale()
+    {
+        var problem = SellProblem;
+        SellButton.Text = $"Sell Mech · {Money(SelectedSaleQuote.Price)}";
+        SellButton.Disabled = problem is not null;
+        SellButton.FocusMode = problem is null ? FocusModeEnum.All : FocusModeEnum.None;
+        SellButton.TooltipText = problem ?? $"Sells for {Money(SelectedSaleQuote.Price)}";
+    }
+    /// <summary>The roster strip: the shown group's mechs, the selected one (none while browsing) filled green.</summary>
+    private void UpdateRosterButtons(int? index)
+    {
         for (var i = 0; i < RosterButtons.Count; i++)
         {
             var owned = _roster.Mechs[i]; var design = owned.Definition; var damage = RosterNotice(owned);
@@ -720,6 +886,35 @@ public partial class HangarScreen : Control
         FundsText.AddThemeColorOverride("font_color", FundsInsufficient ? FundsShort : FundsCovered);
         FundsPanel.TooltipText = FundsTooltip;
     }
+    private void ShowMechMarket()
+    {
+        if (MechMarketList is null) return;
+        RosterUi.Clear(MechMarketList); MechOfferButtons.Clear();
+        if (MarketSystemId is not { } system) { MechMarketText.Text = ""; RosterUi.Text(MechMarketList, "No mech market while in transit", 12, Ui.Muted); return; }
+        var star = StarChart.Instance[system];
+        if (!SystemRatings.HasMarket(star)) { MechMarketText.Text = ""; RosterUi.Text(MechMarketList, "No mech market on this world", 12, Ui.Muted); return; }
+        if (OrbitMechMarket is not { } market) { MechMarketText.Text = $"{star.Name} mech market"; RosterUi.Text(MechMarketList, "Opening the market…", 12, Ui.Muted); return; }
+        var count = market.Mechs.Count;
+        MechMarketText.Text = $"{star.Name} mech market · {count} {(count == 1 ? "mech" : "mechs")}\n{SystemRatings.Name(market.Capacity)}";
+        if (count == 0) RosterUi.Text(MechMarketList, market.Maximum == 0 ? "No mechs are sold on this world" : "No mechs for sale", 12, Ui.Muted);
+        foreach (var group in market.Mechs.GroupBy(offer => offer.Spec.WeightClass).OrderBy(group => group.Key))
+        {
+            var heading = RosterUi.Text(MechMarketList, DefinitionText.WeightClass(group.Key).ToUpperInvariant(), 11, Ui.Gold);
+            heading.CustomMinimumSize = new Vector2(0, 22); heading.VerticalAlignment = VerticalAlignment.Bottom;
+            foreach (var offer in group.OrderBy(offer => offer.Spec.Tonnage).ThenBy(offer => offer.Spec.DisplayName, StringComparer.Ordinal).ThenBy(offer => offer.Id, StringComparer.Ordinal))
+            {
+                var spec = offer.Spec;
+                var button = Ui.Button(MechMarketList, $"{spec.DisplayName} · {spec.Tonnage} t\n{Money(offer.Price)}");
+                button.Name = $"Offer {offer.Id}"; button.Alignment = HorizontalAlignment.Left;
+                button.AddThemeFontSizeOverride("font_size", RosterFontSize);
+                button.TooltipText = $"{DefinitionText.WeightClass(spec.WeightClass)} · {spec.Role}\n{CombatRules.MovementSummary(spec, "  ·  ")}\nClick to view it in the bay";
+                var viewed = ViewedOffer?.Id == offer.Id;
+                button.AddThemeStyleboxOverride("normal", RosterBox(viewed ? new Color("344431") : Ui.Panel, viewed ? Ui.Gold : Ui.Line, 1));
+                button.Pressed += () => ViewOffer(offer);
+                MechOfferButtons.Add(button);
+            }
+        }
+    }
     private void ShowMarket()
     {
         RosterUi.Clear(MarketList);
@@ -750,7 +945,10 @@ public partial class HangarScreen : Control
     {
         if (QuickLaunchButton is null) return;
         QuickLaunchButton.Disabled = !CanQuickLaunch;
-        QuickLaunchButton.TooltipText = QuickLaunchBlock ?? (HasPendingChanges ? "Apply or reset loadout changes first." : "Deploy to the current mission.");
+        QuickLaunchButton.TooltipText = !HasMechs ? "The company has no BattleMechs." : QuickLaunchBlock
+            ?? (HasPendingChanges ? "Apply or reset loadout changes first." : "Deploy to the current mission.");
+        DeploymentButton.Disabled = !HasMechs;
+        DeploymentButton.TooltipText = HasMechs ? "" : "The company has no BattleMechs.";
     }
     private void UpdateAssignmentAction()
     {

@@ -1021,4 +1021,90 @@ public partial class SmokeTests
         hangar.Select(1); hangar.Select(0);
         Check(hangar.Preview.MountOverride is null && hangar.Preview.Model!.Mounts.Stock, "selecting another mech clears the debug preview");
     }
+
+    /// <summary>The Mechs tab: the mech market's lines, viewing a mech for sale read-only, buying it, selling a mech with its
+    /// confirmation, no market in transit, and a company with no mechs.</summary>
+    private async Task TestHangarMechs()
+    {
+        var hangar = _app.Hangar; var state = _app.State; var roster = state.Roster!; var home = state.Travel.OrbitSystemId;
+        GetWindow().Size = new Vector2I(1440, 900); await Frames();
+        if (_app.Navigation.CurrentScreen != CommandScreen.Hangar) { _app.ShowHangar(); await Frames(); }
+        Check(hangar.StorageTabs.GetTabTitle(HangarScreen.MechsTab) == "Mechs", "the left column has a Mechs tab");
+        hangar.StorageTabs.CurrentTab = HangarScreen.MechsTab; await Frames();
+        var name = StarChart.Instance[home].Name;
+        Check(state.OrbitMechMarket is { Mechs.Count: >= 1 and <= 2 } stocked
+            && hangar.MechMarketText.Text == $"{name} mech market · {stocked.Mechs.Count} {(stocked.Mechs.Count == 1 ? "mech" : "mechs")}\nDeveloping",
+            "opening the Mechs tab stocks the mech market and names it");
+        state.PlaceMechMarket(new(home, state.Date, [new("offer-1", "locust"), new("offer-2", "atlas")], 3)); hangar.Refresh(); await Frames();
+        var headings = hangar.MechMarketList.GetChildren().OfType<Label>().Select(label => label.Text).ToArray();
+        Check(hangar.MechOfferButtons.Count == 2 && hangar.MechOfferButtons[0].Text == "Locust LCT-1V · 20 t\n1,512,400 C-bills"
+            && hangar.MechOfferButtons[1].Text == "Atlas AS7-D · 100 t\n9,626,000 C-bills" && headings.SequenceEqual(["LIGHT", "ASSAULT"]),
+            "the Mechs tab lists each mech under its weight class with its tonnage and price");
+
+        var owned = hangar.SelectedMech;
+        await Click(hangar.MechOfferButtons[1]);
+        Check(hangar.ViewedOffer?.MechId == "atlas" && hangar.Browsing && hangar.Preview.Visible && !hangar.PilotPicker.Visible && !hangar.SellButton.Visible
+            && !hangar.RepairAllButton.IsVisibleInTree() && hangar.BuyButton.Visible && hangar.BuyButton.Text == "Buy · 9,626,000 C-bills"
+            && hangar.BuyButton.Disabled && hangar.BuyButton.TooltipText == "Not enough C-bills" && hangar.ApplyButton.Disabled
+            && hangar.LocationPanels.Values.All(panel => panel.ReadOnly) && hangar.TonnageText.Text == "100 / 100 t",
+            "a mech for sale shows read-only in the bay, with Buy disabled when the company cannot afford it");
+        Check(!hangar.ChangeArmor(MechLocation.CenterTorso, false, 1) && hangar.InstallProblem(StorageCatalog.HeatSinkId(HeatSinkKind.Single), MechLocation.CenterTorso) is not null,
+            "a mech for sale cannot be changed");
+        await Capture("hangar-mech-market");
+        await Click(hangar.MechOfferButtons[0]);
+        var lanceFull = roster.LanceMechs(Campaign.LeaderSlot).Count() >= ForceRoster.LanceSize;
+        Check(hangar.ViewedOffer?.MechId == "locust" && !hangar.BuyButton.Disabled
+            && hangar.BuyButton.TooltipText == (lanceFull ? "Joins the reserves with no pilot" : "Joins Lance 1 with no pilot"), "an affordable mech can be bought");
+        var cash = state.Cash;
+        await Click(hangar.BuyButton);
+        Check(_app.Dialog.Visible && _app.Dialog.Body.StartsWith("Buy a new Locust LCT-1V (20 t) for 1,512,400 C-bills.", StringComparison.Ordinal), "buying asks first");
+        await Click(DialogButton("Buy Mech"));
+        var bought = roster.Mechs.Last();
+        Check(bought.Definition.Id == "locust" && state.Cash == cash - 1_512_400 && hangar.Cash == state.Cash && hangar.SelectedMech == bought && !hangar.Browsing
+            && hangar.MechOfferButtons.Count == 1 && bought.WarriorId is null && (lanceFull ? bought.Lance is null : bought.Lance == 0),
+            "buying pays at once and the bay shows the new mech, unpiloted");
+
+        await Click(hangar.MechOfferButtons[0]); hangar.StorageTabs.CurrentTab = 0; await Frames();
+        Check(!hangar.Browsing && hangar.SelectedMech == bought && hangar.SellButton.Visible, "leaving the Mechs tab returns to the selected mech");
+        hangar.StorageTabs.CurrentTab = HangarScreen.MechsTab; await Frames();
+        await Click(hangar.MechOfferButtons[0]);
+        state.OrbitMechMarket!.Sell("offer-2"); hangar.Refresh(); await Frames();
+        Check(hangar.BuyButton.Disabled && hangar.BuyButton.TooltipText == "Already sold", "a mech someone else bought first cannot be bought");
+
+        Check(hangar.SelectMech(bought.Id), "the bought mech can be selected again");
+        await Frames();
+        var quote = MechValue.Quote(bought);
+        Check(hangar.SellButton.Visible && !hangar.SellButton.Disabled && hangar.SellButton.Text == $"Sell Mech · {HangarScreen.Money(quote.Price)}"
+            && hangar.SellButton.TooltipText == $"Sells for {HangarScreen.Money(quote.Price)}", "Sell Mech shows the price, and its tooltip just the price");
+        bought.ApplyBattle([.. bought.Locations.Select(item => item with { Armor = item.Armor / 2 })], [.. bought.Equipment]); hangar.Refresh(); await Frames();
+        quote = MechValue.Quote(bought);
+        await Click(hangar.SellButton);
+        Check(_app.Dialog.Visible && _app.Dialog.Body.StartsWith(string.Join("\n", quote.Lines), StringComparison.Ordinal)
+            && _app.Dialog.Body.Contains("After Repair All: ") && _app.Dialog.Body.EndsWith("The sale cannot be undone.", StringComparison.Ordinal),
+            "selling asks first, with the price worked out");
+        await Click(DialogButton("Cancel"));
+        Check(roster.Mechs.Contains(bought), "cancelling keeps the mech");
+        cash = state.Cash; var count = roster.Mechs.Count;
+        await Click(hangar.SellButton); await Click(DialogButton("Sell Mech"));
+        Check(!roster.Mechs.Contains(bought) && roster.Mechs.Count == count - 1 && state.Cash == cash + quote.Price && hangar.Cash == state.Cash
+            && hangar.RosterButtons.Count == roster.Mechs.Count && hangar.HasMechs, "selling pays the quoted price and the mech leaves the bay");
+
+        hangar.Open(roster, null, state.Cash); await Frames();
+        Check(hangar.SellButton.Disabled && hangar.SellButton.TooltipText == "Mechs can only be sold in orbit"
+            && hangar.MechMarketList.GetChildren().OfType<Label>().Any(label => label.Text == "No mech market while in transit"), "there is no mech market or sale in transit");
+
+        // A company with no mechs opens on the mech market and can still buy one.
+        var empty = ForceRoster.Restore(roster.Snapshot() with { Mechs = [] }, state.Date);
+        hangar.StorageTabs.CurrentTab = 0;
+        hangar.Open(empty, home, state.Cash); await Frames();
+        Check(!hangar.HasMechs && hangar.Browsing && hangar.StorageTabs.CurrentTab == HangarScreen.MechsTab && !hangar.Preview.Visible
+            && hangar.SummaryPanel.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text == "No BattleMechs")
+            && hangar.QuickLaunchButton.Disabled && hangar.DeploymentButton.Disabled && hangar.RosterButtons.Count == 0,
+            "a company with no mechs shows an empty bay and opens on the Mechs tab");
+        state.PlaceMechMarket(new(home, state.Date, [new("offer-3", "locust")], 4)); hangar.Refresh(); await Frames();
+        await Click(hangar.MechOfferButtons[0]);
+        Check(hangar.Browsing && hangar.Preview.Visible && !hangar.BuyButton.Disabled && hangar.BuyButton.TooltipText == "Joins Lance 1 with no pilot",
+            "a company with no mechs can view and buy one");
+        hangar.Open(roster, home, state.Cash); hangar.StorageTabs.CurrentTab = 0; await Frames();
+    }
 }

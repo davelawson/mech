@@ -28,7 +28,7 @@ public sealed record CampaignSnapshot(int Version, DateOnly Date, long Cash, lon
     long DeferredDebt, DateOnly NextQuarter, bool Bankrupt, CampaignEvent[] Events, RosterSnapshot? Roster = null, MissionSnapshot? Missions = null,
     TravelSnapshot? Travel = null, int AccruedTransitDays = 0, int BilledTransitDays = 0, ReputationSnapshot? Reputation = null,
     string[]? PlayerNames = null, MarketSnapshot[]? Markets = null, ulong? MarketSeed = null, long BilledSalaries = 0,
-    RecruitmentSnapshot? Recruitment = null);
+    RecruitmentSnapshot? Recruitment = null, MechMarketSnapshot[]? MechMarkets = null);
 
 /// <summary>Campaign time and obligations, independent of the scene tree and animation.</summary>
 public sealed class Campaign
@@ -63,6 +63,8 @@ public sealed class Campaign
 
     /// <summary>Markets viewed so far, by system.</summary>
     private readonly Dictionary<string, SystemMarket> _markets = new(StringComparer.Ordinal);
+    /// <summary>Mech markets viewed so far, by system.</summary>
+    private readonly Dictionary<string, SystemMechMarket> _mechMarkets = new(StringComparer.Ordinal);
     /// <summary>Seeds market stock, so the same campaign stocks the same way.</summary>
     public ulong MarketSeed { get; private set; }
 
@@ -326,10 +328,10 @@ public sealed class Campaign
         if (_markets.TryGetValue(system.Id, out var market)) market.Refresh(Date, random);
         else _markets[system.Id] = SystemMarket.Generate(system, Date, random);
     }
-    private Random MarketRandom(string systemId)
+    private Random MarketRandom(string systemId, ulong salt = 0)
     {
         // FNV-1a keeps the seed stable across runs, unlike string.GetHashCode.
-        var hash = 14695981039346656037UL ^ MarketSeed ^ (ulong)Date.DayNumber * 1099511628211UL;
+        var hash = 14695981039346656037UL ^ MarketSeed ^ salt ^ (ulong)Date.DayNumber * 1099511628211UL;
         foreach (var c in systemId) hash = (hash ^ c) * 1099511628211UL;
         return new Random((int)(hash ^ hash >> 32));
     }
@@ -348,6 +350,68 @@ public sealed class Campaign
         market.Sell([.. Enumerable.Repeat(storageId, count)]);
         roster.Store(storageId, count);
         Cash -= cost;
+    }
+
+    /// <summary>The mech market of a system, as last viewed; null when it has never been viewed or the world has none.</summary>
+    public SystemMechMarket? MechMarket(string systemId) => _mechMarkets.GetValueOrDefault(systemId);
+    /// <summary>The mech market where the DropShip is in orbit, as last viewed; null in transit, before it is first viewed, or on a world with none.</summary>
+    public SystemMechMarket? OrbitMechMarket => Travel.InOrbit ? MechMarket(Travel.OrbitSystemId) : null;
+
+    /// <summary>A player viewing the mech market where the DropShip orbits: stocks it on its first view, and otherwise brings it up to today.</summary>
+    public void ViewMechMarket()
+    {
+        if (!Travel.InOrbit || !StarChart.Instance.Contains(Travel.OrbitSystemId)) return;
+        var system = StarChart.Instance[Travel.OrbitSystemId];
+        if (!SystemRatings.HasMarket(system)) return;
+        // A different stream from the equipment market's, so viewing one never changes the other.
+        var random = MarketRandom(system.Id, 0x4D45_4348_4D4B_5400UL);
+        if (_mechMarkets.TryGetValue(system.Id, out var market)) market.Refresh(Date, random);
+        else _mechMarkets[system.Id] = SystemMechMarket.Generate(system, Date, random);
+    }
+
+    /// <summary>Replaces a mech market's stock with a saved one, as a test fixture.</summary>
+    internal void PlaceMechMarket(MechMarketSnapshot save) => _mechMarkets[save.SystemId] = SystemMechMarket.Restore(save, StarChart.Instance, Date);
+
+    /// <summary>Why a player slot cannot buy a listed mech now, or null when it can.</summary>
+    public string? BuyMechProblem(string offerId) =>
+        Roster is null ? "No company has been established."
+        : OrbitMechMarket is not { } market ? "There is no mech market here."
+        : market.Offer(offerId) is not { } offer ? "Already sold"
+        : offer.Price > Cash ? "Not enough C-bills" : null;
+
+    /// <summary>Buys a mech listed where the DropShip orbits, paying its full value at once. It joins the buyer's lance, or the
+    /// reserves when that lance is full, new and with no pilot. Returns the new mech.</summary>
+    public OwnedMech BuyMech(string offerId, int slot = LeaderSlot)
+    {
+        var roster = RequireRoster();
+        if (BuyMechProblem(offerId) is { } problem) throw new InvalidOperationException(problem.EndsWith('.') ? problem : problem + ".");
+        var offer = OrbitMechMarket!.Sell(offerId);
+        Cash -= offer.Price;
+        return roster.AddBoughtMech(offer.Spec, roster.LanceMechs(slot).Count() < ForceRoster.LanceSize ? slot : null);
+    }
+
+    /// <summary>Why a mech cannot be sold now, or null when it can: sales need a buyer, so the DropShip must orbit an inhabited world.</summary>
+    public string? SellMechProblem(string mechId) =>
+        Roster is null ? "No company has been established."
+        : Roster.Mechs.All(item => item.Id != mechId) ? "Unknown owned BattleMech."
+        : !Travel.InOrbit ? "Mechs can only be sold in orbit"
+        : !StarChart.Instance.Contains(Travel.OrbitSystemId) || !SystemRatings.HasMarket(StarChart.Instance[Travel.OrbitSystemId]) ? "No buyers on this world" : null;
+
+    /// <summary>Sells a mech with everything installed on it, at its <see cref="MechValue.Quote">quoted</see> price. Its repair or
+    /// refit order is cancelled as Cancel Repair would (a started repair's payment is forfeited) and its MechWarrior is unassigned.
+    /// Returns what it fetched.</summary>
+    public long SellMech(string mechId)
+    {
+        var roster = RequireRoster();
+        if (SellMechProblem(mechId) is { } problem) throw new InvalidOperationException(problem.EndsWith('.') ? problem : problem + ".");
+        var mech = roster.Mechs.Single(item => item.Id == mechId);
+        var price = MechValue.Quote(mech).Price;
+        if (mech.Repair is not null) CancelRepair(mechId);
+        roster.RemoveMech(mechId);
+        Cash += price;
+        // A queued repair the company could not afford may now start.
+        StartRepairs();
+        return price;
     }
 
     /// <summary>Every system's hiring list.</summary>
@@ -619,7 +683,8 @@ public sealed class Campaign
 
     public CampaignSnapshot Snapshot() => new(SaveVersion, Date, Cash, PaymentDue, DeferredDebt, NextQuarter, Bankrupt, _events.ToArray(), Roster?.Snapshot(), Missions.Snapshot(), Travel.Snapshot(), AccruedTransitDays, BilledTransitDays, Reputation.Snapshot(), PlayerNames?.ToArray(),
         _markets.Count == 0 ? null : [.. _markets.Values.OrderBy(item => item.SystemId, StringComparer.Ordinal).Select(item => item.Snapshot())], MarketSeed,
-        BilledSalaries, Recruits.Snapshot());
+        BilledSalaries, Recruits.Snapshot(),
+        _mechMarkets.Count == 0 ? null : [.. _mechMarkets.Values.OrderBy(item => item.SystemId, StringComparer.Ordinal).Select(item => item.Snapshot())]);
 
     public static Campaign Restore(CampaignSnapshot save)
     {
@@ -671,6 +736,11 @@ public sealed class Campaign
         {
             var market = SystemMarket.Restore(saved, StarChart.Instance, date);
             if (!campaign._markets.TryAdd(market.SystemId, market)) throw new ArgumentException("The campaign save contains an invalid market.");
+        }
+        foreach (var saved in save.MechMarkets ?? [])
+        {
+            var market = SystemMechMarket.Restore(saved, StarChart.Instance, date);
+            if (!campaign._mechMarkets.TryAdd(market.SystemId, market)) throw new ArgumentException("The campaign save contains an invalid mech market.");
         }
         campaign.Recruits = Recruitment.Restore(save.Recruitment, StarChart.Instance, date, campaign.Roster);
         foreach (var item in save.Events)

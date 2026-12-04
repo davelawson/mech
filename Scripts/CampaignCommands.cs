@@ -24,6 +24,9 @@ namespace Mech;
 [JsonDerivedType(typeof(CancelRepairCommand), "cancel-repair")]
 [JsonDerivedType(typeof(ViewMarketCommand), "view-market")]
 [JsonDerivedType(typeof(BuyToStorageCommand), "buy-to-storage")]
+[JsonDerivedType(typeof(ViewMechMarketCommand), "view-mech-market")]
+[JsonDerivedType(typeof(BuyMechCommand), "buy-mech")]
+[JsonDerivedType(typeof(SellMechCommand), "sell-mech")]
 [JsonDerivedType(typeof(ViewRecruitsCommand), "view-recruits")]
 [JsonDerivedType(typeof(RecruitWarriorCommand), "recruit-warrior")]
 [JsonDerivedType(typeof(DismissWarriorCommand), "dismiss-warrior")]
@@ -180,6 +183,29 @@ public sealed record ViewMarketCommand : CampaignCommand
 public sealed record BuyToStorageCommand(string StorageId, int Count) : CampaignCommand
 {
     internal override object? Run(Campaign campaign, int slot) { campaign.BuyToStorage(StorageId, Count); return null; }
+}
+
+/// <summary>A player opening the hangar's Mechs tab: the leader stocks the mech market where the DropShip orbits, or brings it up to today.</summary>
+public sealed record ViewMechMarketCommand : CampaignCommand
+{
+    internal override object? Run(Campaign campaign, int slot) { campaign.ViewMechMarket(); return null; }
+}
+
+/// <summary>Buys a mech listed where the DropShip orbits into the sender's lance, or the reserves when it is full, paid at once.</summary>
+public sealed record BuyMechCommand(string OfferId) : CampaignCommand
+{
+    internal override object? Run(Campaign campaign, int slot) { campaign.BuyMech(OfferId, slot); return null; }
+}
+
+/// <summary>Sells a mech the sender controls, with everything installed on it.</summary>
+public sealed record SellMechCommand(string MechId) : CampaignCommand
+{
+    internal override object? Run(Campaign campaign, int slot)
+    {
+        Campaign.RequireControl(campaign.RequireRoster(), slot, MechId);
+        campaign.SellMech(MechId);
+        return null;
+    }
 }
 
 /// <summary>A player opening the personnel files: the hiring list where the DropShip orbits is brought up to today.</summary>

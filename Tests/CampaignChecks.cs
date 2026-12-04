@@ -98,6 +98,9 @@ internal static class CampaignChecks
         TestRepairs(check);
         TestRefits(check);
         TestMarkets(check);
+        TestMechValues(check);
+        TestMechMarkets(check);
+        TestMechSales(check);
         TestRecruitment(check);
     }
 
@@ -285,6 +288,156 @@ internal static class CampaignChecks
         check(sold.OrbitMarket.Count == 3, "an emptied market refills at the daily rate");
         var coop = TwoPlayerCompany(); coop.Execute(new ViewMarketCommand(), 1);
         check(coop.OrbitMarket is not null, "any player viewing the market stocks it");
+    }
+
+    private static void TestMechValues(Action<bool, string> check)
+    {
+        check(MechValue.Value(DraftCatalog.Mech("atlas")) == 9_626_000 && MechValue.Value(DraftCatalog.Mech("locust")) == 1_512_400,
+            "a stock mech's value is its canon construction cost: Atlas AS7-D 9,626,000 and Locust LCT-1V 1,512,400 C-bills");
+        check(DraftCatalog.AllMechs.All(mech => MechValue.Value(mech) > 1_000_000), "every catalog mech has a value");
+        var campaign = NewCompany(); var mech = campaign.Roster!.Mechs[0]; var weapon = mech.Spec.Weapons[0];
+        var stripped = mech.WithLoadout(LoadoutPlan.Removing([weapon.Id]));
+        var expected = EquipmentMarket.Price(StorageCatalog.WeaponId(weapon.Kind)) * (1 + mech.Spec.Tonnage / 100d);
+        check(Math.Abs(MechValue.Value(mech) - MechValue.Value(stripped) - expected) <= 1, "a refit changes the value by what it adds or takes out");
+
+        var intact = MechValue.Quote(mech);
+        check(intact.Price == Math.Round(intact.Value * .6) && intact.Repairs == 0 && intact.Repaired == intact.Price
+            && intact.Lines.Single() == $"Value {intact.Value:N0} × 60% = {intact.Price:N0}", "an intact mech sells for 60% of its value");
+        mech.ApplyBattle([.. mech.Locations.Select(item => item with { Armor = item.Armor / 2 })], [.. mech.Equipment]);
+        var worn = MechValue.Quote(mech);
+        check(worn.Repairs == Insurance.RepairValue(mech) && worn.Repairs > 0 && worn.Price == intact.Price - 2 * worn.Repairs && worn.Repaired == intact.Price
+            && worn.Lines.SequenceEqual([intact.Lines[0], $"Repairs {worn.Repairs:N0} × 2 = −{2 * worn.Repairs:N0}", $"After Repair All: {intact.Price:N0}"]),
+            "a damaged mech sells for its intact price less twice the cost of a full repair, so repairing first pays");
+        Damage(mech, structure: 10_000, destroyed: mech.Equipment.Count);
+        var wreck = MechValue.Quote(mech);
+        check(wreck.Price == Math.Round(wreck.Value * .1) && wreck.AtFloor && wreck.Lines.Contains($"Scrap floor {wreck.Floor:N0} (10% of value)"),
+            "a wreck sells for its scrap floor of 10% of its value");
+    }
+
+    private static void TestMechMarkets(Action<bool, string> check)
+    {
+        StarSystem Named(string name) => StarChart.Instance.Systems.Single(item => item.Name == name);
+        var ranges = Enum.GetValues<IndustrialCapacity>().Select(capacity => (MarketTuning.MechMinimum(capacity), MarketTuning.MechMaximum(capacity))).ToArray();
+        check(ranges.SequenceEqual([(0, 0), (1, 2), (1, 4), (2, 6), (3, 10)]), "mech counts range from 50% (rounded up) to 200% of each capacity's base");
+        check(MarketTuning.MechDailyArrival(IndustrialCapacity.FactoryWorld) == .25 && MarketTuning.MechDailyArrival(IndustrialCapacity.Backwater) == 0,
+            "a mech arrives each day with 5% times the base");
+        var counts = Enumerable.Range(0, 200).Select(seed => SystemMechMarket.Generate(Named("New Avalon"), Campaign.StartDate, new Random(seed))).ToArray();
+        check(counts.All(market => market.Mechs.Count is >= 3 and <= 10) && counts.Select(market => market.Mechs.Count).Distinct().Count() == 8
+            && counts.SelectMany(market => market.Mechs).Select(offer => offer.MechId).Distinct().Count() == DraftCatalog.AllMechs.Length,
+            "a newly stocked market holds a count drawn from its range, drawn from the whole catalog");
+        var backwater = StarChart.Instance.Systems.First(item => SystemRatings.Capacity(item) == IndustrialCapacity.Backwater);
+        check(SystemMechMarket.Generate(backwater, Campaign.StartDate, new Random(1)).Mechs.Count == 0, "a Backwater world sells no mechs");
+
+        // A factory world viewed daily for 120 days stays within its range and its line-up churns.
+        var factory = InOrbitAt(NewCompany(11), Named("New Avalon").Id);
+        check(factory.MechMarket(Named("New Avalon").Id) is null && factory.OrbitMechMarket is null, "a mech market is not stocked before it is viewed");
+        factory.ViewMechMarket();
+        var market = factory.OrbitMechMarket!; var first = market.Mechs.Select(offer => offer.Id).ToHashSet();
+        var seen = new List<int>();
+        // Quarterly bills are paid as they fall due, so time keeps moving.
+        static void Day(Campaign campaign) { if (campaign.PaymentPending) campaign.PayNow(); campaign.AdvanceOneDay(); if (campaign.PaymentPending) campaign.PayNow(); }
+        for (var day = 0; day < 120; day++) { Day(factory); factory.ViewMechMarket(); seen.Add(market.Mechs.Count); }
+        check(seen.All(count => count is >= 3 and <= 10) && seen.Distinct().Count() >= 3 && market.Mechs.All(offer => !first.Contains(offer.Id)) && market.Refreshed == factory.Date,
+            "day by day, the count wanders within its range and the mechs listed change");
+        var same = market.Mechs.ToArray(); factory.ViewMechMarket();
+        check(market.Mechs.SequenceEqual(same), "viewing again on the same day changes nothing");
+        var twin = Campaign.Restore(factory.Snapshot() with { MechMarkets = null }); twin.ViewMechMarket();
+        check(System.Text.Json.JsonSerializer.Serialize(twin.OrbitMechMarket!.Mechs) == System.Text.Json.JsonSerializer.Serialize(
+            Campaign.Restore(factory.Snapshot() with { MechMarkets = null }).Also(item => item.ViewMechMarket()).OrbitMechMarket!.Mechs),
+            "the same campaign stocks its mech markets the same way");
+        var equipment = Campaign.Restore(factory.Snapshot() with { Markets = null }); equipment.ViewMarket();
+        var both = Campaign.Restore(factory.Snapshot() with { Markets = null, MechMarkets = null }); both.ViewMechMarket(); both.ViewMarket();
+        check(System.Text.Json.JsonSerializer.Serialize(equipment.OrbitMarket!.Items) == System.Text.Json.JsonSerializer.Serialize(both.OrbitMarket!.Items),
+            "viewing the mech market leaves the equipment market's stock alone");
+        var saved = Campaign.Restore(factory.Snapshot());
+        check(System.Text.Json.JsonSerializer.Serialize(saved.OrbitMechMarket!.Snapshot()) == System.Text.Json.JsonSerializer.Serialize(market.Snapshot()),
+            "mech markets survive a save");
+        var system = factory.Travel.OrbitSystemId; var date = factory.Date;
+        Throws(() => Campaign.Restore(factory.Snapshot() with { MechMarkets = [new(system, date, [new("offer-1", "no-such-mech")], 2)] }), check,
+            "a save cannot list a mech the catalog lacks");
+        Throws(() => Campaign.Restore(factory.Snapshot() with { MechMarkets = [new(system, date, [.. Enumerable.Range(1, 11).Select(i => new MechOffer($"offer-{i}", "atlas"))], 12)] }), check,
+            "a save cannot hold more mechs than the market's maximum");
+        Throws(() => Campaign.Restore(factory.Snapshot() with { MechMarkets = [new(system, date, [new("offer-1", "atlas"), new("offer-1", "locust")], 2)] }), check,
+            "a save cannot list one offer twice");
+
+        // Purchases may take a market below its minimum; arrivals refill it.
+        var bare = new MechMarketSnapshot(system, date, [], 1);
+        factory.PlaceMechMarket(bare);
+        check(factory.OrbitMechMarket!.Mechs.Count == 0, "a market can be bought out below its minimum");
+        for (var day = 0; day < 30; day++) { Day(factory); factory.ViewMechMarket(); }
+        check(factory.OrbitMechMarket!.Mechs.Count >= 3, "a bought-out market refills through arrivals");
+
+        // Unseen for more than 50 days, a market is stocked afresh instead of simulated.
+        var full = new MechMarketSnapshot(system, date, [.. Enumerable.Range(1, 10).Select(i => new MechOffer($"old-{i}", "atlas"))], 1);
+        bool AllNew(int days)
+        {
+            var copy = SystemMechMarket.Restore(full, StarChart.Instance, date);
+            copy.Refresh(date.AddDays(days), new Random(5));
+            return copy.Mechs.All(offer => !offer.Id.StartsWith("old-", StringComparison.Ordinal));
+        }
+        check(!SystemMechMarket.Restocks(50) && SystemMechMarket.Restocks(51) && !AllNew(10) && AllNew(51) && AllNew(400),
+            "a mech market unseen for more than 50 days is stocked afresh; one seen sooner is simulated day by day");
+        var coop = TwoPlayerCompany(); coop.Execute(new ViewMechMarketCommand(), 1);
+        check(coop.OrbitMechMarket is not null, "any player viewing the mech market stocks it");
+    }
+
+    private static void TestMechSales(Action<bool, string> check)
+    {
+        var campaign = NewCompany(); var roster = campaign.Roster!; var system = campaign.Travel.OrbitSystemId;
+        campaign.PlaceMechMarket(new(system, campaign.Date, [new("offer-1", "locust"), new("offer-2", "atlas")], 3));
+        var storage = System.Text.Json.JsonSerializer.Serialize(roster.Storage); var cash = campaign.Cash;
+        var locust = campaign.BuyMech("offer-1");
+        check(campaign.Cash == cash - 1_512_400 && locust.Id == "mech-5" && locust.Lance is null && locust.WarriorId is null && !locust.Damaged
+            && locust.Ammo.All(bin => bin.Shots == locust.Spec.Ammo.Single(item => item.Id == bin.Id).Shots)
+            && System.Text.Json.JsonSerializer.Serialize(roster.Storage) == storage && campaign.OrbitMechMarket!.Mechs.Single().Id == "offer-2",
+            "a bought mech is paid in full and joins the reserves when the lance is full: new, unpiloted, adding no spares");
+        Throws(() => campaign.BuyMech("offer-1"), check, "a mech already bought is gone");
+        check(campaign.BuyMechProblem("offer-1") == "Already sold", "buying a mech already sold says so");
+        var poor = Campaign.Restore(campaign.Snapshot() with { Cash = 1_000_000 });
+        check(poor.BuyMechProblem("offer-2") == "Not enough C-bills", "a purchase must be affordable");
+        Throws(() => poor.BuyMech("offer-2"), check, "an unaffordable mech cannot be bought");
+
+        var coop = TwoPlayerCompany(); coop.PlaceMechMarket(new(coop.Travel.OrbitSystemId, coop.Date, [new("offer-1", "locust")], 2));
+        coop.Execute(new BuyMechCommand("offer-1"), 1);
+        check(coop.Roster!.Mechs.Last().Lance == 1, "a player's purchase joins their own lance while it has room");
+        Throws(() => coop.Execute(new SellMechCommand(coop.Roster.Mechs[0].Id), 1), check, "a player cannot sell another player's mech");
+
+        // Selling: the quoted price, the pilot unassigned and kept, a started repair's payment forfeited and its parts returned.
+        var seller = roster.Mechs[0]; var pilot = seller.WarriorId!;
+        Damage(seller, destroyed: 1);
+        var part = Loadout.StorageId(seller.Spec, seller.Spec.Weapons[0].Id); var spares = roster.Stored(part);
+        campaign.OrderRepair(seller.Id, RepairScope.All);
+        var paid = seller.Repair!.Cost;
+        check(seller.UnderRepair && roster.Stored(part) == spares - 1, "the repair under way has taken its part");
+        var price = MechValue.Quote(seller).Price; cash = campaign.Cash;
+        check(campaign.SellMech(seller.Id) == price && campaign.Cash == cash + price && roster.Mechs.All(item => item.Id != seller.Id)
+            && roster.Warriors.Any(item => item.Id == pilot) && roster.Assignment(pilot) is null && roster.Stored(part) == spares,
+            $"selling pays the quoted price; the repair's {paid:N0} C-bills are forfeited, its part returns and the pilot stays unassigned");
+        var refitting = roster.Mechs[0]; var weapon = refitting.Spec.Weapons[0]; var spare = StorageCatalog.HeatSinkId(refitting.Spec.HeatSinkType); var held = roster.Stored(spare);
+        check(held > 0, "storage holds a spare heat sink for the refit");
+        campaign.OrderRefit(refitting.Id, LoadoutPlan.Removing([weapon.Id]) with { Installed = [new(Loadout.NextId([]), spare, weapon.Location)] }, []);
+        check(roster.Stored(spare) == held - 1, "the refit has reserved its spare");
+        campaign.SellMech(refitting.Id);
+        check(roster.Stored(spare) == held, "selling a mech with a refit order returns its reserved spares");
+
+        var transit = Campaign.Restore(campaign.Snapshot()); transit.PlotJourney(StarChart.Instance.Systems.First(item => item.Id != system && transit.PlotJourney(item.Id)).Id); transit.Embark(); transit.AdvanceOneDay();
+        check(transit.SellMechProblem(transit.Roster!.Mechs[0].Id) == "Mechs can only be sold in orbit", "mechs are not sold in transit");
+        var empty = StarChart.Instance.Systems.First(item => !SystemRatings.HasMarket(item));
+        var nowhere = InOrbitAt(campaign, empty.Id);
+        check(nowhere.SellMechProblem(nowhere.Roster!.Mechs[0].Id) == "No buyers on this world", "mechs are not sold on an uninhabited world");
+        Throws(() => nowhere.SellMech(nowhere.Roster!.Mechs[0].Id), check, "a sale needs a buyer");
+
+        // Selling every mech leaves an empty company that still saves, loads and buys; ids are never reused.
+        foreach (var mech in roster.Mechs.ToArray()) campaign.SellMech(mech.Id);
+        check(roster.Mechs.Count == 0 && roster.Warriors.All(item => roster.Assignment(item.Id) is null), "every mech can be sold");
+        var restored = Campaign.Restore(campaign.Snapshot());
+        check(restored.Roster!.Mechs.Count == 0, "a company with no mechs saves and loads");
+        var atlas = restored.BuyMech("offer-2");
+        check(atlas.Id == "mech-6" && atlas.Lance == 0, "a mech bought into an empty lance joins it, numbered after every mech the company has had");
+        var legacy = campaign.Snapshot();
+        legacy = legacy with { Roster = legacy.Roster! with { NextMech = null, Warriors = [.. legacy.Roster.Warriors.Select((item, i) => i == 0 ? item with { LastMech = "mech-9" } : item)] } };
+        check(Campaign.Restore(legacy).Also(item => item.PlaceMechMarket(new(system, item.Date, [new("offer-1", "locust")], 2))).BuyMech("offer-1").Id == "mech-10",
+            "older saves number new mechs after every id still remembered");
     }
 
     /// <summary>The calendar's upcoming events: everything dated ahead, soonest first, and healing and deadlines stop the calendar.</summary>
@@ -714,4 +867,10 @@ internal static class CampaignChecks
         catch (Exception error) when (error is ArgumentException or InvalidOperationException) { rejected = true; }
         check(rejected, message);
     }
+}
+
+internal static class TestExtensions
+{
+    /// <summary>Runs an action on a value and returns it, for chaining setup into an expression.</summary>
+    public static T Also<T>(this T value, Action<T> action) { action(value); return value; }
 }
