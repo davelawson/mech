@@ -105,6 +105,7 @@ public partial class SoundPlayer : Node
     private AudioStreamPlayer _musicA = null!, _musicB = null!;
     private AudioStreamPlayer _musicCurrent = null!;
     private AudioStreamPlayer? _voice;
+    private readonly Queue<string> _voiceQueue = new();
     private double _musicFade = 1;
     /// <summary>Cues actually played, oldest first, so tests can check routing without listening.</summary>
     public IReadOnlyList<(Cue Cue, double At)> Recent => _recent;
@@ -134,11 +135,36 @@ public partial class SoundPlayer : Node
     /// <summary>The path of the latest MechWarrior voice clip played, for tests.</summary>
     public string? VoiceClip { get; private set; }
 
-    /// <summary>Plays a MechWarrior's voice clip flat on the interface bus. A new clip cuts off the one before, so previews never overlap.</summary>
+    /// <summary>Radio calls waiting for the one playing to finish; later calls are dropped while this many wait.</summary>
+    public const int VoiceQueueLimit = 3;
+    public int VoicesWaiting => _voiceQueue.Count;
+
+    /// <summary>Plays a MechWarrior's voice clip flat on the interface bus at once, as a rolodex preview does: it cuts off the clip playing
+    /// and any waiting.</summary>
     public bool PlayVoice(string path)
     {
+        _voiceQueue.Clear();
+        return StartVoice(path);
+    }
+
+    /// <summary>Plays a radio call after the voice clips already playing or waiting, so calls never talk over each other. Returns false when
+    /// it is dropped because the queue is full, or its file is missing.</summary>
+    public bool QueueVoice(string path)
+    {
+        if (_voice is not { Playing: true }) return StartVoice(path);
+        if (_voiceQueue.Count >= VoiceQueueLimit || Load(path) is null) return false;
+        _voiceQueue.Enqueue(path);
+        return true;
+    }
+
+    private bool StartVoice(string path)
+    {
         if (Load(path) is not { } stream) return false;
-        if (_voice is null) { _voice = new AudioStreamPlayer { Name = "Voice", Bus = SoundBank.BusName(SoundBus.Ui) }; AddChild(_voice); }
+        if (_voice is null)
+        {
+            _voice = new AudioStreamPlayer { Name = "Voice", Bus = SoundBank.BusName(SoundBus.Ui) }; AddChild(_voice);
+            _voice.Finished += () => { while (_voiceQueue.TryDequeue(out var next) && !StartVoice(next)) { } };
+        }
         _voice.Stop(); _voice.Stream = stream; _voice.Play();
         VoiceClip = path;
         return true;

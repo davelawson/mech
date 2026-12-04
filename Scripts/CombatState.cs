@@ -18,7 +18,7 @@ public sealed record CombatUnitState(string Id, Vector2 Position, Vector2 Destin
     bool SurrenderOffered = false, bool Fleeing = false, bool Fled = false, WeaponTally[]? Tallies = null, SkillUse? Use = null, bool Inbound = false,
     QueuedOrder[]? Queue = null, double SpeedEvasiveness = 0, double JankEvasiveness = 0);
 
-public sealed record CombatContactState(CombatSide Side, string UnitId, ContactLevel Level, Vector2 LastKnownPosition, double LastSeenAt);
+public sealed record CombatContactState(CombatSide Side, string UnitId, ContactLevel Level, Vector2 LastKnownPosition, double LastSeenAt, string? SpottedBy = null);
 
 /// <summary>A battle as the leader's machine last stepped it, with the log entries from <see cref="HistoryStart"/> on and the
 /// battle events from <see cref="EventsStart"/> on and the highlights from <see cref="HighlightsStart"/> on.</summary>
@@ -108,7 +108,7 @@ public sealed partial class CombatSimulation
         highlightsStart = Math.Clamp(highlightsStart, 0, _highlights.Count);
         return new(Elapsed, Outcome, WindDownEnds, [.. _pauseHolds.Order()], Units.Select(unit => unit.State()).ToArray(),
             _contacts.SelectMany(side => side.Value.Values.Select(contact => new CombatContactState(side.Key, contact.UnitId, contact.Level,
-                contact.LastKnownPosition, contact.LastSeenAt))).ToArray(),
+                contact.LastKnownPosition, contact.LastSeenAt, contact.SpottedBy))).ToArray(),
             historyStart, _history.Skip(historyStart).ToArray(), Patrol?.Progress(), [.. _fastPicks.Order()], [.. _surrenderOffers], [.. _events.Skip(eventsStart)], eventsStart,
             [.. _highlights.Skip(highlightsStart)], highlightsStart, Drop?.State(), TakeAndHold?.Progress(), ZoneStates());
     }
@@ -142,7 +142,10 @@ public sealed partial class CombatSimulation
         if (Paused || Outcome != CombatOutcome.Ongoing) Blend(1);
         foreach (var side in _contacts.Values) side.Clear();
         foreach (var item in state.Contacts)
-            _contacts[item.Side][item.UnitId] = new CombatContact(item.UnitId) { Level = item.Level, LastKnownPosition = item.LastKnownPosition, LastSeenAt = item.LastSeenAt };
+            _contacts[item.Side][item.UnitId] = new CombatContact(item.UnitId)
+            {
+                Level = item.Level, LastKnownPosition = item.LastKnownPosition, LastSeenAt = item.LastSeenAt, SpottedBy = item.SpottedBy,
+            };
         _events.AddRange((state.Events ?? []).Skip(_events.Count - state.EventsStart));
         _highlights.AddRange((state.Highlights ?? []).Skip(_highlights.Count - state.HighlightsStart));
         foreach (var entry in state.History.Skip(_history.Count - state.HistoryStart))

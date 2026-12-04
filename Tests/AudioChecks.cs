@@ -16,6 +16,15 @@ public partial class SmokeTests
         Check(sound.PlayVoice(clip) && sound.VoiceClip == clip && sound.GetNode<AudioStreamPlayer>("Voice") is { Playing: true } player && player.Bus == "Ui",
             "a voice clip plays flat on the interface bus");
         Check(!sound.PlayVoice("res://Assets/Audio/voice/missing.ogg") && sound.VoiceClip == clip, "a missing voice clip is silent");
+        var calls = PilotVoices.All.Take(5).Select(voice => voice.Clip(PilotVoices.Spotted(MechWeightClass.Heavy))).ToArray();
+        sound.PlayVoice(clip);
+        Check(calls.Select(sound.QueueVoice).SequenceEqual([true, true, true, false, false]) && sound.VoicesWaiting == SoundPlayer.VoiceQueueLimit && sound.VoiceClip == clip,
+            "radio calls wait for the voice playing, three at most");
+        sound.GetNode<AudioStreamPlayer>("Voice").Stop(); sound.GetNode<AudioStreamPlayer>("Voice").EmitSignal(AudioStreamPlayer.SignalName.Finished);
+        Check(sound.VoiceClip == calls[0] && sound.VoicesWaiting == 2, "the next call plays when the one before finishes");
+        sound.PlayVoice(clip);
+        Check(sound.VoicesWaiting == 0 && sound.VoiceClip == clip, "a preview cuts off the calls waiting");
+        sound.GetNode<AudioStreamPlayer>("Voice").Stop();
         Check(sound.Load("res://Assets/Audio/missing.ogg") is null, "a missing sound file loads as silence");
         await Frames();
         Check(sound.Music == MusicContext.Menu && sound.MusicTrack == SoundBank.Music[MusicContext.Menu], "the main menu plays the menu track");

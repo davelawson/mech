@@ -67,7 +67,7 @@ Each cue has a voice cap (for example 6 for shell explosions and 8 for footsteps
 Each MechWarrior speaks in one of the voices in `PilotVoices.All` (`Scripts/PilotVoices.cs`), saved as the voice's id (`af_kore`) on the MechWarrior; see [Voices](design.md#voices-confirmed-december-4-2026) for how they are given and changed. A voice speaks each line in `PilotVoices.Lines` calm and stressed, from `Assets/Audio/voice/<line>/<voice>_<level>.ogg`.
 
 - The game finds a clip by that path, never by listing the folder, which an exported game cannot do reliably. A new voice therefore needs its id added to `PilotVoices.All`, and a new line its folder added to `PilotVoices.Lines`, as well as its clips rendered. The `audio` tests check that every voice has every line at both levels.
-- `SoundPlayer.PlayVoice` plays a clip flat on the **Ui** bus, on a player of its own outside the cue table, so a new clip cuts off the one before. The rolodex uses it to preview a voice saying *Reporting for duty, sir!* (`reporting-for-duty`, calm). Voices in battle are not played yet.
+- Voice clips play flat on the **Ui** bus, on a player of their own outside the cue table. `SoundPlayer.PlayVoice` plays one at once, cutting off the clip playing and any waiting: the rolodex uses it to preview a voice saying *Reporting for duty, sir!* (`reporting-for-duty`, calm). `SoundPlayer.QueueVoice` lets a radio call wait for the one playing, up to `VoiceQueueLimit` (3) waiting; battles use it for [contact calls](combat-design.md#alerts-confirmed-december-1-2026), which `CombatAlertWatch` attaches to the new contact's alert (`CombatAlert.Voice`) when one of the player's own mechs spotted it.
 
 ## Voice tools
 

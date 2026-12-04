@@ -106,6 +106,7 @@ public partial class CombatScreen
         foreach (var alert in _watch.Poll())
         {
             AlertFeed.Add(alert);
+            if (alert.Voice is { } clip) SoundPlayer.For(this)?.QueueVoice(clip);
             if (alert.UnitId is { } id && alert.Level is AlertLevel.Warning or AlertLevel.Critical) _cardFlash[alert.UnitId!] = CardFlashSeconds;
             // Contact pauses only for the first of the battle.
             pause |= Options.Pauses(alert.Kind) && (alert.Kind != AlertKind.Contact || !_contactMade);

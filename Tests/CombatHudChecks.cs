@@ -113,6 +113,9 @@ public partial class SmokeTests
             enemy.Position = friends[0].Position + new Vector2(0, -250); sim.RefreshDetection(); await Delay(.25);
             Check(feed.Alerts is [{ Kind: AlertKind.Contact } contact] && contact.Text == $"New contact: {enemy.Spec.Chassis}" && contact.UnitId == enemy.Id,
                 $"a new contact raises an alert: {string.Join(", ", feed.Alerts)}");
+            var spotter = sim.Unit(sim.Contacts(CombatSide.Friendly)[enemy.Id].SpottedBy!);
+            Check(feed.Alerts[0].Voice == PilotVoices.Find(spotter.Warrior.Voice)!.Clip(PilotVoices.Spotted(enemy.Spec.WeightClass)),
+                $"the MechWarrior who spotted it calls it in ({feed.Alerts[0].Voice})");
             Check(feed.GetGlobalRect().End.X <= tactical.Sidebar.GetGlobalRect().Position.X && feed.GetGlobalRect().Position.X >= tactical.PauseButton.GetParent().GetParent().GetParent<Control>().GetGlobalRect().End.X,
                 $"the feed sits between the time panel and the details panel: {feed.GetGlobalRect()}");
             friends[1].ApplyDamage(MechLocation.LeftArm, friends[1].Locations[MechLocation.LeftArm].Armor + friends[1].Locations[MechLocation.LeftArm].Structure); await Delay(.25);

@@ -7,13 +7,14 @@ public enum AlertKind { Contact, Crippled, LocationLost, CenterTorso, WeaponLost
     MechLost, EnemyDown, Surrender, Fleeing, Objective }
 
 /// <summary>Something that just happened and deserves the player's eye: a line of the alert feed. The mech it concerns, if any, is where
-/// clicking the line carries the camera.</summary>
-public sealed record CombatAlert(double Time, AlertKind Kind, AlertLevel Level, string Text, string? UnitId = null);
+/// clicking the line carries the camera. Voice is the clip one of the player's MechWarriors says it in, if any.</summary>
+public sealed record CombatAlert(double Time, AlertKind Kind, AlertLevel Level, string Text, string? UnitId = null, string? Voice = null);
 
 /// <summary>Watches a battle for one player, comparing each look with the last, so it works the same on the leader's battle and a replica.
 /// It reports only what that player's side can see: an undetected enemy never raises an alert. Engine-free.</summary>
 public sealed class CombatAlertWatch
 {
+    private delegate void Report(AlertKind kind, AlertLevel level, string text, CombatUnit? unit = null, string? voice = null);
     private sealed record Watched(bool Defeated, bool Shutdown, bool Prone, bool Hot, StressLevel Stress, bool CenterTorso, HashSet<MechLocation> Lost,
         HashSet<string> Weapons, HashSet<AmmoKind> Dry, bool Surrendering, bool Fleeing, bool Detected);
 
@@ -38,7 +39,8 @@ public sealed class CombatAlertWatch
     public IReadOnlyList<CombatAlert> Poll()
     {
         var alerts = new List<CombatAlert>();
-        void Add(AlertKind kind, AlertLevel level, string text, CombatUnit? unit = null) => alerts.Add(new(_simulation.Elapsed, kind, level, text, unit?.Id));
+        void Add(AlertKind kind, AlertLevel level, string text, CombatUnit? unit = null, string? voice = null) =>
+            alerts.Add(new(_simulation.Elapsed, kind, level, text, unit?.Id, voice));
         foreach (var unit in _simulation.Units)
         {
             var before = _seen[unit.Id]; var now = _seen[unit.Id] = Look(unit, before);
@@ -64,7 +66,7 @@ public sealed class CombatAlertWatch
     /// <summary>Out of the fight for a reason worth mourning: not extracted, and not a reinforcement yet to arrive.</summary>
     private static bool Lost(Watched before, Watched now, CombatUnit unit) => now.Defeated && !before.Defeated && !unit.Extracted && !unit.Inbound;
 
-    private void Own(CombatUnit unit, Watched before, Watched now, Action<AlertKind, AlertLevel, string, CombatUnit?> add)
+    private void Own(CombatUnit unit, Watched before, Watched now, Report add)
     {
         var name = unit.Warrior.Callsign;
         // A mech put out of the fight says so once; what it lost on the way down does not matter any more.
@@ -93,10 +95,20 @@ public sealed class CombatAlertWatch
             add(AlertKind.AmmoOut, AlertLevel.Warning, $"{name} is out of ammunition ({unit.Weapons.First(weapon => weapon.Spec.AmmoKind == kind).Spec.Name})", unit);
     }
 
-    private void Enemy(CombatUnit unit, Watched before, Watched now, Action<AlertKind, AlertLevel, string, CombatUnit?> add)
+    /// <summary>The clip of a newly detected enemy's weight class (Heavy mech spotted!) in the voice of the MechWarrior who spotted it: only
+    /// when that is one of this player's, and still in the fight. A stressed or panicking MechWarrior says it stressed.</summary>
+    private string? Spotted(CombatUnit enemy)
+    {
+        if (!_simulation.Contacts(CombatSide.Friendly).TryGetValue(enemy.Id, out var contact) || contact.SpottedBy is not { } id) return null;
+        var spotter = _simulation.Units.FirstOrDefault(unit => unit.Id == id);
+        if (spotter is null || spotter.Defeated || !_simulation.Commands(_slot, spotter) || PilotVoices.Find(spotter.Warrior.Voice) is not { } voice) return null;
+        return voice.Clip(PilotVoices.Spotted(enemy.Spec.WeightClass), spotter.Stress >= StressLevel.Stressed ? PilotVoices.Stressed : PilotVoices.Calm);
+    }
+
+    private void Enemy(CombatUnit unit, Watched before, Watched now, Report add)
     {
         var name = unit.Spec.Chassis;
-        if (now.Detected && !unit.Defeated && _known.Add(unit.Id)) add(AlertKind.Contact, AlertLevel.Warning, $"New contact: {name}", unit);
+        if (now.Detected && !unit.Defeated && _known.Add(unit.Id)) add(AlertKind.Contact, AlertLevel.Warning, $"New contact: {name}", unit, Spotted(unit));
         if (now.Surrendering && !before.Surrendering) add(AlertKind.Surrender, AlertLevel.Warning, $"{name} offers to surrender", unit);
         if (!now.Detected && !before.Detected) return;
         if (now.Defeated && !before.Defeated && !unit.Inbound)

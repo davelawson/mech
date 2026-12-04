@@ -438,6 +438,9 @@ public sealed class CombatContact
     public bool DetailsVisible => Level == ContactLevel.Detailed;
     public Vector2 LastKnownPosition { get; internal set; }
     public double LastSeenAt { get; internal set; }
+    /// <summary>The mech that first detected this one: of those that did at that moment, the closest. Null for a contact from a save or
+    /// state made before it was recorded.</summary>
+    public string? SpottedBy { get; internal set; }
     internal CombatContact(string id) { UnitId = id; }
 }
 
@@ -744,7 +747,12 @@ public sealed partial class CombatSimulation
                 if (!_contacts[side].TryGetValue(target.Id, out var contact))
                 {
                     if (level == ContactLevel.Lost) continue;
-                    contact = new CombatContact(target.Id); _contacts[side].Add(target.Id, contact);
+                    // A first sighting: the closest of the mechs that see it now is the one that spotted it.
+                    contact = new CombatContact(target.Id)
+                    {
+                        SpottedBy = observers.Where(observer => Identifies(observer, target)).MinBy(observer => observer.Position.DistanceSquaredTo(target.Position))?.Id,
+                    };
+                    _contacts[side].Add(target.Id, contact);
                 }
                 contact.Level = level;
                 if (contact.Detected) { contact.LastKnownPosition = target.Position; contact.LastSeenAt = Elapsed; }

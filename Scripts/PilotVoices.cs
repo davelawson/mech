@@ -26,6 +26,8 @@ public static class PilotVoices
     public const string Calm = "calm", Stressed = "stressed";
     /// <summary>The line a MechWarrior speaks when their voice is previewed in the rolodex.</summary>
     public const string ReportingForDuty = "reporting-for-duty";
+    /// <summary>The contact call for a newly spotted enemy of this weight class, such as heavy-mech-spotted.</summary>
+    public static string Spotted(MechWeightClass weight) => $"{weight.ToString().ToLowerInvariant()}-mech-spotted";
     /// <summary>Every rendered line, by its folder.</summary>
     public static readonly ImmutableArray<string> Lines = [ReportingForDuty, "light-mech-spotted", "medium-mech-spotted", "heavy-mech-spotted", "assault-mech-spotted"];
 
