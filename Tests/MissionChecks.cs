@@ -202,13 +202,35 @@ internal static class MissionChecks
     {
         var chart = StarChart.Instance;
         var single = MissionGenerator.Generate(new MissionRandom(77), 1, Campaign.StartDate, chart.StartingSystemId, chart);
-        check(JsonSerializer.Serialize(single) == JsonSerializer.Serialize(MissionGenerator.Generate(new MissionRandom(77), 1, Campaign.StartDate, chart.StartingSystemId, chart, lances: 1)),
-            "a one-lance offer is generated as before");
-        var offers = Enumerable.Range(0, 300).Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart, lances: 3)).ToArray();
-        var singleTons = Enumerable.Range(0, 300).Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart))
+        check(JsonSerializer.Serialize(single) == JsonSerializer.Serialize(MissionGenerator.Generate(new MissionRandom(77), 1, Campaign.StartDate, chart.StartingSystemId, chart, mechs: 4)),
+            "an offer is generated for one full lance by default");
+        double Tons(int mechs) => Enumerable.Range(0, 300).Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart, mechs: mechs))
             .Average(offer => offer.OppositionTonnage / offer.ChallengeShare);
+        var offers = Enumerable.Range(0, 300).Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart, mechs: 12)).ToArray();
+        var singleTons = Tons(4); var halfTons = Tons(2);
         var tripleTons = offers.Average(offer => offer.OppositionTonnage / offer.ChallengeShare);
-        check(tripleTons / singleTons is > 2.7 and < 3.3, $"each lance adds its own share of opposition tonnage ({singleTons:0} t for one lance, {tripleTons:0} t for three)");
+        check(tripleTons / singleTons is > 2.7 and < 3.3, $"each full lance adds its own share of opposition tonnage ({singleTons:0} t for one lance, {tripleTons:0} t for three)");
+        check(halfTons / singleTons is > .4 and < .6, $"a half-filled lance meets about half the opposition tonnage ({halfTons:0} t for two mechs, {singleTons:0} t for four)");
+        var once = new MissionRandom(11); var empty = new MissionRandom(11);
+        check(Math.Abs(MissionGenerator.ChallengeTonnage(empty, new Reputation(), 0) - MissionGenerator.ChallengeTonnage(once, new Reputation(), 1)) < 1e-9,
+            "a company with no mechs in lances is offered work as if it had one");
+        var starting = new Campaign(31);
+        var draft = new InitialDraft(StartingScenario.StartingOut) { ForceName = "Two Lights" };
+        foreach (var pool in draft.ActivePools) draft.Select(pool, 0);
+        var state = starting.Missions.RandomState;
+        starting.EstablishCompany(draft);
+        var expected = MissionBoard.Create(state, starting.Date, starting.MissionOrigin, starting.Reputation, mechs: 2);
+        check(starting.Roster!.LanceMechCount == 2 && JsonSerializer.Serialize(starting.Missions.Available) == JsonSerializer.Serialize(expected.Available),
+            "a company starting out with two mechs has its first offers posted for two mechs");
+        double Posted(int mechs)
+        {
+            var daily = MissionBoard.Create(9, Campaign.StartDate, chart.StartingSystemId, new Reputation());
+            var first = daily.Available.Select(item => item.Id).ToHashSet();
+            for (var day = 1; day <= 120; day++) daily.AdvanceDay(Campaign.StartDate.AddDays(day), chart.StartingSystemId, new Reputation(), mechs);
+            return daily.Available.Where(item => !first.Contains(item.Id)).Average(item => item.OppositionTonnage / item.ChallengeShare);
+        }
+        var fullDaily = Posted(4); var lightDaily = Posted(1);
+        check(lightDaily / fullDaily < .6, $"each day's new offers follow the mechs now in lances ({lightDaily:0} t for one mech, {fullDaily:0} t for four)");
         var board = MissionBoard.Create(5, Campaign.StartDate, chart.StartingSystemId, new Reputation(), lances: 2);
         var restored = MissionBoard.Restore(board.Snapshot(), Campaign.StartDate);
         check(board.Snapshot().Lances == 2 && restored.Lances == 2 && JsonSerializer.Serialize(restored.Snapshot()) == JsonSerializer.Serialize(board.Snapshot()),
@@ -239,13 +261,13 @@ internal static class MissionChecks
             && Math.Abs(MissionGenerator.DefaultTonnage(capped) - MissionTuning.MaxChallengeTons) < 1e-9,
             "a summed standing of 300 or more sets the 400 t maximum");
         var random = new MissionRandom(11);
-        var draws = Enumerable.Range(0, 4000).Select(_ => MissionGenerator.ChallengeTonnage(random, none, 1) / MissionTuning.MinChallengeTons).ToArray();
+        var draws = Enumerable.Range(0, 4000).Select(_ => MissionGenerator.ChallengeTonnage(random, none, ForceRoster.LanceSize) / MissionTuning.MinChallengeTons).ToArray();
         var near = draws.Count(value => Math.Abs(value - 1) <= .15) / (double)draws.Length;
         check(near is > .45 and < .55 && draws.All(value => value >= MissionTuning.MinChallengeMultiplier - 1e-9 && value <= MissionTuning.MaxChallengeMultiplier + 1e-9),
             $"half of all challenge rolls lie within ±15% of the default ({near:P0}), clamped to 0.5–1.75×");
         var two = new MissionRandom(11); var one = new MissionRandom(11);
-        check(Math.Abs(MissionGenerator.ChallengeTonnage(two, mixed, 2) - 2 * MissionGenerator.ChallengeTonnage(one, mixed, 1)) < 1e-9,
-            "the challenge tonnage is per company lance");
+        check(Math.Abs(MissionGenerator.ChallengeTonnage(two, mixed, 2) - .5 * MissionGenerator.ChallengeTonnage(one, mixed, 4)) < 1e-9,
+            "the challenge tonnage is a quarter of the per-lance default for each mech in lances");
         var fills = Enumerable.Range(0, 300).Select(i => (Target: 80.0 + i * 2, Mechs: MissionGenerator.Fill(new MissionRandom((ulong)i), 80 + i * 2, MissionTuning.WeightOdds))).ToArray();
         var worst = fills.Max(item => Math.Abs(item.Mechs.Sum(mech => mech.Tonnage) - item.Target));
         check(fills.All(item => item.Mechs.Count > 0) && worst <= 20, $"an opposition is filled to within 20 t of its target (worst {worst:0} t)");

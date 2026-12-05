@@ -526,6 +526,8 @@ public sealed class ForceRoster
     public IEnumerable<OwnedMech> LanceMechs(int lance) => Mechs.Where(item => item.Lance == lance);
     /// <summary>The tonnage of every mech in a lance, whatever its condition and whether or not it has a MechWarrior.</summary>
     public int LanceTonnage => Mechs.Where(item => item.Lance is not null).Sum(item => item.Spec.Tonnage);
+    /// <summary>The mechs in lances, which mission offers are scaled to.</summary>
+    public int LanceMechCount => Mechs.Count(item => item.Lance is not null);
     public IEnumerable<OwnedMech> Reserves => Mechs.Where(item => item.Lance is null);
     /// <summary>Whether a player slot may act on a mech: one in the slot's own lance or in the reserves, never another player's lance.
     /// Its MechWarrior goes with it.</summary>

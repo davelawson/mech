@@ -14,6 +14,7 @@ Right click shouldn't go back a screen here.
 ## Strategy Layer
 ### Drafting Interface
 Right clicking shouldn't go back
+Starting mechs should be deducted from a budget
 
 ### Deployment Interface
 
@@ -35,6 +36,9 @@ Right clicking shouldn't go back
 - Weight the mech market's chassis draws to fit the setting: factory worlds favouring the chassis they build, rarer designs drawn less often, and the owning faction's designs more common.
 - Limit the roster by DropShip mech bays, now that mechs can be bought without limit.
 - In co-op, a joined player who buys a mech isn't shown it in the bay; the purchase arrives with the leader's next update, after the hangar has already returned to their selected mech.
+- Armour/Rear armour
+- Make ongoing work somehow more visible
+- Be clear about number of hangars
 
 ### Roster Interface
 - Specialist staff.  These are people that add specific one-off bonuses.
@@ -58,6 +62,11 @@ Right clicking shouldn't go back
 - Extend the negotiable terms beyond payment, insurance limit and salvage picks (for example the deadline)
 - Optional reputation effects of negotiating, such as a small loss with the employer when their patience is exhausted or when you walk away.
 - if mission refreshes while someone is looking at it, it should tell them
+- ensure variety of difficulties
+- make sure that the force comparison is not against a single lance
+- Scale enemy pilot ranks with reputation and add enemy ranks below Corporal. Enemies average about Sergeant (all skills 4) whatever your reputation, while starting and hired MechWarriors are mostly Private First Class or Corporal.
+- Relative strength ignores pilot rank on both sides, so a "close fought" rating can hide a big skill gap.
+- The challenge rating counts mechs in lances but not their weight: two lights meet the same tonnage as two assaults.
 
 ## Tactical Layer
 

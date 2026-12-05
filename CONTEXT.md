@@ -222,7 +222,7 @@ How much more negotiating an employer will tolerate. Every negotiation round use
 What a mission offer asks of the force: a raid, a defense, a patrol or a Take and Hold. A raid or a Take and Hold attacks the opponent's ground; a defense or a patrol guards the employer's.
 
 **Challenge rating**:
-The opposition tonnage a mission offer is filled to, rolled when it is posted from the force's summed positive reputation, per company lance.
+The opposition tonnage a mission offer is filled to, rolled when it is posted from the force's summed positive reputation and scaled by the mechs in its lances, a full lance of four counting once.
 
 **Relative strength**:
 How a mission's briefing describes each part of its opposition (an enemy group, a garrison, a reinforcement wave, or a raid's or a defense's whole force): its tonnage against that of the company's lances, as an adjective from trivial to overwhelming.

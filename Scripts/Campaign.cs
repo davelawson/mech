@@ -109,6 +109,8 @@ public sealed class Campaign
         Roster = draft.Establish();
         StartWith(draft.Scenario);
         RecordFounding();
+        // The offers so far were for a full lance; they are posted again for the mechs drafted.
+        Missions = MissionBoard.Create(Missions.RandomState, Date, MissionOrigin, Reputation, mechs: Roster.LanceMechCount);
     }
     /// <summary>Forms a co-op company from each player's draft, one lance per player, under the players' names.</summary>
     public void EstablishCompany(IReadOnlyList<InitialDraft> drafts, IReadOnlyList<string> names)
@@ -120,7 +122,7 @@ public sealed class Campaign
         RecordFounding();
         PlayerNames = [.. names];
         // The offers so far were for one lance; the company's board is made for all of them.
-        Missions = MissionBoard.Create(NewSeed(), Date, MissionOrigin, Reputation, lances: Players);
+        Missions = MissionBoard.Create(NewSeed(), Date, MissionOrigin, Reputation, lances: Players, mechs: Roster.LanceMechCount);
     }
     /// <summary>Every drafted MechWarrior's history begins as a founding member of the company.</summary>
     private void RecordFounding()
@@ -254,7 +256,7 @@ public sealed class Campaign
             if (arrived is not null) _events.Add(new($"travel-arrival-{Date.DayNumber}", Date,
                 CampaignEventKind.Arrival, $"Arrived at {StarChart.Instance[arrived].Name}. In orbit for today."));
         }
-        Missions.AdvanceDay(Date, MissionOrigin, Reputation);
+        Missions.AdvanceDay(Date, MissionOrigin, Reputation, Roster?.LanceMechCount ?? ForceRoster.LanceSize);
         if (Missions.Current is { } mission && Missions.Deadline == Date)
             _events.Add(new($"deadline-{mission.Id}", Date, CampaignEventKind.ContractDeadline, $"Mission deadline · {mission.Name}"));
         ViewRecruits();
@@ -722,7 +724,8 @@ public sealed class Campaign
         // Saves before version 6 held the single authored offer, and offers before version 8 had no employer or opponent;
         // they receive a freshly generated board.
         campaign.Missions = save.Version >= 8 ? MissionBoard.Restore(save.Missions!, date)
-            : MissionBoard.Create(NewSeed(), date, campaign.MissionOrigin, campaign.Reputation, lances: campaign.Roster?.LanceCount ?? 1);
+            : MissionBoard.Create(NewSeed(), date, campaign.MissionOrigin, campaign.Reputation, lances: campaign.Roster?.LanceCount ?? 1,
+                mechs: campaign.Roster?.LanceMechCount);
         if (campaign.Missions.Lances != (campaign.Roster?.LanceCount ?? 1)) throw new ArgumentException("The mission save contains invalid state.");
         if (save.PlayerNames is { } names)
         {

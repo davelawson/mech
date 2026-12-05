@@ -659,10 +659,10 @@ public partial class CombatScreen : Control
         var biome = SelectedBiome ?? Biomes.All[Random.Shared.Next(Biomes.All.Count)].Biome;
         Begin(_mission is not null ? CombatSimulation.DeployMission(_roster, force, _mission, terrainSeed: terrainSeed, dropPhase: true)
             : Opponent == SimulationOpponent.Patrol ? CombatSimulation.DeployMission(_roster, force,
-                MissionGenerator.SimulatedPatrol(new MissionRandom((ulong)Random.Shared.NextInt64()), Reputation), terrainSeed: terrainSeed, biome: biome,
+                MissionGenerator.SimulatedPatrol(new MissionRandom((ulong)Random.Shared.NextInt64()), Reputation, _roster.LanceMechCount), terrainSeed: terrainSeed, biome: biome,
                 dropPhase: true)
             : Opponent == SimulationOpponent.TakeAndHold ? CombatSimulation.DeployMission(_roster, force,
-                MissionGenerator.SimulatedTakeAndHold(new MissionRandom((ulong)Random.Shared.NextInt64()), Reputation), terrainSeed: terrainSeed, biome: biome,
+                MissionGenerator.SimulatedTakeAndHold(new MissionRandom((ulong)Random.Shared.NextInt64()), Reputation, _roster.LanceMechCount), terrainSeed: terrainSeed, biome: biome,
                 dropPhase: true)
             : CombatSimulation.Deploy(_roster, force, terrainSeed: terrainSeed, opponent: Opponent, biome: biome, dropPhase: true));
     }

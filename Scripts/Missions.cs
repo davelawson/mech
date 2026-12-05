@@ -111,7 +111,7 @@ public static class MissionTuning
     public static readonly int[] WeightOdds = [40, 35, 18, 7];
     /// <summary>Patrols meet lighter mechs.</summary>
     public static readonly int[] PatrolWeightOdds = [55, 30, 12, 3];
-    /// <summary>Default opposition tonnage per company lance at no reputation and at the reputation cap.</summary>
+    /// <summary>Default opposition tonnage per full company lance at no reputation and at the reputation cap.</summary>
     public const double MinChallengeTons = 100, MaxChallengeTons = 400;
     /// <summary>The summed positive reputation, in whole points, at which the default reaches its maximum.</summary>
     public const int ChallengeReputationCap = 300;
@@ -192,9 +192,10 @@ public static class MissionGenerator
     private static readonly string[] LocalForceNames = ["{0} Planetary Guard", "{0} Militia", "Governor {1}'s Household Troops", "Duke {1}'s Retainers", "The {1} Family Guard"];
     private static readonly string[] Surnames = ["Halloran", "Vasquez", "Okonkwo", "Brandt", "Szabo", "Takeda", "Moreau", "Ivanova", "Castellan", "Whitlock"];
 
-    /// <summary>An offer for a company of this many lances. Its opposition is filled to a challenge tonnage set by the company's
-    /// reputation, and the reward follows the whole opposition's difficulty.</summary>
-    public static MissionOffer Generate(MissionRandom random, int number, DateOnly date, string originSystemId, StarChart chart, Reputation? reputation = null, int lances = 1)
+    /// <summary>An offer for a company with this many mechs in its lances. Its opposition is filled to a challenge tonnage set by
+    /// the company's reputation and lance mechs, and the reward follows the whole opposition's difficulty.</summary>
+    public static MissionOffer Generate(MissionRandom random, int number, DateOnly date, string originSystemId, StarChart chart, Reputation? reputation = null,
+        int mechs = ForceRoster.LanceSize)
     {
         reputation ??= new();
         var area = chart.WithinJumps(originSystemId, MissionTuning.LocationJumps);
@@ -204,7 +205,7 @@ public static class MissionGenerator
         var system = chart[systemId];
         var locations = kind == MissionKind.Patrol ? MissionTuning.MinPatrolLocations + random.Pick(MissionTuning.PatrolLocationOdds) : 0;
         var waves = kind == MissionKind.TakeAndHold ? MissionTuning.MinWaves + random.Next(MissionTuning.MaxWaves - MissionTuning.MinWaves + 1) : 0;
-        var opposition = Opposition(random, kind, ChallengeTonnage(random, reputation, lances), locations, waves);
+        var opposition = Opposition(random, kind, ChallengeTonnage(random, reputation, mechs), locations, waves);
         var budget = Difficulty(opposition) * MissionTuning.CBillsPerDifficulty
             * (1 - MissionTuning.RewardVariation + 2 * MissionTuning.RewardVariation * random.NextDouble());
         var paymentShare = MissionTuning.MinPaymentShare + (1 - MissionTuning.MinPaymentShare) * random.NextDouble();
@@ -231,19 +232,19 @@ public static class MissionGenerator
     }
 
     /// <summary>A patrol for a simulated deployment, rolled from the company's reputation as an offer would be.</summary>
-    public static MissionOffer SimulatedPatrol(MissionRandom random, Reputation reputation, int lances = 1)
+    public static MissionOffer SimulatedPatrol(MissionRandom random, Reputation reputation, int mechs = ForceRoster.LanceSize)
     {
         var locations = MissionTuning.MinPatrolLocations + random.Pick(MissionTuning.PatrolLocationOdds);
-        var opposition = Opposition(random, MissionKind.Patrol, ChallengeTonnage(random, reputation, lances), locations, 0);
+        var opposition = Opposition(random, MissionKind.Patrol, ChallengeTonnage(random, reputation, mechs), locations, 0);
         return new("offer-1", "Simulated patrol", "A simulated patrol.", MissionTuning.PatrolObjective, StarChart.Instance.StartingSystemId,
             Campaign.StartDate, opposition, 1, 0, 0, Party.Pirates, Party.Pirates, MissionKind.Patrol, locations);
     }
 
     /// <summary>A Take and Hold for a simulated deployment, its garrison and waves rolled from the company's reputation as an offer's would be.</summary>
-    public static MissionOffer SimulatedTakeAndHold(MissionRandom random, Reputation reputation, int lances = 1)
+    public static MissionOffer SimulatedTakeAndHold(MissionRandom random, Reputation reputation, int mechs = ForceRoster.LanceSize)
     {
         var waves = MissionTuning.MinWaves + random.Next(MissionTuning.MaxWaves - MissionTuning.MinWaves + 1);
-        var opposition = Opposition(random, MissionKind.TakeAndHold, ChallengeTonnage(random, reputation, lances), 0, waves);
+        var opposition = Opposition(random, MissionKind.TakeAndHold, ChallengeTonnage(random, reputation, mechs), 0, waves);
         return new("offer-1", "Simulated Take and Hold", "A simulated Take and Hold.", MissionTuning.TakeAndHoldObjective(waves),
             StarChart.Instance.StartingSystemId, Campaign.StartDate, opposition, 1, 0, 0, Party.Pirates, Party.Pirates, MissionKind.TakeAndHold);
     }
@@ -251,7 +252,7 @@ public static class MissionGenerator
     /// <summary>A raid or a Take and Hold attacks the opponent's ground; a defense or a patrol guards the employer's.</summary>
     public static bool Attacking(MissionKind kind) => kind is MissionKind.Raid or MissionKind.TakeAndHold;
 
-    /// <summary>Default opposition tonnage per lance: each faction's standing counts from zero up, summed, then scaled linearly
+    /// <summary>Default opposition tonnage per full lance: each faction's standing counts from zero up, summed, then scaled linearly
     /// from the minimum at none to the maximum at the cap.</summary>
     public static double DefaultTonnage(Reputation reputation)
     {
@@ -260,13 +261,14 @@ public static class MissionGenerator
             * Math.Min(1, standing / (double)MissionTuning.ChallengeReputationCap);
     }
 
-    /// <summary>The default for the company's lances, times a clamped normal draw.</summary>
-    public static double ChallengeTonnage(MissionRandom random, Reputation reputation, int lances)
+    /// <summary>The default for the company's mechs in lances, each a quarter of a full lance and at least one counted, times a
+    /// clamped normal draw.</summary>
+    public static double ChallengeTonnage(MissionRandom random, Reputation reputation, int mechs)
     {
         // Box–Muller from two uniform draws; 1 − u keeps the logarithm finite.
         var normal = Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(2 * Math.PI * random.NextDouble());
         var multiplier = Math.Clamp(1 + normal * MissionTuning.ChallengeSpread, MissionTuning.MinChallengeMultiplier, MissionTuning.MaxChallengeMultiplier);
-        return DefaultTonnage(reputation) * lances * multiplier;
+        return DefaultTonnage(reputation) * Math.Max(1, mechs) / ForceRoster.LanceSize * multiplier;
     }
 
     /// <summary>Raids and defenses fill one force to the target. A patrol takes half as much again, split evenly between its groups,
@@ -441,7 +443,7 @@ public sealed class MissionBoard
     public DateOnly? Deadline { get; private set; }
     public string? SelectedMissionId => Current?.Id;
     public bool HasUnseenOffers => _available.Any(item => !_seen.Contains(item.Id));
-    /// <summary>The company's lances, which every offer's opposition and reward scale with.</summary>
+    /// <summary>The company's lances. Offers scale with the mechs in them when each is posted, not with this count.</summary>
     public int Lances { get; }
 
     private MissionBoard(ulong seed, StarChart chart, int lances, ulong? negotiationState = null)
@@ -449,11 +451,13 @@ public sealed class MissionBoard
         _random = new(seed); _negotiationRandom = new(negotiationState ?? seed ^ NegotiationSeedMix); _chart = chart; Lances = lances;
     }
 
-    public static MissionBoard Create(ulong seed, DateOnly date, string originSystemId, Reputation reputation, StarChart? chart = null, int lances = 1)
+    /// <summary>A full board for a company of this many lances holding this many mechs; the mechs default to full lances.</summary>
+    public static MissionBoard Create(ulong seed, DateOnly date, string originSystemId, Reputation reputation, StarChart? chart = null, int lances = 1,
+        int? mechs = null)
     {
         if (lances is < 1 or > ForceRoster.MaxLances) throw new ArgumentOutOfRangeException(nameof(lances));
         var board = new MissionBoard(seed, chart ?? StarChart.Instance, lances);
-        board.Refill(date, originSystemId, reputation);
+        board.Refill(date, originSystemId, reputation, mechs ?? lances * ForceRoster.LanceSize);
         return board;
     }
 
@@ -502,8 +506,11 @@ public sealed class MissionBoard
         foreach (var negotiation in OpenNegotiations) if (negotiation.Offer.Id != except) negotiation.WalkAway();
     }
 
-    /// <summary>Each day the oldest offer may be taken off the board; the board is then refilled.</summary>
-    internal void AdvanceDay(DateOnly date, string originSystemId, Reputation reputation)
+    /// <summary>The state of the board's offer rolls, which a board made afresh can continue from.</summary>
+    internal ulong RandomState => _random.State;
+
+    /// <summary>Each day the oldest offer may be taken off the board; the board is then refilled for the mechs now in lances.</summary>
+    internal void AdvanceDay(DateOnly date, string originSystemId, Reputation reputation, int mechs)
     {
         // A negotiation lasts no longer than the day it is opened.
         EndOpenNegotiations();
@@ -513,13 +520,13 @@ public sealed class MissionBoard
             _negotiations.Remove(_available[0].Id);
             _available.RemoveAt(0);
         }
-        Refill(date, originSystemId, reputation);
+        Refill(date, originSystemId, reputation, mechs);
     }
 
-    private void Refill(DateOnly date, string originSystemId, Reputation reputation)
+    private void Refill(DateOnly date, string originSystemId, Reputation reputation, int mechs)
     {
         while (_available.Count < MissionTuning.BoardSize)
-            _available.Add(MissionGenerator.Generate(_random, _nextOfferNumber++, date, originSystemId, _chart, reputation, Lances));
+            _available.Add(MissionGenerator.Generate(_random, _nextOfferNumber++, date, originSystemId, _chart, reputation, mechs));
     }
 
     public void MarkOffersSeen()

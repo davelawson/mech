@@ -449,11 +449,11 @@ Generation uses a seeded random number generator whose state is saved, so reload
 
 ### Challenge rating (confirmed November 13, 2026)
 
-Every offer's opposition is filled to a target tonnage, its **challenge rating**, rolled when it is posted. The rating does not look at the company's own mechs.
+Every offer's opposition is filled to a target tonnage, its **challenge rating**, rolled when it is posted. The rating counts the company's mechs in lances, but not their weight, condition or MechWarriors.
 
-- **Default.** Each tracked faction's whole-point standing counts from 0 up, negative standing counting as 0, and the six are added together. A total of 0 gives the minimum default of 100 t per company lance; the default rises linearly to 400 t at a total of 300 or more. Davion +40, Kurita −30 and Steiner +20 total 60, a default of 160 t.
+- **Default.** Each tracked faction's whole-point standing counts from 0 up, negative standing counting as 0, and the six are added together. A total of 0 gives the minimum default of 100 t per full company lance; the default rises linearly to 400 t at a total of 300 or more. Davion +40, Kurita −30 and Steiner +20 total 60, a default of 160 t.
 - **Spread.** The tonnage is the default times a normal draw centred on 1 with σ 0.2224, so half of all offers lie within ±15% of the default; the multiplier is clamped to 0.5–1.75. Easy jobs and brutal ones both turn up.
-- **Per lance.** The default is per company lance, so a two-lance co-op company's offers carry about twice the tonnage.
+- **Per mech in lances (December 4, 2026).** The default is for a full lance of four, so each mech in any player's lance adds a quarter of it, whatever its tonnage, damage or MechWarrior; reserves do not count. Two mechs in lances meet half the default (50 t at no reputation), and a two-lance co-op company with eight about twice it. A company with no mechs in lances is offered work as if it had one. Each offer counts the mechs in lances on the day it is posted, and keeps its opposition when they change; the first board is posted again for the drafted mechs when the company forms. Simulated patrols and Take and Holds count the same way. Before December 4, 2026 every lance counted as full.
 - **Patrols** carry 1.5 × the rolled tonnage.
 - **Take and Holds** fill their garrison to 0.5 × the rolled tonnage, and each reinforcement wave to another 0.5 ×, so 1.0–2.0 × in all.
 - **Filling.** Mechs are drawn by the contract's weight odds while each still fits under the target. When the next would overshoot, the force ends with the catalog mech that lands closest to the target, if that is closer than stopping short; a force always has at least one mech. The result is usually within 10–20 t of the target.
@@ -616,7 +616,7 @@ The second step of [co-op multiplayer](adr/0003-cooperative-multiplayer.md): the
 
 The third step of [co-op multiplayer](adr/0003-cooperative-multiplayer.md): missions fought together. The battle itself is described in the [combat design](combat-design.md#co-op-battles-confirmed-november-9-2026).
 
-- **Scaling.** A co-op company's mission board is generated for all its lances: the challenge rating's default is per lance, and the reward follows the whole opposition's difficulty. The board is regenerated for every lance when the company forms.
+- **Scaling.** A co-op company's mission board is generated for all its lances: the challenge rating counts every mech in any player's lance, and the reward follows the whole opposition's difficulty. The board is regenerated for every lance's mechs when the company forms.
 - **Quick Launch** belongs to the leader. It is disabled, its tooltip saying why, unless a mission is accepted, no quarterly payment is due and every player is present. The other players' button explains that only the leader launches missions.
 - **Force selection.** Quick Launch pulls every player into force selection, from wherever they are, by way of the hangar. Each player chooses 1–4 mechs from their own lance and presses **Ready**; a ready force is locked until **Not Ready**. The list under the choices shows every player's readiness. Only the leader sees the terrain seed and **Back to hangar**, which closes force selection for everyone. **Launch mission** is enabled once every other player is ready.
 - **During the mission** the campaign is held: other players' campaign commands are refused until the battle's results are closed.
