@@ -454,6 +454,12 @@ public partial class SmokeTests
         var sinkBlocks = hangar.LocationPanels.Values.SelectMany(item => item.Blocks.Where(b => b.Kind == SlotKind.HeatSink).Select(b => (Panel: item, Block: b))).ToArray();
         Check(sinkBlocks.All(item => item.Panel.BlockLabel(item.Block).Contains("free") == (EquipmentRules.FreeSinksIn(stock, item.Block.ItemId!) > 0)),
             "slotted heat sinks within the free ten are labelled free, the rest are not");
+        var ammoBlocks = hangar.LocationPanels.Values.SelectMany(item => item.Blocks.Where(b => b.Kind == SlotKind.Ammo).Select(b => (Panel: item, Block: b))).ToArray();
+        Check(ammoBlocks.Length > 0 && ammoBlocks.All(item => stock.Ammo.Single(bin => bin.Id == item.Block.ItemId) is var bin
+                && item.Panel.BlockLabel(item.Block) == $"{item.Block.Name} ({bin.Shots})"
+                && item.Panel.BlockLabel(item.Block) == StorageCatalog.Describe(StorageCatalog.AmmoId(bin.AmmoKind))!.Name
+                && item.Panel._GetTooltip(item.Panel.BlockRect(item.Block).GetCenter()).Contains($"\n{bin.Shots} shots")),
+            "installed ammunition bins show their shots on the board and in the tooltip, as in storage");
         var freeIndex = roster.Mechs.ToList().FindIndex(owned => owned.Spec.Components.Any(c => c.Kind == ComponentKind.HeatSink && EquipmentRules.FreeSinksIn(owned.Spec, c.Id) > 0));
         if (freeIndex >= 0)
         {

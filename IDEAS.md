@@ -27,7 +27,6 @@ Starting mechs should be deducted from a budget
 
 ### Hangar Interface
 - Add control for selling systems from inventory
-- mouse over on ammo stacks should specify how many shots are contained within that slot/system
 - Add a per-mech history, like the MechWarriors' service history (pilots, kills, damage taken, battles fought)
 - repair at the same time as refitting.  Maybe clicking on repair armour sets armour to be repaired, but still requires 'Apply'
 - manually making and undoing a change on a mech still triggers a refitting job

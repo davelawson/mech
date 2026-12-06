@@ -146,7 +146,8 @@ public partial class HangarLocationPanel : Control
             ? free == sinks ? $"Free (within the first {EquipmentRules.FreeHeatSinks} heat sinks) · " : $"{sinks - free} t ({free} of {sinks} free) · "
             : Loadout.Tons(_mech.Spec, id) is { } tons ? $"{tons:0.#} t · " : "";
         var engine = block.Kind == SlotKind.Engine ? $"\n{EquipmentRules.EngineSinksText(_mech.Spec)}" : "";
-        var stats = _mech.Spec.Weapons.FirstOrDefault(item => item.Id == id) is { } weapon ? $"\n{DefinitionText.WeaponStats(weapon)}" : "";
+        var stats = _mech.Spec.Weapons.FirstOrDefault(item => item.Id == id) is { } weapon ? $"\n{DefinitionText.WeaponStats(weapon)}"
+            : AmmoBin(block) is { } bin ? $"\n{bin.Shots} {(bin.Shots == 1 ? "shot" : "shots")}" : "";
         var condition = Condition(block);
         var warning = !Suspect.Contains(id) ? "" : block.Kind == SlotKind.Ammo ? "\n⚠ No weapon uses this ammunition" : "\n⚠ No compatible ammunition installed";
         var purchase = Purchased.Contains(id) ? $"\nPending purchase · {HangarScreen.Money(EquipmentMarket.Price(_mech.Installed.First(item => item.Id == id).StorageId))}" : "";
@@ -160,10 +161,15 @@ public partial class HangarLocationPanel : Control
     public (int Free, int Sinks)? HeatSinkSplit(CriticalBlock block) =>
         block.Kind == SlotKind.HeatSink && block.ItemId is { } id && _mech?.Spec.Components.FirstOrDefault(item => item.Id == id) is { } sink
             ? (EquipmentRules.FreeSinksIn(_mech.Spec, id), sink.HeatSinkCount) : null;
-    /// <summary>The centre-torso engine block's label: "Fusion Engine · 12 HS".</summary>
+    /// <summary>The ammunition bin in this block; null for anything else.</summary>
+    public AmmoSpec? AmmoBin(CriticalBlock block) =>
+        block.Kind == SlotKind.Ammo && block.ItemId is { } id ? _mech?.Spec.Ammo.FirstOrDefault(item => item.Id == id) : null;
+    /// <summary>A block's label: the centre-torso engine with its heat sinks ("Fusion Engine · 12 HS"), an ammunition bin with its
+    /// shots as in storage ("AC/10 Ammo (10)"), free heat sinks marked free, and anything else by name.</summary>
     public string BlockLabel(CriticalBlock block) =>
         block.Kind == SlotKind.Engine && Location == MechLocation.CenterTorso && _mech is not null
             ? $"{block.Name} · {EquipmentRules.EngineHeatSinks(_mech.Spec)} HS"
+        : AmmoBin(block) is { } bin ? $"{block.Name} ({bin.Shots})"
         : HeatSinkSplit(block) is var (free, sinks) && free > 0 ? $"{block.Name} ({(free == sinks ? "free" : $"{free} free")})"
         : block.Name;
     /// <summary>Free heat sinks are drawn in a lighter shade than those that cost tonnage.</summary>
