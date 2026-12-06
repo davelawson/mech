@@ -955,7 +955,7 @@ public partial class HangarScreen : Control
         var valid = PilotPicker.Selected >= 0 && PilotPicker.Selected < _pilotIds.Count;
         AssignButton.Disabled = !valid || SelectedMech.WarriorId == _pilotIds[PilotPicker.Selected] || !SelectedControlled;
         var other = valid ? _roster.Assignment(_pilotIds[PilotPicker.Selected]) : null;
-        AssignButton.Text = other is null || other == SelectedMech ? "Assign warrior" : SelectedMech.WarriorId is null ? "Transfer warrior…" : "Swap warriors…";
+        AssignButton.Text = other is null || other == SelectedMech ? "Assign warrior" : SelectedMech.WarriorId is null ? "Transfer warrior" : "Swap warriors";
     }
     private void Layout()
     {

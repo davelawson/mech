@@ -1130,27 +1130,12 @@ public partial class CommandApp : Control
         Navigation.RestoreFocus(Hangar.BackButton);
     }
 
+    /// <summary>Assigns from the hangar at once: a warrior seated in another mech moves over, and that mech's pilot, if any, takes the
+    /// vacated seat, with no confirmation.</summary>
     private void AssignWarrior(string mechId, string? warriorId)
     {
-        var roster = State.Roster!;
-        var target = roster.Mechs.Single(item => item.Id == mechId);
-        var previous = warriorId is null ? null : roster.Assignment(warriorId);
-        void Apply(bool confirmed)
-        {
-            Execute(new AssignWarriorCommand(mechId, warriorId, confirmed)); Hangar.Refresh(); RefreshCampaign();
-            Navigation.Close(CommandScreen.Dialog, Hangar.PilotPicker);
-            Navigation.RestoreFocus(Hangar.PilotPicker);
-        }
-        if (previous is not null && previous != target)
-        {
-            var warrior = roster.Warriors.Single(item => item.Id == warriorId);
-            var current = roster.Pilot(target);
-            var body = current is null
-                ? $"Move {warrior.Spec.DisplayName} from {previous.Spec.DisplayName} to {target.Spec.DisplayName}?\n\n{previous.Spec.DisplayName} will be unassigned."
-                : $"Assign {warrior.Spec.DisplayName} to {target.Spec.DisplayName}, and {current.Spec.DisplayName} to {previous.Spec.DisplayName}?";
-            Confirm(current is null ? "Transfer MechWarrior?" : "Swap MechWarriors?", body, () => Apply(true), CloseDialog, current is null ? "Transfer" : "Swap");
-        }
-        else Apply(false);
+        Execute(new AssignWarriorCommand(mechId, warriorId, true)); Hangar.Refresh(); RefreshCampaign();
+        Navigation.RestoreFocus(Hangar.PilotPicker);
     }
 
     private void ShowHostLobby()

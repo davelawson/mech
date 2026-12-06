@@ -1217,12 +1217,20 @@ public partial class SmokeTests : Node
         var roster = _app.State.Roster!;
         Check(roster.Mechs[1].WarriorId is not null && roster.Mechs[0].WarriorId != roster.Mechs[1].WarriorId, "second mech gets a different available warrior");
         _app.Hangar.PilotPicker.Select(0); _app.Hangar.PilotPicker.EmitSignal(OptionButton.SignalName.ItemSelected, 0L);
-        await Click(_app.Hangar.AssignButton);
-        Check(_app.Dialog.Heading == "Swap MechWarriors?", "occupied assignment requires an explicit swap");
         var before = roster.Mechs[1].WarriorId;
-        await Click(DialogButton("Cancel")); Check(roster.Mechs[1].WarriorId == before, "cancel swap leaves both assignments intact");
-        await Click(_app.Hangar.AssignButton); await Click(DialogButton("Swap"));
-        Check(roster.Mechs[1].WarriorId == roster.Warriors[0].Id && roster.Mechs[0].WarriorId == before, "confirmed swap updates both assignments");
+        Check(_app.Hangar.AssignButton.Text == "Swap warriors", "choosing another mech's warrior offers a swap");
+        await Click(_app.Hangar.AssignButton);
+        Check(!_app.Dialog.Visible && roster.Mechs[1].WarriorId == roster.Warriors[0].Id && roster.Mechs[0].WarriorId == before,
+            "a swap updates both assignments at once, with no confirmation");
+        await Click(_app.Hangar.UnassignButton);
+        var moving = roster.Warriors.Single(warrior => warrior.Id == before);
+        var item = Enumerable.Range(0, _app.Hangar.PilotPicker.ItemCount).First(i => _app.Hangar.PilotPicker.GetItemText(i).StartsWith(moving.Spec.Callsign));
+        _app.Hangar.PilotPicker.Select(item); _app.Hangar.PilotPicker.EmitSignal(OptionButton.SignalName.ItemSelected, (long)item);
+        Check(roster.Mechs[1].WarriorId is null && _app.Hangar.AssignButton.Text == "Transfer warrior", "choosing another mech's warrior for an empty seat offers a transfer");
+        await Click(_app.Hangar.AssignButton);
+        Check(!_app.Dialog.Visible && roster.Mechs[1].WarriorId == before && roster.Mechs[0].WarriorId is null,
+            "a transfer moves the warrior at once and leaves the other mech unassigned, with no confirmation");
+        roster.Assign(roster.Mechs[1].Id, roster.Warriors[0].Id); roster.Assign(roster.Mechs[0].Id, before, true); _app.Hangar.Refresh(); await Frames();
         Check(_app.Hangar.LanceText.Text == "Lance 1 · 4/4" && _app.Hangar.LanceButton.Text == "Move to reserves", "hangar shows the selected mech's lance");
         await Click(_app.Hangar.LanceButton);
         Check(roster.Mechs[1].Lance is null && roster.Mechs[1].WarriorId == roster.Warriors[0].Id && _app.Hangar.LanceText.Text == "Reserves"
