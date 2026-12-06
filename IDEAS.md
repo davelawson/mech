@@ -19,6 +19,7 @@ Starting mechs should be deducted from a budget
 ### Deployment Interface
 
 ### Calendar Interface
+- When the quarter ends, mech warriors lobby for pay increases
 
 ### Briefing Interface
 - While in the briefing, give access to view the battlefield in the actual 3d view, so the player can explore it and come up with ideas and strategies.  Some missions might prohibit this, and sometimes the map could be wrong.
@@ -39,6 +40,8 @@ Starting mechs should be deducted from a budget
 - Armour/Rear armour
 - Make ongoing work somehow more visible
 - Be clear about number of hangars
+- indicate which mechs can have jump jets, and how many.  Reserve slots?
+- indicate number of volleys on ammo slots that are installed
 
 ### Roster Interface
 - Specialist staff.  These are people that add specific one-off bonuses.
@@ -57,6 +60,7 @@ Starting mechs should be deducted from a budget
 - More service history events: top damage dealer in a mission, holding their nerve while Panicked, forcing an enemy surrender, kill milestones beyond the fifth
 - Name enemy MechWarriors so histories (and rivalries) can say who was killed
 - add pilot abilities that help their lance
+- Hostages captured in battle should ransomed back to their employers
 
 ### Mission Screen
 - Extend the negotiable terms beyond payment, insurance limit and salvage picks (for example the deadline)
@@ -106,6 +110,8 @@ Starting mechs should be deducted from a budget
 - Sight is checked from 5.25 m up for every chassis, about waist height on a Griffin, so a tall mech can't see or fire over cover its head clears; consider scaling it with the mech's height.  Consider calculating it for each weapon individually from their mount points. The firing arc fill's sight field (`BattlefieldTerrain.SightField`) uses the same eye height and would need the same change.
 
 ### Main Tactical View
+- opponent pilots should have more reasonable skill setups
+- bonuses to hit from behind
 - cancel maintain range when a movement order is given
 - improved the mech details panel for selections
   - show minimum and maximum range on the sidebar's weapon rows
@@ -146,6 +152,7 @@ Starting mechs should be deducted from a budget
 - See mech conditions in the salvage screen
 - Should you even get salvage if you left a patrol mission?
 - Show how many picks claiming a mech whole would leave over, or how far over the allotment it goes, before you select it.
+- Don't close the screen for everyone at once.  Each person closes it when they want.
 
 ### Debriefing Screen
 - Get rid of a ton of noise
@@ -179,3 +186,6 @@ Starting mechs should be deducted from a budget
 - `scripts/mech capture` crashes in the NVIDIA driver (615.71) at start-up, before any game code runs.
 - The combat-ui check `rendered mechs stand at the simulation hill elevation` is unreliable in slow rendered runs.
 - The unit check `generated-terrain engagement completes without entering impassable terrain` (`TerrainEngagements`) fails on main as of December 3, 2026, and still did on December 4. It fails the same way every run: mech-1 and enemy-1 are still attacking after 1,200 s without a result.
+
+## Networking
+- Sporadic lag from Matt's end.  Can we add logging for events like that in multiplayer.
