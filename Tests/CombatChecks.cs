@@ -370,7 +370,7 @@ internal static partial class CombatChecks
         var chart = StarChart.Instance;
         var system = chart.Systems.First(item => item.Biome is not null && item.Biome != Biome.Valley);
         var offer = new MissionOffer("offer-1", "Checks", "Briefing", "Objective", system.Id, new DateOnly(3025, 1, 1),
-            [new("locust", EnemyPilotRank.Corporal), new("atlas", EnemyPilotRank.Sergeant), new("jenner", EnemyPilotRank.Lieutenant), new("awesome", EnemyPilotRank.Captain)],
+            [new("locust", WarriorExperience.Corporal), new("atlas", WarriorExperience.Sergeant), new("jenner", WarriorExperience.Lieutenant), new("awesome", WarriorExperience.Captain)],
             100_000, 0, 0, Party.Pirates, new(PartyKind.LocalForces, null, "Checks Guard"), MissionKind.Raid);
         var roster = Roster(1);
         var sim = CombatSimulation.DeployMission(roster, [roster.Mechs[0].Id], offer, 5, 183);
@@ -381,7 +381,12 @@ internal static partial class CombatChecks
             "a mission deploys the selected force against its exact opposition");
         check(enemies.Zip(offer.Opposition).All(pair => pair.First.Warrior.Gunnery == MissionTuning.EnemySkill[(int)pair.Second.Rank]
                 && pair.First.Warrior.Piloting == pair.First.Warrior.Gunnery && pair.First.Warrior.Sensors == pair.First.Warrior.Gunnery)
-            && MissionTuning.EnemySkill.SequenceEqual([5, 4, 3, 2]), "enemy pilots are skilled by rank: Corporal 5, Sergeant 4, Lieutenant 3, Captain 2");
+            && MissionTuning.EnemySkill.SequenceEqual([7, 6, 5, 4, 3, 2]),
+            "enemy pilots without rolled skills are skilled by rank: Private 7, Private First Class 6, Corporal 5, Sergeant 4, Lieutenant 3, Captain 2");
+        var rolled = CombatSimulation.DeployMission(roster, [roster.Mechs[0].Id], offer with { Opposition = [EnemyMech.Piloted("locust", new EnemySkills(3, 5, 6, 4))] }, 5, 183)
+            .Units.Single(unit => unit.Side == CombatSide.Enemy).Warrior;
+        check(rolled is { Gunnery: 3, Piloting: 5, Sensors: 6, Grit: 4 } && rolled.Callsign == $"{WarriorSkills.RankName(rolled.Rank)} 1",
+            "a mission deploys enemy pilots with their rolled skills");
         check(enemies.All(unit => unit.ArmorLost == 0 && unit.StructureLost == 0 && unit.Equipment.Values.All(item => item == ComponentCondition.Operational)
             && unit.Ammo.All(bin => bin.Shots == unit.Spec.Ammo.Single(stock => stock.Id == bin.Id).Shots)), "mission opposition starts pristine");
         check(sim.Terrain.Biome == system.Biome && sim.Terrain.Seed == 183, "a mission is fought on its system's biome");

@@ -23,7 +23,7 @@ Starting mechs should be deducted from a budget
 
 ### Briefing Interface
 - While in the briefing, give access to view the battlefield in the actual 3d view, so the player can explore it and come up with ideas and strategies.  Some missions might prohibit this, and sometimes the map could be wrong.
-- Relative strength ignores pilot ranks, so a force of Captains reads the same as a force of Corporals; consider weighting it by rank, as the reward already is.
+- Relative strength ignores enemy pilot skill, which now rises with reputation, so a late force of Lieutenants reads the same as an early force of Corporals; consider weighting it by rank, as the reward already is.
 
 ### Hangar Interface
 - Add control for selling systems from inventory
@@ -66,7 +66,7 @@ Starting mechs should be deducted from a budget
 - if mission refreshes while someone is looking at it, it should tell them
 - ensure variety of difficulties
 - make sure that the force comparison is not against a single lance
-- Scale enemy pilot ranks with reputation and add enemy ranks below Corporal. Enemies average about Sergeant (all skills 4) whatever your reputation, while starting and hired MechWarriors are mostly Private First Class or Corporal.
+- Enemy pilot quality follows reputation only; consider varying it by opponent, such as pirates below the average and Great House regulars above it.
 - Relative strength ignores pilot rank on both sides, so a "close fought" rating can hide a big skill gap.
 - The challenge rating counts mechs in lances but not their weight: two lights meet the same tonnage as two assaults.
 

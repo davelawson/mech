@@ -21,7 +21,7 @@ public sealed record MissionSettlement(MissionOffer Mission, MissionOutcome Outc
     public int SalvagePicks { get; init; }
     public int ExtraPicks => Math.Max(0, SalvagePicks - Mission.SalvagePicks);
     /// <summary>Hostages taken from surrendered enemies, ransomed after a victory, and what their ransom paid.</summary>
-    public EnemyPilotRank[] Hostages { get; init; } = [];
+    public WarriorExperience[] Hostages { get; init; } = [];
     public long Ransom { get; init; }
 }
 public sealed record CampaignSnapshot(int Version, DateOnly Date, long Cash, long PaymentDue,
@@ -660,7 +660,7 @@ public sealed class Campaign
             pilot.Record(At(ServiceEventKind.Injured) with { Causes = item.InjuryCauses.Length > 0 ? [.. item.InjuryCauses] : null, Days = item.Ejected ? 0 : item.InjuryDays });
     }
     /// <summary>The rank of the pilot of enemy "enemy-N", the Nth mech of the opposition.</summary>
-    private static EnemyPilotRank Hostage(MissionOffer offer, string unitId) =>
+    private static WarriorExperience Hostage(MissionOffer offer, string unitId) =>
         int.TryParse(unitId.AsSpan("enemy-".Length), out var number) && unitId.StartsWith("enemy-", StringComparison.Ordinal)
             && number >= 1 && number <= offer.Opposition.Length ? offer.Opposition[number - 1].Rank
             : throw new ArgumentException("The report names an enemy that is not in the opposition.");

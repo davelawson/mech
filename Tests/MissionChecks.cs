@@ -17,12 +17,12 @@ internal static class MissionChecks
         MissionOffer Offer(MissionKind kind, int locations, params EnemyMech[] opposition) => new("offer-1", "Checks", "Briefing.", "Objective.",
             StarChart.Instance.StartingSystemId, Campaign.StartDate, opposition, 100_000, 0, 0, Party.Of(Faction.Davion), Party.Pirates, kind, locations);
         var awesome = DraftCatalog.AllMechs.First(mech => mech.Tonnage == 80); var locust = DraftCatalog.AllMechs.First(mech => mech.Tonnage == 20);
-        var raid = Offer(MissionKind.Raid, 0, new(awesome.Id, EnemyPilotRank.Captain), new(locust.Id, EnemyPilotRank.Corporal));
+        var raid = Offer(MissionKind.Raid, 0, new(awesome.Id, WarriorExperience.Captain), new(locust.Id, WarriorExperience.Corporal));
         check(MissionsPanel.OppositionLines(raid, 100) == "  Opposing force: close fought", "a raid's whole force is rated once, whatever its pilots' ranks");
-        var patrol = Offer(MissionKind.Patrol, 3, new(awesome.Id, EnemyPilotRank.Sergeant, 0), new(locust.Id, EnemyPilotRank.Sergeant, 0), new(locust.Id, EnemyPilotRank.Sergeant, 1));
+        var patrol = Offer(MissionKind.Patrol, 3, new(awesome.Id, WarriorExperience.Sergeant, 0), new(locust.Id, WarriorExperience.Sergeant, 0), new(locust.Id, WarriorExperience.Sergeant, 1));
         check(MissionsPanel.OppositionLines(patrol, 100) == "  Group 1: close fought\n  Group 2: trivial", "each enemy group of a patrol is rated apart");
-        var hold = Offer(MissionKind.TakeAndHold, 0, new(locust.Id, EnemyPilotRank.Sergeant, Wave: 0), new(locust.Id, EnemyPilotRank.Sergeant, Wave: 0),
-            new(awesome.Id, EnemyPilotRank.Sergeant, Wave: 1), new(locust.Id, EnemyPilotRank.Sergeant, Wave: 2));
+        var hold = Offer(MissionKind.TakeAndHold, 0, new(locust.Id, WarriorExperience.Sergeant, Wave: 0), new(locust.Id, WarriorExperience.Sergeant, Wave: 0),
+            new(awesome.Id, WarriorExperience.Sergeant, Wave: 1), new(locust.Id, WarriorExperience.Sergeant, Wave: 2));
         check(MissionsPanel.OppositionLines(hold, 60) == "  Garrison: easy\n  Wave 1: long shot\n  Wave 2: trivial"
             && MissionsPanel.TakeAndHoldText(hold) == "A garrison · 2 reinforcement waves", "a Take and Hold's garrison and each wave are rated apart, uncounted");
 
@@ -122,13 +122,24 @@ internal static class MissionChecks
         var first = good.Offers[0];
         Reject(() => MissionBoard.Restore(good with { Offers = [.. good.Offers, first with { Id = "offer-9999" }] }, campaign.Date), check, "more than ten offers are rejected");
         Reject(() => MissionBoard.Restore(good with { Offers = [first with { SystemId = "nowhere" }, .. good.Offers[1..]] }, campaign.Date), check, "unknown locations are rejected");
-        Reject(() => MissionBoard.Restore(good with { Offers = [first with { Opposition = [new("missing", EnemyPilotRank.Sergeant), .. first.Opposition[1..]] }, .. good.Offers[1..]] }, campaign.Date),
+        Reject(() => MissionBoard.Restore(good with { Offers = [first with { Opposition = [new("missing", WarriorExperience.Sergeant), .. first.Opposition[1..]] }, .. good.Offers[1..]] }, campaign.Date),
             check, "unknown enemy mechs are rejected");
         var formerRanks = System.Text.Json.JsonSerializer.Serialize(good, CampaignStore.JsonOptions).Replace("\"Rank\": \"Corporal\"", "\"Rank\": \"Green\"")
             .Replace("\"Rank\": \"Sergeant\"", "\"Rank\": \"Regular\"").Replace("\"Rank\": \"Lieutenant\"", "\"Rank\": \"Veteran\"").Replace("\"Rank\": \"Captain\"", "\"Rank\": \"Elite\"");
         check(formerRanks.Contains("\"Rank\": \"") && System.Text.Json.JsonSerializer.Deserialize<MissionSnapshot>(formerRanks, CampaignStore.JsonOptions)!.Offers
                 .SelectMany(offer => offer.Opposition).Select(item => item.Rank).SequenceEqual(good.Offers.SelectMany(offer => offer.Opposition).Select(item => item.Rank)),
             "enemy ranks saved under their former names (Green, Regular, Veteran, Elite) load as Corporal, Sergeant, Lieutenant and Captain");
+        var unrolled = good with { Offers = [first with { Opposition = [.. first.Opposition.Select(item => item with { Skills = null })] }, .. good.Offers[1..]] };
+        var json = System.Text.Json.JsonSerializer.Serialize(unrolled, CampaignStore.JsonOptions);
+        var unrolledBoard = MissionBoard.Restore(System.Text.Json.JsonSerializer.Deserialize<MissionSnapshot>(json, CampaignStore.JsonOptions)!, campaign.Date);
+        check(!json.Contains("\"Skills\": null") && unrolledBoard.Available.Single(offer => offer.Id == first.Id).Opposition
+                .All(item => item.Skills is null && item.PilotSkills == EnemySkills.Uniform(item.Rank)),
+            "an offer saved before enemy skills were rolled loads, its pilots with their rank's uniform skills");
+        var misranked = first.Opposition[0] with { Skills = new EnemySkills(2, 2, 2, 2) };
+        Reject(() => MissionBoard.Restore(good with { Offers = [first with { Opposition = [misranked with { Rank = WarriorExperience.Corporal }, .. first.Opposition[1..]] },
+            .. good.Offers[1..]] }, campaign.Date), check, "an enemy pilot whose rank does not match its skills is rejected");
+        Reject(() => MissionBoard.Restore(good with { Offers = [first with { Opposition = [first.Opposition[0] with { Skills = new EnemySkills(1, 7, 7, 7) },
+            .. first.Opposition[1..]] }, .. good.Offers[1..]] }, campaign.Date), check, "an enemy skill outside 2–7 is rejected");
         Reject(() => MissionBoard.Restore(good with { Offers = [first with { Opposition = [] }, .. good.Offers[1..]] }, campaign.Date), check, "an empty opposition is rejected");
         Reject(() => MissionBoard.Restore(good with { Offers = [first with { Kind = MissionKind.Patrol, PatrolLocations = 3, Opposition = [.. first.Opposition.Select(item => item with { Group = null, Wave = null })] },
             .. good.Offers[1..]] }, campaign.Date),
@@ -271,6 +282,46 @@ internal static class MissionChecks
         var fills = Enumerable.Range(0, 300).Select(i => (Target: 80.0 + i * 2, Mechs: MissionGenerator.Fill(new MissionRandom((ulong)i), 80 + i * 2, MissionTuning.WeightOdds))).ToArray();
         var worst = fills.Max(item => Math.Abs(item.Mechs.Sum(mech => mech.Tonnage) - item.Target));
         check(fills.All(item => item.Mechs.Count > 0) && worst <= 20, $"an opposition is filled to within 20 t of its target (worst {worst:0} t)");
+        CheckEnemyPilots(none, mixed, honored, check);
+    }
+
+    private static void CheckEnemyPilots(Reputation none, Reputation mixed, Reputation honored, Action<bool, string> check)
+    {
+        check(Math.Abs(MissionGenerator.EnemyPoints(none) - 12) < 1e-9 && Math.Abs(MissionGenerator.EnemyPoints(honored) - 40) < 1e-9
+            && Math.Abs(MissionGenerator.EnemyPoints(mixed) - 17.6) < 1e-9,
+            "enemy pilots aim for 12 skill points at no reputation and 40 at the cap, scaling with standing as tonnage does (60 standing: 17.6)");
+        foreach (var (target, typical) in new[] { (12.0, WarriorExperience.Corporal), (40.0, WarriorExperience.Lieutenant) })
+        {
+            var random = new MissionRandom(7);
+            var pilots = Enumerable.Range(0, 4000).Select(_ => MissionGenerator.EnemyPilotSkills(random, target)).ToArray();
+            var mean = pilots.Average(item => item.Points);
+            var share = pilots.Count(item => item.Rank == typical) / (double)pilots.Length;
+            var ranks = pilots.Select(item => item.Rank).Distinct().Count();
+            var mixedSkills = pilots.Count(item => new[] { item.Gunnery, item.Piloting, item.Sensors, item.Grit }.Distinct().Count() > 1) / (double)pilots.Length;
+            check(Math.Abs(mean - target) < 1.5 && share > .7 && ranks >= 2 && mixedSkills > .9 && pilots.All(item => item.Valid),
+                $"enemy pilots aiming for {target} points average {mean:0.0}, mostly {typical} ({share:P0}) across {ranks} ranks, "
+                + $"with uneven skills ({mixedSkills:P0})");
+        }
+        var chart = StarChart.Instance;
+        double MeanPoints(Reputation reputation) => Enumerable.Range(0, 200)
+            .SelectMany(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart, reputation).Opposition)
+            .Average(item => item.PilotSkills.Points);
+        var offers = Enumerable.Range(0, 200).Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart, honored)).ToArray();
+        check(offers.SelectMany(offer => offer.Opposition).All(item => item.Skills is { } skills && skills.Valid && skills.Rank == item.Rank),
+            "every enemy pilot in an offer has rolled skills, and its rank is the one those skills make");
+        var low = MeanPoints(none); var high = MeanPoints(honored);
+        check(Math.Abs(low - 12) < 1.5 && Math.Abs(high - 40) < 1.5, $"offers' enemy pilots average {low:0.0} points at no reputation and {high:0.0} at the cap");
+        var pilot = MissionTuning.EnemyPilot(EnemyMech.Piloted("locust", new EnemySkills(3, 5, 6, 7)), 2);
+        check(pilot.Gunnery == 3 && pilot.Piloting == 5 && pilot.Sensors == 6 && pilot.Grit == 7 && pilot.Rank == WarriorExperience.Corporal
+                && pilot.Callsign == "Corporal 2",
+            "an enemy pilot fights with its rolled skills and is called by the rank they make");
+        check(MissionTuning.EnemyPilot(WarriorExperience.PrivateFirstClass, 3).Callsign == "Private First Class 3"
+                && Enum.GetValues<WarriorExperience>().All(rank => MissionTuning.EnemyPilot(rank, 1).Rank == rank),
+            "a rank's uniform skills make that rank, Private to Captain");
+        check(MissionTuning.RankMultiplier.SequenceEqual([.6, .7, .8, 1, 1.25, 1.5])
+                && Math.Abs(MissionGenerator.Difficulty([new("locust", WarriorExperience.Private), new("locust", WarriorExperience.PrivateFirstClass)])
+                    - DraftCatalog.Mech("locust").Tonnage * 1.3) < 1e-9,
+            "difficulty weights Private 0.6 and Private First Class 0.7, below Corporal's 0.8");
     }
 
     private static void CheckPatrols(StarChart chart, Action<bool, string> check)

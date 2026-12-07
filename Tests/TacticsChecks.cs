@@ -6,7 +6,7 @@ namespace Mech.Tests;
 /// movement, cohesion, pulling back and routing, roles, adaptive heat and ammo, and covering a mate. Engine-free; flat ground unless a check needs terrain.</summary>
 internal static class TacticsChecks
 {
-    private static WarriorSpec Pilot(EnemyPilotRank rank = EnemyPilotRank.Lieutenant, int number = 1) => MissionTuning.EnemyPilot(rank, number);
+    private static WarriorSpec Pilot(WarriorExperience rank = WarriorExperience.Lieutenant, int number = 1) => MissionTuning.EnemyPilot(rank, number);
 
     private static CombatUnit Mech(string id, string chassis, CombatSide side, Vector2 position, WarriorSpec? pilot = null, int? group = null, int? wave = null)
     {
@@ -17,7 +17,7 @@ internal static class TacticsChecks
                 .Select(item => new EquipmentCondition(item, ComponentCondition.Operational)),
             spec.Ammo.Select(item => new AmmoCondition(item.Id, item.Shots)), position, side == CombatSide.Friendly ? 0 : null, group) { Wave = wave };
     }
-    private static CombatUnit Enemy(string chassis, Vector2 position, EnemyPilotRank rank = EnemyPilotRank.Lieutenant, int number = 1) =>
+    private static CombatUnit Enemy(string chassis, Vector2 position, WarriorExperience rank = WarriorExperience.Lieutenant, int number = 1) =>
         Mech($"enemy-{number}", chassis, CombatSide.Enemy, position, Pilot(rank, number));
     private static CombatUnit Friend(string chassis, Vector2 position, int number = 1) =>
         Mech($"mech-{number}", chassis, CombatSide.Friendly, position, TestPilots.Warriors[number - 1]);
@@ -80,7 +80,7 @@ internal static class TacticsChecks
         // A mission's opposition of six lands as two lances, each around its own drop site.
         var roster = ForceRoster.Create("Lances", [DraftCatalog.Mech("griffin")], TestPilots.Warriors.Take(1));
         roster.Assign(roster.Mechs[0].Id, roster.Warriors[0].Id);
-        EnemyMech[] six = [.. new[] { "locust", "jenner", "griffin", "wolverine", "catapult", "awesome" }.Select(mech => new EnemyMech(mech, EnemyPilotRank.Sergeant))];
+        EnemyMech[] six = [.. new[] { "locust", "jenner", "griffin", "wolverine", "catapult", "awesome" }.Select(mech => new EnemyMech(mech, WarriorExperience.Sergeant))];
         var offer = new MissionOffer("offer-1", "Raid", "Briefing.", "Destroy", StarChart.Instance.StartingSystemId, Campaign.StartDate, six, 100_000, 0, 0,
             Party.Of(Faction.Steiner), Party.Pirates, MissionKind.Raid);
         var raid = CombatSimulation.DeployMission(roster, [roster.Mechs[0].Id], offer, 5, 183, Biome.Grassland);
@@ -171,7 +171,7 @@ internal static class TacticsChecks
         strafer.HeatLimit = CombatRules.DefaultHeatLimit; strafer.AddHeat(CombatRules.DefaultHeatLimit + 5 - strafer.Heat); sim.Advance(.5);
         check(strafer.Movement == MovementMode.Walk, "too hot to run, it walks even under fire");
 
-        var corporal = Enemy("griffin", Vector2.Zero, EnemyPilotRank.Corporal); var target = Friend("awesome", new(0, -corporal.PreferredDistance));
+        var corporal = Enemy("griffin", Vector2.Zero, WarriorExperience.Corporal); var target = Friend("awesome", new(0, -corporal.PreferredDistance));
         var line = Battle(corporal, target); line.Advance(3);
         check(corporal.AiMove == AiMovement.Keep && Math.Abs(corporal.Position.X) < 5, "a Corporal holds its range rather than strafing");
 
@@ -224,12 +224,12 @@ internal static class TacticsChecks
 
     private static void CheckPullBack(Action<bool, string> check)
     {
-        CombatSimulation Pair(EnemyPilotRank rank, out CombatUnit hurt, out CombatUnit mate, out CombatUnit foe)
+        CombatSimulation Pair(WarriorExperience rank, out CombatUnit hurt, out CombatUnit mate, out CombatUnit foe)
         {
             hurt = Enemy("wolverine", new(-60, 0), rank, 1); mate = Enemy("wolverine", new(60, 0), rank, 2); foe = Friend("awesome", new(0, -600));
             return Battle(hurt, mate, foe);
         }
-        var sim = Pair(EnemyPilotRank.Lieutenant, out var hurt, out var mate, out var foe);
+        var sim = Pair(WarriorExperience.Lieutenant, out var hurt, out var mate, out var foe);
         sim.Advance(.05);
         hurt.Stress = StressLevel.Stressed; sim.Advance(.5);
         check(hurt.PullingBack && hurt.Order == CombatOrder.Move && hurt.Destination.DistanceTo(foe.Position) >= mate.Position.DistanceTo(foe.Position) + CombatRules.PullBackDistance - 30
@@ -241,21 +241,21 @@ internal static class TacticsChecks
         check(!hurt.PullingBack && hurt.Order == CombatOrder.Attack && sim.Events.Any(item => item.Text.Contains("returns to the line")),
             "Excited or calmer after 20 s back without a hit, it returns to the line");
 
-        var corporals = Pair(EnemyPilotRank.Corporal, out var corporal, out _, out _); corporals.Advance(.05);
+        var corporals = Pair(WarriorExperience.Corporal, out var corporal, out _, out _); corporals.Advance(.05);
         corporal.Stress = StressLevel.Stressed; corporals.Advance(.5);
         var stressedHolds = !corporal.PullingBack;
         corporal.Stress = StressLevel.Panicked; corporals.Advance(.5);
         check(stressedHolds && corporal.PullingBack, "a Corporal pulls back only once Panicked");
 
         // A Lieutenant pulls back after losing a quarter of what it had in 15 s.
-        var damage = Pair(EnemyPilotRank.Lieutenant, out var battered, out _, out _); damage.Advance(.05);
+        var damage = Pair(WarriorExperience.Lieutenant, out var battered, out _, out _); damage.Advance(.05);
         var light = (int)(battered.Toughness * .2f);
         battered.RecentDamage.Add((damage.Elapsed, light)); damage.Advance(.5);
         var holds = !battered.PullingBack;
         battered.RecentDamage.Add((damage.Elapsed, light)); damage.Advance(.5);
         check(holds && battered.PullingBack, "heavy damage in a short time pulls a mech back");
 
-        var breach = Pair(EnemyPilotRank.Lieutenant, out var stripped, out _, out _); breach.Advance(.05);
+        var breach = Pair(WarriorExperience.Lieutenant, out var stripped, out _, out _); breach.Advance(.05);
         stripped.Locations[MechLocation.CenterTorso].RearArmor = 0; breach.Advance(.5);
         var rearIgnored = !stripped.PullingBack;
         stripped.Locations[MechLocation.CenterTorso].Armor = 0; breach.Advance(.5);
@@ -273,7 +273,7 @@ internal static class TacticsChecks
     private static void CheckRout(Action<bool, string> check)
     {
         // A Griffin missing an arm faces four Awesomes: some six times its strength.
-        CombatSimulation Odds(int foes, out CombatUnit griffin, EnemyPilotRank rank = EnemyPilotRank.Lieutenant)
+        CombatSimulation Odds(int foes, out CombatUnit griffin, WarriorExperience rank = WarriorExperience.Lieutenant)
         {
             griffin = Enemy("griffin", new(0, 600), rank);
             var sim = Battle([griffin, .. Enumerable.Range(1, foes).Select(i => Friend("awesome", new(i * 100 - 250, -400), i))]);
@@ -395,9 +395,10 @@ internal static class TacticsChecks
 
     private static void CheckRanks(Action<bool, string> check)
     {
-        var ranks = Enum.GetValues<EnemyPilotRank>().Select(rank => Pilot(rank)).ToArray();
-        check(ranks.Select(CombatRules.TacticalRank).SequenceEqual([WarriorExperience.Corporal, WarriorExperience.Sergeant, WarriorExperience.Lieutenant, WarriorExperience.Captain]),
-            "enemy pilot ranks map onto the four tactical ranks");
+        check(Enum.GetValues<WarriorExperience>().Select(rank => CombatRules.TacticalRank(Pilot(rank))).SequenceEqual([WarriorExperience.Corporal,
+                WarriorExperience.Corporal, WarriorExperience.Corporal, WarriorExperience.Sergeant, WarriorExperience.Lieutenant, WarriorExperience.Captain]),
+            "enemy pilot ranks map onto the four tactical ranks, Private and Private First Class fighting as Corporals");
+        var ranks = new[] { WarriorExperience.Corporal, WarriorExperience.Sergeant, WarriorExperience.Lieutenant, WarriorExperience.Captain }.Select(rank => Pilot(rank)).ToArray();
         check(ranks.Select(CombatRules.FocusFactor).SequenceEqual([.25f, .5f, 1, 1.25f]) && ranks.Select(CombatRules.PullBackShare).SequenceEqual([.35f, .3f, .25f, .2f])
             && ranks.Select(CombatRules.RoutRatio).SequenceEqual([2f, 2.5f, 3, 3.5f]), "the rank table: focus, pull-back share and rout ratio");
         check(CombatRules.TacticalRank(TestPilots.Warriors[0] with { Gunnery = 6, Piloting = 6, Sensors = 6, Grit = 6 }) == WarriorExperience.Corporal,

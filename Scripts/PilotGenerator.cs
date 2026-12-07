@@ -113,17 +113,21 @@ public static class PilotGenerator
 
     /// <summary>Starts at <paramref name="start"/> and adds a point at <see cref="PilotTuning.ExtraPointChance"/> each roll, until a roll
     /// fails or <paramref name="cap"/> is reached.</summary>
-    public static int RollPoints(Random random, int start, int cap)
+    public static int RollPoints(Random random, int start, int cap) => RollPoints(random.NextDouble, start, cap);
+    /// <summary>The same roll from any source of uniform draws in [0, 1), such as an offer's <see cref="MissionRandom"/>.</summary>
+    public static int RollPoints(Func<double> next, int start, int cap)
     {
         var points = Math.Min(start, cap);
-        while (points < cap && random.NextDouble() < PilotTuning.ExtraPointChance) points++;
+        while (points < cap && next() < PilotTuning.ExtraPointChance) points++;
         return points;
     }
 
     /// <summary>Gunnery, Piloting, Sensors and Grit, each starting Untrained. A skill is picked by weight and raised one level at that
     /// level's cost; each raise multiplies its weight by <see cref="PilotTuning.RaiseWeightFactor"/>, and a skill at 2 is no longer
     /// picked. Buying stops when the picked skill costs more than the points left; the rest are lost.</summary>
-    public static int[] BuySkills(Random random, int points)
+    public static int[] BuySkills(Random random, int points) => BuySkills(random.NextDouble, points);
+    /// <summary>The same purchase from any source of uniform draws in [0, 1), such as an offer's <see cref="MissionRandom"/>.</summary>
+    public static int[] BuySkills(Func<double> next, int points)
     {
         var ratings = Enumerable.Repeat(WarriorSkills.Untrained, Skills).ToArray();
         var weights = Enumerable.Repeat(1.0, Skills).ToArray();
@@ -131,7 +135,7 @@ public static class PilotGenerator
         {
             var open = Enumerable.Range(0, Skills).Where(i => ratings[i] > WarriorSkills.Expert).ToArray();
             if (open.Length == 0) break;
-            var roll = random.NextDouble() * open.Sum(i => weights[i]);
+            var roll = next() * open.Sum(i => weights[i]);
             var skill = open[^1];
             foreach (var i in open) { if (roll < weights[i]) { skill = i; break; } roll -= weights[i]; }
             var cost = WarriorSkills.RaiseCost(ratings[skill]);

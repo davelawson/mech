@@ -18,7 +18,7 @@ internal static class NegotiationChecks
 
     /// <summary>An offer with the worked example's terms: 300,000 payment, 4 picks and a 100,000 insurance limit, worth 600,000.</summary>
     private static MissionOffer Offer(Party employer) => new("offer-1", "Checks", "Briefing.", "Objective.", StarChart.Instance.StartingSystemId,
-        Campaign.StartDate, [new(DraftCatalog.AllMechs[0].Id, EnemyPilotRank.Sergeant)], 300_000, 4, 100_000, employer, Party.Pirates, MissionKind.Raid);
+        Campaign.StartDate, [new(DraftCatalog.AllMechs[0].Id, WarriorExperience.Sergeant)], 300_000, 4, 100_000, employer, Party.Pirates, MissionKind.Raid);
 
     private static void CheckRules(Action<bool, string> check)
     {
@@ -189,9 +189,13 @@ internal static class NegotiationChecks
         {
             var copy = Campaign.Restore(campaign.Snapshot());
             var id = copy.Missions.Available[2].Id; var terms = ContractTerms.Of(copy.Missions.Available[2]);
-            return Enumerable.Range(1, 6).Select(round => copy.ProposeTerms(id, terms with { Payment = Up(terms.Payment) + 30_000 * round })).ToArray();
+            // Propose until the employer's patience runs out or a proposal closes the talks, at most six rounds.
+            var replies = new List<NegotiationResult>();
+            for (var round = 1; round <= 6 && copy.Missions.NegotiationFor(id, copy.Reputation) is { Closed: false, Exhausted: false }; round++)
+                replies.Add(copy.ProposeTerms(id, terms with { Payment = Up(terms.Payment) + 30_000 * round }));
+            return replies.ToArray();
         }).ToArray();
-        check(answers[0].SequenceEqual(answers[1]), "reviews follow the saved state");
+        check(answers[0].Length >= 2 && answers[0].SequenceEqual(answers[1]), "reviews follow the saved state");
         var untouched = CampaignChecks.NewCompany(21);
         untouched.AdvanceOneDay(); campaign.AdvanceOneDay();
         check(campaign.Missions.Available.Select(item => item.Name).SequenceEqual(untouched.Missions.Available.Select(item => item.Name)),

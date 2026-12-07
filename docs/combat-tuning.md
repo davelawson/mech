@@ -123,10 +123,20 @@ Systems of 4,000,000,000 people or more (116) are also Urban.
 
 ## Mission opposition
 
-A mission's enemy pilots are unnamed, called by rank and number ("Lieutenant 2"), with the same rating in every skill by rank (`MissionTuning.EnemySkill`). The ranks are the ones those uniform skills make, so they match a MechWarrior's (renamed November 24, 2026 from Green, Regular, Veteran and Elite; saves with the former names still load):
+A mission's enemy pilots are unnamed, called by rank and number ("Lieutenant 2"). Since December 6, 2026 each has its own Gunnery, Piloting, Sensors and Grit, rolled when the offer is posted the way a new MechWarrior's are, around an average that rises with reputation (see [Enemy pilots](design.md#challenge-rating-confirmed-november-13-2026)). Their rank is the one their skill points make, as a MechWarrior's is, Private to Captain; Privates and Privates First Class fight as Corporals (see [enemy tactics](combat-design.md#enemy-tactics-confirmed-november-27-2026)).
+
+| Value | Setting (`MissionTuning`) |
+| --- | --- |
+| Average skill points, no reputation → cap | 12 → 40 (`MinEnemyPoints`, `MaxEnemyPoints`) |
+| Roll start below the average | 4 (`EnemyPointHeadStart`); points cap 60 |
+| Difficulty weight by rank | Private 0.6 · Private First Class 0.7 · Corporal 0.8 · Sergeant 1.0 · Lieutenant 1.25 · Captain 1.5 (`RankMultiplier`) |
+
+Offers saved before then keep their ranks, and their pilots have the same rating in every skill by rank (`MissionTuning.EnemySkill`; former names Green, Regular, Veteran and Elite still load as Corporal to Captain):
 
 | Rank | Skill |
 | --- | --- |
+| Private | 7 (Untrained) |
+| Private First Class | 6 (Green) |
 | Corporal | 5 (Regular) |
 | Sergeant | 4 (Veteran) |
 | Lieutenant | 3 (Elite) |
@@ -340,7 +350,7 @@ The rules are in [combat design](combat-design.md#stress-surrender-and-ejection-
 | Side strength | Σ tonnage × structure left ÷ stock structure, over fighting mechs (own) and detected fighting enemies |
 | Fleeing | clear of each known enemy's longest weapon range + 60 m, then to the arena edge; fled within 30 m of it; picks another exit 2 rad round after 10 s within 5 m |
 | Ejection injury | 1 injury (10–20 days) |
-| Ransom (`SalvageTuning.Ransom`) | Corporal 20,000 · Sergeant 40,000 · Lieutenant 80,000 · Captain 150,000 C-bills |
+| Ransom (`SalvageTuning.Ransom`) | Private 5,000 · Private First Class 10,000 · Corporal 20,000 · Sergeant 40,000 · Lieutenant 80,000 · Captain 150,000 C-bills |
 
 A Regular-Grit (5) pilot with nothing happening rolls 2d6 + 4 and calms on 10 or less; under fire at heat 24 (+2) they hold on 8–10 and grow stressed on 11 or more, about one check in twelve.
 

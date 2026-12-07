@@ -2,27 +2,43 @@ using System.Text.Json.Serialization;
 
 namespace Mech;
 
-/// <summary>An enemy pilot's rank, the rank its uniform skills make (see <see cref="MissionTuning.EnemySkill"/>).</summary>
-public enum EnemyPilotRank { Corporal, Sergeant, Lieutenant, Captain }
+/// <summary>An enemy pilot's Gunnery, Piloting, Sensors and Grit, 2–7 like a MechWarrior's.</summary>
+public sealed record EnemySkills(int Gunnery, int Piloting, int Sensors, int Grit)
+{
+    [JsonIgnore] public int Points => WarriorSkills.Spent(Gunnery) + WarriorSkills.Spent(Piloting) + WarriorSkills.Spent(Sensors) + WarriorSkills.Spent(Grit);
+    [JsonIgnore] public WarriorExperience Rank => WarriorSkills.RankFor(Points);
+    [JsonIgnore] public bool Valid => new[] { Gunnery, Piloting, Sensors, Grit }.All(rating => rating is >= WarriorSkills.Expert and <= WarriorSkills.Untrained);
+    /// <summary>Every skill at the rating a rank stands for (see <see cref="MissionTuning.EnemySkill"/>).</summary>
+    public static EnemySkills Uniform(WarriorExperience rank) { var skill = MissionTuning.EnemySkill[(int)rank]; return new(skill, skill, skill, skill); }
+}
 
-/// <summary>One BattleMech of a mission's opposition and the rank of its unnamed pilot. On a patrol, Group is the patrol leg it
-/// guards: group 0 stands between the first and second locations. On a Take and Hold, Wave is 0 for the garrison and 1 to 3 for the
-/// reinforcement wave it arrives with.</summary>
-public sealed record EnemyMech(string MechId, [property: JsonConverter(typeof(EnemyPilotRankConverter))] EnemyPilotRank Rank, int? Group = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Wave = null);
+/// <summary>One BattleMech of a mission's opposition and its unnamed pilot: the pilot's rank, and the skills that make it. Offers
+/// saved before enemy skills were rolled (December 6, 2026) have no skills, and their pilots take their rank's uniform skills. On a
+/// patrol, Group is the patrol leg it guards: group 0 stands between the first and second locations. On a Take and Hold, Wave is 0
+/// for the garrison and 1 to 3 for the reinforcement wave it arrives with.</summary>
+public sealed record EnemyMech(string MechId, [property: JsonConverter(typeof(EnemyRankConverter))] WarriorExperience Rank, int? Group = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Wave = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EnemySkills? Skills = null)
+{
+    /// <summary>The pilot's skills: those rolled for it, or its rank's uniform skills.</summary>
+    [JsonIgnore] public EnemySkills PilotSkills => Skills ?? EnemySkills.Uniform(Rank);
+    /// <summary>A mech whose pilot has these rolled skills, ranked by the points they hold.</summary>
+    public static EnemyMech Piloted(string mechId, EnemySkills skills, int? group = null, int? wave = null) => new(mechId, skills.Rank, group, wave, skills);
+}
 
-/// <summary>Reads enemy ranks by name, including the names saves used before November 24, 2026 (Green, Regular, Veteran, Elite).</summary>
-public sealed class EnemyPilotRankConverter : JsonConverter<EnemyPilotRank>
+/// <summary>Reads enemy ranks by name, including the names saves used before November 24, 2026 (Green, Regular, Veteran, Elite,
+/// which were Corporal to Captain).</summary>
+public sealed class EnemyRankConverter : JsonConverter<WarriorExperience>
 {
     private static readonly string[] Former = ["Green", "Regular", "Veteran", "Elite"];
-    public override EnemyPilotRank Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+    public override WarriorExperience Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
     {
         var name = reader.TokenType == System.Text.Json.JsonTokenType.String ? reader.GetString() : throw new System.Text.Json.JsonException("An enemy rank must be a name.");
-        if (Enum.TryParse<EnemyPilotRank>(name, out var rank) && Enum.IsDefined(rank) && !int.TryParse(name, out _)) return rank;
+        if (Enum.TryParse<WarriorExperience>(name, out var rank) && Enum.IsDefined(rank) && !int.TryParse(name, out _)) return rank;
         var former = Array.IndexOf(Former, name);
-        return former >= 0 ? (EnemyPilotRank)former : throw new System.Text.Json.JsonException($"Unknown enemy rank \"{name}\".");
+        return former >= 0 ? WarriorExperience.Corporal + former : throw new System.Text.Json.JsonException($"Unknown enemy rank \"{name}\".");
     }
-    public override void Write(System.Text.Json.Utf8JsonWriter writer, EnemyPilotRank value, System.Text.Json.JsonSerializerOptions options) =>
+    public override void Write(System.Text.Json.Utf8JsonWriter writer, WarriorExperience value, System.Text.Json.JsonSerializerOptions options) =>
         writer.WriteStringValue(value.ToString());
 }
 
@@ -107,7 +123,7 @@ public static class MissionTuning
     public const double DailyRemovalChance = .5;
     public const int LocationJumps = 3;
     public const int DeadlineSlackDays = 14;
-    // Odds by MechWeightClass and EnemyPilotRank order.
+    // Odds by MechWeightClass order.
     public static readonly int[] WeightOdds = [40, 35, 18, 7];
     /// <summary>Patrols meet lighter mechs.</summary>
     public static readonly int[] PatrolWeightOdds = [55, 30, 12, 3];
@@ -125,10 +141,17 @@ public static class MissionTuning
     public const double GarrisonShare = .5, WaveShare = .5;
     /// <summary>A Take and Hold has 1 to 3 reinforcement waves, each count equally likely.</summary>
     public const int MinWaves = 1, MaxWaves = 3;
-    public static readonly int[] RankOdds = [20, 50, 22, 8];
-    public static readonly double[] RankMultiplier = [.8, 1, 1.25, 1.5];
-    /// <summary>Gunnery, piloting and sensors of an enemy pilot, by EnemyPilotRank order.</summary>
-    public static readonly int[] EnemySkill = [5, 4, 3, 2];
+    /// <summary>How much an enemy mech's tonnage counts toward an offer's difficulty, by its pilot's WarriorExperience order.</summary>
+    public static readonly double[] RankMultiplier = [.6, .7, .8, 1, 1.25, 1.5];
+    /// <summary>The rating in every skill that a rank stands for, by WarriorExperience order: what a pilot in an offer saved before
+    /// enemy skills were rolled gets, and test pilots built from a rank.</summary>
+    public static readonly int[] EnemySkill = [7, 6, 5, 4, 3, 2];
+    /// <summary>The skill points an enemy pilot holds on average at no reputation and at the challenge reputation cap: about
+    /// all-Regular (Corporal) and all-Elite (Lieutenant).</summary>
+    public const double MinEnemyPoints = 12, MaxEnemyPoints = 40;
+    /// <summary>An enemy pilot's points roll starts this far below the average it aims for: the extra points the roll adds, less
+    /// those buying leaves unspent, come to about this many.</summary>
+    public const int EnemyPointHeadStart = 4;
     public const long CBillsPerDifficulty = 4_000;
     public const double RewardVariation = .2;
     public const double MinPaymentShare = .4;
@@ -153,12 +176,15 @@ public static class MissionTuning
     /// <summary>Two Houses border each other at a location when the other holds a system this many jumps from it.</summary>
     public const int BorderJumps = 2;
 
-    /// <summary>The unnamed pilot of the numbered enemy mech, skilled by rank, with a voice that follows from the number.</summary>
-    public static WarriorSpec EnemyPilot(EnemyPilotRank rank, int number)
+    /// <summary>The unnamed pilot of the numbered enemy mech, called by rank, with a voice that follows from the number.</summary>
+    public static WarriorSpec EnemyPilot(EnemyMech mech, int number) => EnemyPilot(mech.Rank, number, mech.PilotSkills);
+    /// <summary>An unnamed enemy pilot of this rank: with these skills, or every skill at the rating the rank stands for.</summary>
+    public static WarriorSpec EnemyPilot(WarriorExperience rank, int number, EnemySkills? skills = null)
     {
-        var skill = EnemySkill[(int)rank];
+        var (gunnery, piloting, sensors, grit) = skills ?? EnemySkills.Uniform(rank);
         var voice = PilotVoices.All[Math.Abs(number) % PilotVoices.All.Length];
-        return new($"enemy-pilot-{number}", $"{rank} pilot", $"{rank} {number}", "", voice.Gender, voice.Id, skill, skill, skill, skill);
+        var name = WarriorSkills.RankName(rank);
+        return new($"enemy-pilot-{number}", $"{name} pilot", $"{name} {number}", "", voice.Gender, voice.Id, gunnery, piloting, sensors, grit);
     }
 }
 
@@ -205,7 +231,7 @@ public static class MissionGenerator
         var system = chart[systemId];
         var locations = kind == MissionKind.Patrol ? MissionTuning.MinPatrolLocations + random.Pick(MissionTuning.PatrolLocationOdds) : 0;
         var waves = kind == MissionKind.TakeAndHold ? MissionTuning.MinWaves + random.Next(MissionTuning.MaxWaves - MissionTuning.MinWaves + 1) : 0;
-        var opposition = Opposition(random, kind, ChallengeTonnage(random, reputation, mechs), locations, waves);
+        var opposition = Opposition(random, kind, ChallengeTonnage(random, reputation, mechs), EnemyPoints(reputation), locations, waves);
         var budget = Difficulty(opposition) * MissionTuning.CBillsPerDifficulty
             * (1 - MissionTuning.RewardVariation + 2 * MissionTuning.RewardVariation * random.NextDouble());
         var paymentShare = MissionTuning.MinPaymentShare + (1 - MissionTuning.MinPaymentShare) * random.NextDouble();
@@ -235,7 +261,7 @@ public static class MissionGenerator
     public static MissionOffer SimulatedPatrol(MissionRandom random, Reputation reputation, int mechs = ForceRoster.LanceSize)
     {
         var locations = MissionTuning.MinPatrolLocations + random.Pick(MissionTuning.PatrolLocationOdds);
-        var opposition = Opposition(random, MissionKind.Patrol, ChallengeTonnage(random, reputation, mechs), locations, 0);
+        var opposition = Opposition(random, MissionKind.Patrol, ChallengeTonnage(random, reputation, mechs), EnemyPoints(reputation), locations, 0);
         return new("offer-1", "Simulated patrol", "A simulated patrol.", MissionTuning.PatrolObjective, StarChart.Instance.StartingSystemId,
             Campaign.StartDate, opposition, 1, 0, 0, Party.Pirates, Party.Pirates, MissionKind.Patrol, locations);
     }
@@ -244,7 +270,7 @@ public static class MissionGenerator
     public static MissionOffer SimulatedTakeAndHold(MissionRandom random, Reputation reputation, int mechs = ForceRoster.LanceSize)
     {
         var waves = MissionTuning.MinWaves + random.Next(MissionTuning.MaxWaves - MissionTuning.MinWaves + 1);
-        var opposition = Opposition(random, MissionKind.TakeAndHold, ChallengeTonnage(random, reputation, mechs), 0, waves);
+        var opposition = Opposition(random, MissionKind.TakeAndHold, ChallengeTonnage(random, reputation, mechs), EnemyPoints(reputation), 0, waves);
         return new("offer-1", "Simulated Take and Hold", "A simulated Take and Hold.", MissionTuning.TakeAndHoldObjective(waves),
             StarChart.Instance.StartingSystemId, Campaign.StartDate, opposition, 1, 0, 0, Party.Pirates, Party.Pirates, MissionKind.TakeAndHold);
     }
@@ -254,11 +280,28 @@ public static class MissionGenerator
 
     /// <summary>Default opposition tonnage per full lance: each faction's standing counts from zero up, summed, then scaled linearly
     /// from the minimum at none to the maximum at the cap.</summary>
-    public static double DefaultTonnage(Reputation reputation)
+    public static double DefaultTonnage(Reputation reputation) =>
+        MissionTuning.MinChallengeTons + (MissionTuning.MaxChallengeTons - MissionTuning.MinChallengeTons) * ChallengeLevel(reputation);
+
+    /// <summary>How far the company's reputation has carried its challenge, 0 at none to 1 at the cap: each faction's standing
+    /// counts from zero up, summed.</summary>
+    public static double ChallengeLevel(Reputation reputation)
     {
         var standing = Enum.GetValues<Faction>().Sum(faction => Math.Max(0, reputation.Value(faction)));
-        return MissionTuning.MinChallengeTons + (MissionTuning.MaxChallengeTons - MissionTuning.MinChallengeTons)
-            * Math.Min(1, standing / (double)MissionTuning.ChallengeReputationCap);
+        return Math.Min(1, standing / (double)MissionTuning.ChallengeReputationCap);
+    }
+
+    /// <summary>The skill points enemy pilots hold on average, rising with reputation as the default tonnage does.</summary>
+    public static double EnemyPoints(Reputation reputation) =>
+        MissionTuning.MinEnemyPoints + (MissionTuning.MaxEnemyPoints - MissionTuning.MinEnemyPoints) * ChallengeLevel(reputation);
+
+    /// <summary>An enemy pilot's skills, made as a new MechWarrior's are: points rolled from a start <see
+    /// cref="MissionTuning.EnemyPointHeadStart"/> below the average, capped at four Legendary skills, then spent on skills.</summary>
+    public static EnemySkills EnemyPilotSkills(MissionRandom random, double points)
+    {
+        var start = Math.Max(0, (int)Math.Round(points) - MissionTuning.EnemyPointHeadStart);
+        var ratings = PilotGenerator.BuySkills(random.NextDouble, PilotGenerator.RollPoints(random.NextDouble, start, 4 * WarriorSkills.Spent(WarriorSkills.Expert)));
+        return new(ratings[0], ratings[1], ratings[2], ratings[3]);
     }
 
     /// <summary>The default for the company's mechs in lances, each a quarter of a full lance and at least one counted, times a
@@ -274,16 +317,16 @@ public static class MissionGenerator
     /// <summary>Raids and defenses fill one force to the target. A patrol takes half as much again, split evenly between its groups,
     /// each filled to its share from lighter odds. A Take and Hold fills its garrison, then each wave, to half the target. Pilot ranks
     /// roll separately.</summary>
-    private static EnemyMech[] Opposition(MissionRandom random, MissionKind kind, double target, int locations, int waves)
+    private static EnemyMech[] Opposition(MissionRandom random, MissionKind kind, double target, double points, int locations, int waves)
     {
         if (kind == MissionKind.TakeAndHold)
             return Enumerable.Range(0, waves + 1).SelectMany(wave => Fill(random, target * (wave == 0 ? MissionTuning.GarrisonShare : MissionTuning.WaveShare),
-                MissionTuning.WeightOdds).Select(mech => new EnemyMech(mech.Id, (EnemyPilotRank)random.Pick(MissionTuning.RankOdds), Wave: wave)).ToArray()).ToArray();
+                MissionTuning.WeightOdds).Select(mech => EnemyMech.Piloted(mech.Id, EnemyPilotSkills(random, points), wave: wave)).ToArray()).ToArray();
         if (kind != MissionKind.Patrol)
-            return Fill(random, target, MissionTuning.WeightOdds).Select(mech => new EnemyMech(mech.Id, (EnemyPilotRank)random.Pick(MissionTuning.RankOdds))).ToArray();
+            return Fill(random, target, MissionTuning.WeightOdds).Select(mech => EnemyMech.Piloted(mech.Id, EnemyPilotSkills(random, points))).ToArray();
         var groups = locations - 1; var share = target * MissionTuning.PatrolTonnageMultiplier / groups;
         return Enumerable.Range(0, groups).SelectMany(group => Fill(random, share, MissionTuning.PatrolWeightOdds)
-            .Select(mech => new EnemyMech(mech.Id, (EnemyPilotRank)random.Pick(MissionTuning.RankOdds), group)).ToArray()).ToArray();
+            .Select(mech => EnemyMech.Piloted(mech.Id, EnemyPilotSkills(random, points), group)).ToArray()).ToArray();
     }
 
     /// <summary>Draws mechs by weight class while they fit under the target, then ends with the catalog mech that lands closest
@@ -613,6 +656,7 @@ public sealed class MissionBoard
         && offer.SystemId is not null && _chart.Contains(offer.SystemId) && offer.Posted <= date
         && Enum.IsDefined(offer.Kind) && offer.LegacyRaid is null
         && offer.Opposition is { Length: > 0 } && offer.Opposition.All(item => item is not null && Enum.IsDefined(item.Rank)
+            && (item.Skills is null || item.Skills.Valid && item.Skills.Rank == item.Rank)
             && DraftCatalog.AllMechs.Any(mech => mech.Id == item.MechId))
         && (offer.Kind == MissionKind.Patrol
             ? offer.PatrolLocations is >= MissionTuning.MinPatrolLocations and <= MissionTuning.MaxPatrolLocations

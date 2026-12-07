@@ -16,8 +16,8 @@ internal static class TakeAndHoldChecks
     /// <summary>A garrison of two, then one mech in each of <paramref name="waves"/> waves.</summary>
     internal static MissionOffer Offer(int waves = 2)
     {
-        EnemyMech[] opposition = [new("locust", EnemyPilotRank.Corporal, Wave: 0), new("jenner", EnemyPilotRank.Corporal, Wave: 0),
-            .. Enumerable.Range(1, waves).Select(wave => new EnemyMech("commando", EnemyPilotRank.Corporal, Wave: wave))];
+        EnemyMech[] opposition = [new("locust", WarriorExperience.Corporal, Wave: 0), new("jenner", WarriorExperience.Corporal, Wave: 0),
+            .. Enumerable.Range(1, waves).Select(wave => new EnemyMech("commando", WarriorExperience.Corporal, Wave: wave))];
         return new("offer-1", "Take and Hold at Checks", "Briefing.", MissionTuning.TakeAndHoldObjective(waves), StarChart.Instance.StartingSystemId,
             Campaign.StartDate, opposition, 100_000, 0, 0, Party.Of(Faction.Steiner), Party.Pirates, MissionKind.TakeAndHold);
     }
@@ -117,7 +117,7 @@ internal static class TakeAndHoldChecks
     }
 
     private static MissionOffer CombatChecksOffer() => new("offer-1", "Raid on Checks", "Briefing.", MissionTuning.RaidObjective, StarChart.Instance.StartingSystemId,
-        Campaign.StartDate, [new("locust", EnemyPilotRank.Corporal)], 100_000, 0, 0, Party.Pirates, new(PartyKind.LocalForces, null, "Checks Guard"), MissionKind.Raid);
+        Campaign.StartDate, [new("locust", WarriorExperience.Corporal)], 100_000, 0, 0, Party.Pirates, new(PartyKind.LocalForces, null, "Checks Guard"), MissionKind.Raid);
 
     /// <summary>Puts the company at the centre with the garrison destroyed and runs until the capture.</summary>
     private static CombatSimulation Captured(int waves = 2, int company = 1)

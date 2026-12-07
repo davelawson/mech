@@ -3,9 +3,10 @@ namespace Mech;
 /// <summary>Numbers for salvage, recorded in docs/design.md.</summary>
 public static class SalvageTuning
 {
-    /// <summary>C-bills paid for each hostage when a won mission settles, by EnemyPilotRank order: Corporal, Sergeant, Lieutenant, Captain.</summary>
-    public static readonly long[] Ransom = [20_000, 40_000, 80_000, 150_000];
-    public static long RansomFor(EnemyPilotRank rank) => Ransom[(int)rank];
+    /// <summary>C-bills paid for each hostage when a won mission settles, by WarriorExperience order: Private, Private First Class,
+    /// Corporal, Sergeant, Lieutenant, Captain.</summary>
+    public static readonly long[] Ransom = [5_000, 10_000, 20_000, 40_000, 80_000, 150_000];
+    public static long RansomFor(WarriorExperience rank) => Ransom[(int)rank];
     /// <summary>Picks a player may take beyond the contract's allotment, each at a reputation cost.</summary>
     public const int ExtraPicks = 6;
     /// <summary>Picks to claim a whole mech, by MechWeightClass order.</summary>
