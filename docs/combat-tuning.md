@@ -119,7 +119,7 @@ Each rock is one of its biome's formations, drawn by weight, with a radius drawn
 | Split boulder | 6.3–11.2 m | 0.7–0.95 |
 | Boulder pile | 8.4–14.7 m | 0.6–0.9 |
 | Tor | 8.4–14 m | 1–1.5 |
-| Slab | 9.1–16.1 m | 0.6–1 |
+| Slab | 9.1–16.1 m | 0.8–1.3 |
 | Crag (also every hand-built rock) | 9.1–20.3 m | 0.9–1.4 |
 | Mesa | 16.1–25.9 m | 0.45–0.7 |
 | Butte | 10.5–16.1 m | 1–1.5 |
@@ -136,7 +136,7 @@ Each rock is one of its biome's formations, drawn by weight, with a radius drawn
 | Arctic | Erratic 3, boulder 3, crag 3, boulder pile 2, fin 2, slab 2, tor 1 |
 | Lunar | Boulder 5, boulder pile 3, split boulder 2, crag 1 |
 | Highlands | Tor 3, crag 3, ledge 2, slab 2, erratic 2, boulder 2, fin 1, basalt columns 1 |
-| Desert | Mesa 3, butte 3, hoodoo 2, ledge 2, fin 2, spires 1, boulder 1 |
+| Desert | Mesa 4, butte 3, hoodoo 2, ledge 2, fin 2, spires 1, boulder 1 |
 | Tropical | Boulder 2, crag 2, tor 2, ledge 1, boulder pile 1, spires 1 |
 | Grassland | Boulder 3, erratic 3, boulder pile 2, tor 2, split boulder 2, slab 1 |
 | Archipelago | Crag 2, boulder 2, ledge 2, spires 1, slab 1, boulder pile 1, basalt columns 1 |

@@ -143,7 +143,7 @@ public static partial class BattlefieldTerrainView
             case RockShape.Slab:
             {
                 // A thick plate of rock tilted up out of the ground, with a few stones at its foot.
-                var tilt = rock.Next(.9f, 1.3f); var thickness = rock.Next(.22f, .32f);
+                var tilt = rock.Next(1.05f, 1.35f); var thickness = rock.Next(.22f, .32f);
                 var outline = rock.Outline(random.Next(5, 8), .15f).Select(corner => new Vector2(corner.X * .55f, corner.Y * .95f)).ToArray();
                 var up = new Vector3(0, MathF.Cos(tilt), -MathF.Sin(tilt)); var along = new Vector3(0, MathF.Sin(tilt), MathF.Cos(tilt));
                 Vector3 Plate(Vector2 corner, float side) => new Vector3(corner.X, 0, 0) + along * (corner.Y + .6f) + up * side * thickness / 2;
