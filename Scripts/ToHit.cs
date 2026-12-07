@@ -76,7 +76,7 @@ public sealed partial class CombatSimulation
 {
     /// <summary>Fills in each source's part of the target number, indexed by <see cref="ToHitSource"/>. The hit roll, the ammo
     /// economy's penalty and the to-hit tooltip all read these.</summary>
-    private static void ItemizeToHit(CombatUnit attacker, CombatUnit target, CombatWeapon weapon, int vegetation, int indirect, float groundSpeed,
+    private static void ItemizeToHit(CombatUnit attacker, CombatUnit target, CombatWeapon weapon, double vegetation, int indirect, float groundSpeed,
         Span<double> values)
     {
         var distance = attacker.Position.DistanceTo(target.Position);
@@ -98,7 +98,7 @@ public sealed partial class CombatSimulation
     }
     /// <summary>The terrain's speed factor under a mech moving on the ground. Any other mech's aim does not depend on it.</summary>
     private float GroundSpeedFactor(CombatUnit unit) => unit.Moving && !unit.Airborne ? Terrain.SpeedFactor(unit.Position) : 1;
-    public static double HitChance(CombatUnit attacker, CombatUnit target, CombatWeapon weapon, int terrainModifier = 0, float groundSpeed = 1)
+    public static double HitChance(CombatUnit attacker, CombatUnit target, CombatWeapon weapon, double terrainModifier = 0, float groundSpeed = 1)
     {
         var distance = attacker.Position.DistanceTo(target.Position);
         if (distance > weapon.MaximumRange || !attacker.WeaponUsable(weapon) || !CombatRules.InFiringArc(attacker, target, weapon)) return 0;
@@ -108,7 +108,7 @@ public sealed partial class CombatSimulation
     }
     /// <summary>The target-number modifiers beyond gunnery and the base aim: range, minimum range, terrain, heat,
     /// interference, critical damage, and both sides' movement or jumping.</summary>
-    public static double PenaltyModifier(CombatUnit attacker, CombatUnit target, CombatWeapon weapon, int terrainModifier = 0, float groundSpeed = 1)
+    public static double PenaltyModifier(CombatUnit attacker, CombatUnit target, CombatWeapon weapon, double terrainModifier = 0, float groundSpeed = 1)
     {
         Span<double> values = stackalloc double[CombatRules.ToHitSources];
         ItemizeToHit(attacker, target, weapon, terrainModifier, 0, groundSpeed, values);

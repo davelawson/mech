@@ -105,7 +105,9 @@ internal static partial class CombatChecks
         Agrees(sim, f, e, rack);
         var woods = new BattlefieldTerrain(1, [new(TerrainKind.Vegetation, new Vector2(200, 0), 60, 120)], []);
         sim = LrmFixture(terrain: woods); f = Friendly(sim); e = Enemy(sim); sim.RefreshDetection(); rack = f.Weapons[0];
-        check(Names(sim.ReadToHit(f, rack)).EndsWith("Vegetation +1, Shooter stationary −1"), "vegetation has its own line");
+        var cover = sim.VegetationModifier(f.Position, e.Position);
+        check(cover > 0 && Names(sim.ReadToHit(f, rack)).EndsWith($"Vegetation {CombatRules.ModifierText(cover)}, Shooter stationary −1"),
+            $"vegetation has its own line, to a tenth: {Text(sim.ReadToHit(f, rack))}");
         Agrees(sim, f, e, rack);
 
         sim = Battle(1, "griffin"); Arrange(sim); f = Friendly(sim); e = Enemy(sim); e.Position = f.Position + new Vector2(400, 0); f.Facing = Vector2.Right; sim.RefreshDetection();

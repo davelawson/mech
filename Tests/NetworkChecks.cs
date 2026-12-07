@@ -56,7 +56,31 @@ internal static class NetworkChecks
         CheckHostAddress(check);
     }
     /// <summary>A whole battle replayed on a replica and matched field by field, the longest single check.</summary>
-    public static void RunReplica(Action<bool, string> check) { CheckReplica(check); CheckReplicaSpeed(check); CheckReplicaDrop(check); }
+    public static void RunReplica(Action<bool, string> check) { CheckReplica(check); CheckReplicaSpeed(check); CheckReplicaDrop(check); CheckReplicaTrees(check); }
+
+    /// <summary>A replica fells the trees the leader's mechs knock down, each sent once.</summary>
+    private static void CheckReplicaTrees(Action<bool, string> check)
+    {
+        var roster = InitialDraft.CreateRandom(new Random(4)).Establish();
+        var force = roster.LanceMechs(0).Select(mech => mech.Id).ToArray();
+        CombatSimulation Deploy() => CombatSimulation.Deploy(roster, force, seed: 9, terrainSeed: 12);
+        var battle = Deploy(); var replica = Deploy(); replica.BecomeReplica();
+        CombatState Encoded(CombatState state) => ((BattleStateMessage)NetProtocol.Decode(NetProtocol.Encode(new BattleStateMessage(state)))!).State;
+        var mech = battle.Units[0]; var trees = battle.Terrain.Trees;
+        check(trees.Count > 0, "the co-op battlefield has trees");
+        mech.Position = mech.Destination = mech.Post = trees[0].Position;
+        battle.Paused = false; battle.Advance(CombatRules.StepSeconds);
+        var first = Encoded(battle.State());
+        replica.Apply(first);
+        check(first.Felled!.Length > 0 && !replica.TreeStanding(0) && replica.FelledTrees.SequenceEqual(battle.FelledTrees)
+            && replica.Vegetation(replica.Units[0]) == battle.Vegetation(mech), "a replica takes on the trees the leader's mechs knocked down");
+        var sent = battle.FelledTrees.Count;
+        mech.Position = mech.Destination = mech.Post = trees[^1].Position; battle.Advance(CombatRules.StepSeconds);
+        var next = Encoded(battle.State(felledStart: sent));
+        replica.Apply(next); replica.Apply(next);
+        check(next.Felled!.Length == battle.FelledTrees.Count - sent && !replica.TreeStanding(trees.Count - 1) && replica.FelledTrees.SequenceEqual(battle.FelledTrees),
+            "later states send only the trees felled since, and a repeated state fells nothing twice");
+    }
 
     /// <summary>A replica shows the leader's drop phase: every chosen site and landed lance, and its end.</summary>
     private static void CheckReplicaDrop(Action<bool, string> check)

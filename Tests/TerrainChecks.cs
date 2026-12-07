@@ -22,6 +22,7 @@ internal static class TerrainChecks
     public static void Run(Action<bool, string> check)
     {
         RunGeneration(check); RunSeed7(check); RunSeedMinus41(check); RunFeatures(check); RunEngagements(check); RunLanceEngagement(check);
+        TreeChecks.Run(check);
     }
     /// <summary>Seed 183 in every biome.</summary>
     private static Dictionary<Biome, BattlefieldTerrain> Standard() => Biomes.All.ToDictionary(spec => spec.Biome, spec => BattlefieldTerrain.Generate(183, spec.Biome));
@@ -44,7 +45,7 @@ internal static class TerrainChecks
         }
         check(!first.Patches.SequenceEqual(other.Patches), "different terrain seeds create different maps");
         check(first.Biome == Biome.Valley && first.Patches.Count(patch => patch.Kind == TerrainKind.Rock) > 30
-            && first.Patches.Count(patch => patch.Kind == TerrainKind.Vegetation) > 36
+            && first.Trees.Count > 9000
             && first.Liquids.Count(body => body.Shape == LiquidShape.Lake) >= 12 && first.Liquids.Count(body => body.Shape == LiquidShape.River) is 1 or 2
             && first.Liquids.All(body => body.Kind == TerrainKind.Water),
             "valley maps carry rocks, forests, lakes and rivers at the agreed density");
@@ -62,7 +63,7 @@ internal static class TerrainChecks
                 // A shallow or frozen river may run through the spawn band, so mechs may start wading in its trench. The 15 m grid
                 // reaches a trench's full depth, up to 20 m where a river carved a gorge upstream.
                 check(terrain.Passable(spawn) && Math.Abs(terrain.HeightAt(spawn)) <= 20
-                    && new[] { TerrainKind.Rock, TerrainKind.Vegetation, TerrainKind.DeepWater, TerrainKind.Lava }.All(kind => !terrain.Contains(kind, spawn))
+                    && new[] { TerrainKind.Rock, TerrainKind.DeepWater, TerrainKind.Lava }.All(kind => !terrain.Contains(kind, spawn))
                     && (terrain.HeightAt(spawn) == 0 || terrain.Liquids.Any(body => body.Shape == LiquidShape.River)),
                     $"every force size has clear spawn positions ({terrain.Biome} {terrain.Seed} {spawn})");
                 var route = terrain.FindPath(spawn, new Vector2(x, -z)); var previous = spawn;
@@ -118,14 +119,15 @@ internal static class TerrainChecks
         var overRock = new BattlefieldTerrain(3, [new(TerrainKind.Rock, Vector2.Zero, 30, 30)],
             [new(new Vector2(-240, 0), 120, 150), new(new Vector2(240, 0), 120, 150)]);
         check(overRock.ClearSight(new Vector2(-240, 0), new Vector2(240, 0)), "height-aware sight can pass above low rocks");
-        var vegetation = new BattlefieldTerrain(4, [new(TerrainKind.Vegetation, Vector2.Zero, 90), new(TerrainKind.Vegetation, new Vector2(150, 0), 60), new(TerrainKind.Vegetation, new Vector2(270, 0), 60)], []);
-        check(vegetation.ClearSight(new Vector2(-240, 0), new Vector2(360, 0)) && vegetation.VegetationModifier(new Vector2(-240, 0), Vector2.Zero) == 1
-            && vegetation.VegetationModifier(new Vector2(-240, 0), new Vector2(360, 0)) == 2, "vegetation protects targets and crossing shots with a capped penalty without hiding contacts");
+        var vegetation = new BattlefieldTerrain(4, [new(TerrainKind.Vegetation, Vector2.Zero, 90)], []);
+        check(vegetation.ClearSight(new Vector2(-240, 0), new Vector2(360, 0)) && vegetation.VegetationModifier(new Vector2(-240, 0), Vector2.Zero) > 0,
+            "trees protect a target without hiding it");
         var coverBattle = Battle(vegetation); var f = coverBattle.Units[0]; var e = coverBattle.Units[1];
         f.Position = new Vector2(-240, 0); f.Facing = Vector2.Right; e.Position = Vector2.Zero;
         check(coverBattle.TerrainHitChance(f, e, f.Weapons[0]) < CombatSimulation.HitChance(f, e, f.Weapons[0]), "cover penalty changes the same hit probability used by combat");
         var water = new BattlefieldTerrain(5, [new(TerrainKind.Water, Vector2.Zero, 600)], []);
-        check(water.Passable(Vector2.Zero) && water.SpeedFactor(Vector2.Zero) == .5f && vegetation.SpeedFactor(Vector2.Zero) == .7f, "water and vegetation are traversable with distinct movement penalties");
+        check(water.Passable(Vector2.Zero) && water.SpeedFactor(Vector2.Zero) == .5f && vegetation.SpeedFactor(Vector2.Zero) == 1,
+            "water slows movement; trees slow a mech only as it knocks them down");
         var lava = new BattlefieldTerrain(7, [new(TerrainKind.Lava, Vector2.Zero, 120)], []);
         check(!lava.Passable(Vector2.Zero) && lava.ClearSight(new Vector2(-240, 0), new Vector2(240, 0)), "lava bars movement but not sight or fire");
         var around = lava.FindPath(new Vector2(-240, 0), new Vector2(240, 0)); var start = new Vector2(-240, 0);
@@ -276,7 +278,8 @@ internal static class TerrainChecks
         bool Open(Vector2 point) => terrain.Passable(point) && terrain.SlopeAt(point) < .05f;
         check(open.All(Open), $"{name} mechs cross open ice, whatever the bed beneath: " + string.Join("; ", open.Where(point => !Open(point)).Take(4)
             .Select(point => $"{point} passable {terrain.Passable(point)} slope {terrain.SlopeAt(point):F3}")));
-        check(terrain.Patches.All(patch => terrain.LiquidAt(patch.Center) is null), $"{name} rocks and vegetation stand on dry ground");
+        check(terrain.Patches.All(patch => terrain.LiquidAt(patch.Center) is null) && terrain.Trees.All(tree => terrain.LiquidAt(tree.Position) is null),
+            $"{name} rocks and trees stand on dry ground");
     }
     /// <summary>A hand-built bridge over a ravine: mechs cross on the deck, between its rails, and never climb on from beside it or pass beneath.</summary>
     private static void CheckBridge(Action<bool, string> check)
@@ -299,8 +302,8 @@ internal static class TerrainChecks
         var route = terrain.FindPath(new(-400, 0), new(400, 0)); var previous = new Vector2(-400, 0);
         check(route.Count > 0 && route[^1].DistanceTo(new(400, 0)) < .3f && route.All(point => { var clear = terrain.CanTraverse(previous, point); previous = point; return clear; }),
             "navigation crosses the bridge");
-        check(Mathf.IsEqualApprox(terrain.SpeedFactor(new(-400, 0)), BattlefieldTerrain.RoadSpeed) && terrain.VegetationModifier(new(-600, 40), new(-400, 0)) == 1
-            && Mathf.IsEqualApprox(terrain.SpeedFactor(new(-400, 100)), 1), "a road's speed replaces vegetation's slowdown but not its cover");
+        check(Mathf.IsEqualApprox(terrain.SpeedFactor(new(-400, 0)), BattlefieldTerrain.RoadSpeed) && terrain.VegetationModifier(new(-600, 40), new(-400, 0)) > 0
+            && Mathf.IsEqualApprox(terrain.SpeedFactor(new(-400, 100)), 1), "trees standing over a road give cover but leave its speed alone");
         CheckMovement(terrain, check);
     }
     /// <summary>Roads join the settlements and leave the map on graded, rock-free beds; bridges carry them over liquid.</summary>
@@ -345,37 +348,35 @@ internal static class TerrainChecks
         {
             var all = standard ?? Biomes.All.ToDictionary(spec => spec.Biome, spec => BattlefieldTerrain.Generate(seed, spec.Biome));
             var valley = all[Biome.Valley]; var arctic = all[Biome.Arctic]; var lunar = all[Biome.Lunar];
-            check(arctic.Biome == Biome.Arctic && arctic.Liquids.Any(body => body.Shape == LiquidShape.Lake) && arctic.Patches.Any(patch => patch.Kind == TerrainKind.Vegetation)
+            check(arctic.Biome == Biome.Arctic && arctic.Liquids.Any(body => body.Shape == LiquidShape.Lake) && arctic.Trees.Count > 0
                 && arctic.Liquids.All(body => body.Kind == TerrainKind.Ice), "arctic maps have frozen lakes and sparse forests but no open water");
-            check(lunar.Biome == Biome.Lunar && lunar.Patches.Count > 60 && lunar.Patches.All(patch => patch.Kind == TerrainKind.Rock) && lunar.Liquids.Count == 0,
+            check(lunar.Biome == Biome.Lunar && lunar.Patches.Count > 60 && lunar.Patches.All(patch => patch.Kind == TerrainKind.Rock) && lunar.Liquids.Count == 0
+                && lunar.Trees.Count == 0 && all[Biome.Volcanic].Trees.Count == 0,
                 "lunar maps have boulder fields and neither vegetation nor water");
-            check(arctic.Patches.Where(patch => patch.Kind == TerrainKind.Vegetation).Sum(patch => patch.Radius * patch.Radius)
-                < valley.Patches.Where(patch => patch.Kind == TerrainKind.Vegetation).Sum(patch => patch.Radius * patch.Radius) / 2,
-                "arctic forests are sparser than valley forests");
+            check(arctic.Trees.Count < valley.Trees.Count / 2, "arctic forests are sparser than valley forests");
             check(Relief(valley).High > 150 && Relief(arctic).High > 180 && Relief(lunar).Low < -40,
                 "relief is shaped per biome: valley hills, arctic ridges and lunar craters");
             check(!valley.Patches.SequenceEqual(arctic.Patches) && !SameRelief(valley, arctic), "the same seed in another biome is another battlefield");
             check(Relief(all[Biome.Highlands]).High > 250 && Relief(all[Biome.Grassland]).High - Relief(all[Biome.Grassland]).Low < 80
                 && Relief(all[Biome.Volcanic]).High > 120,
                 "relief is shaped per biome: highland mountains, flat grassland and volcanic cones");
-            check(all[Biome.Tropical].Patches.Where(patch => patch.Kind == TerrainKind.Vegetation).Sum(patch => patch.Radius * patch.Radius)
-                > valley.Patches.Where(patch => patch.Kind == TerrainKind.Vegetation).Sum(patch => patch.Radius * patch.Radius),
-                "tropical jungle is denser than valley forest");
+            check(all[Biome.Tropical].Trees.Count > valley.Trees.Count, "tropical jungle is denser than valley forest");
             foreach (var (biome, kinds, liquid, rivers) in new (Biome, TerrainKind[], TerrainKind, (int, int))[]
             {
-                (Biome.Valley, [TerrainKind.Rock, TerrainKind.Vegetation], TerrainKind.Water, (1, 2)),
-                (Biome.Arctic, [TerrainKind.Rock, TerrainKind.Vegetation], TerrainKind.Ice, (0, 1)),
-                (Biome.Highlands, [TerrainKind.Rock, TerrainKind.Vegetation], TerrainKind.Water, (0, 1)),
-                (Biome.Desert, [TerrainKind.Rock, TerrainKind.Vegetation], TerrainKind.Water, (0, 0)),
-                (Biome.Tropical, [TerrainKind.Rock, TerrainKind.Vegetation], TerrainKind.Water, (1, 2)),
-                (Biome.Grassland, [TerrainKind.Rock, TerrainKind.Vegetation], TerrainKind.Water, (0, 1)),
-                (Biome.Archipelago, [TerrainKind.Rock, TerrainKind.Vegetation], TerrainKind.Water, (0, 0)),
+                (Biome.Valley, [TerrainKind.Rock], TerrainKind.Water, (1, 2)),
+                (Biome.Arctic, [TerrainKind.Rock], TerrainKind.Ice, (0, 1)),
+                (Biome.Highlands, [TerrainKind.Rock], TerrainKind.Water, (0, 1)),
+                (Biome.Desert, [TerrainKind.Rock], TerrainKind.Water, (0, 0)),
+                (Biome.Tropical, [TerrainKind.Rock], TerrainKind.Water, (1, 2)),
+                (Biome.Grassland, [TerrainKind.Rock], TerrainKind.Water, (0, 1)),
+                (Biome.Archipelago, [TerrainKind.Rock], TerrainKind.Water, (0, 0)),
                 (Biome.Volcanic, [TerrainKind.Rock], TerrainKind.Lava, (1, 2)),
-                (Biome.Toxic, [TerrainKind.Rock, TerrainKind.Vegetation], TerrainKind.Water, (0, 0)),
+                (Biome.Toxic, [TerrainKind.Rock], TerrainKind.Water, (0, 0)),
             })
             {
                 var terrain = all[biome];
                 check(terrain.Biome == biome && terrain.Patches.Select(patch => patch.Kind).ToHashSet().SetEquals(kinds)
+                    && (terrain.Trees.Count > 0) == BattlefieldTerrain.Forested(biome)
                     && terrain.Liquids.Count > 0 && terrain.Liquids.All(body => body.Kind == liquid)
                     && terrain.Liquids.Count(body => body.Shape == LiquidShape.River) is var count && count >= rivers.Item1 && count <= rivers.Item2
                     && terrain.Liquids.Any(body => body.Shape == (biome == Biome.Archipelago ? LiquidShape.Sea : LiquidShape.Lake)),

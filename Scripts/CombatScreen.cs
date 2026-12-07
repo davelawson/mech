@@ -1098,7 +1098,8 @@ public partial class CombatScreen : Control
         else lines.Add("BIOME  Test terrain");
         string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
         var features = new List<string> { Count(terrain.Hills.Count, "hill", "hills") };
-        foreach (var (kind, one, many) in new[] { (TerrainKind.Rock, "rock outcrop", "rock outcrops"), (TerrainKind.Vegetation, "stand of vegetation", "stands of vegetation"),
+        if (terrain.Trees.Count > 0) features.Add(Count(terrain.Trees.Count, "tree", "trees"));
+        foreach (var (kind, one, many) in new[] { (TerrainKind.Rock, "rock outcrop", "rock outcrops"),
             (TerrainKind.Water, "pool of water", "pools of water"), (TerrainKind.DeepWater, "deep lake", "deep lakes"), (TerrainKind.Ice, "ice sheet", "ice sheets"),
             (TerrainKind.Lava, "lava field", "lava fields") })
             if (terrain.Patches.Count(patch => patch.Kind == kind) is > 0 and var count) features.Add(Count(count, one, many));
@@ -1431,8 +1432,8 @@ public partial class CombatScreen : Control
             var enemy = Simulation.Unit(inspected);
             var detailed = Simulation.DetailsVisible(CombatSide.Friendly, inspected);
             _selectionTitle.Text = detailed ? enemy.Spec.DisplayName : enemy.Spec.Chassis;
-            _unitInfo.Text = detailed ? $"OPPOSITION · {enemy.Spec.Tonnage}t · {enemy.Status}{enemy.StanceText()}{enemy.ConductText()}"
-                : $"OPPOSITION · {enemy.Spec.Tonnage}t · Model identified\nClose to half detection range for its condition.";
+            _unitInfo.Text = (detailed ? $"OPPOSITION · {enemy.Spec.Tonnage}t · {enemy.Status}{enemy.StanceText()}{enemy.ConductText()}"
+                : $"OPPOSITION · {enemy.Spec.Tonnage}t · Model identified\nClose to half detection range for its condition.") + VegetationText(enemy);
             Paperdoll.Display(detailed ? enemy : null);
             _targetInfo.Text = RangeTo(enemy.Position) is { } range ? $"{range:0} m away · {CombatPaperdoll.Kmh(Math.Abs(enemy.CurrentSpeed))} km/h" : "";
             _targetInfo.Visible = _targetInfo.Text != "";
@@ -1442,7 +1443,7 @@ public partial class CombatScreen : Control
         if (unit is null) return;
         _selectionTitle.Text = _selected.Count > 1 ? $"{_selected.Count} selected · {unit.Warrior.Callsign}" : $"{unit.Warrior.Callsign} · {unit.Spec.Chassis}";
         // Heat, cooling and jump state are left to the dolls, cards, controls and battlefield.
-        _unitInfo.Text = $"{unit.Spec.DisplayName} · {unit.Spec.Tonnage}t · {unit.Status}{unit.StanceText()}";
+        _unitInfo.Text = $"{unit.Spec.DisplayName} · {unit.Spec.Tonnage}t · {unit.Status}{unit.StanceText()}{VegetationText(unit)}";
         _weaponsTitle.Text = _selected.Count > 1 ? $"WEAPONS · {unit.Warrior.Callsign}" : "WEAPONS";
         EjectButton.Text = _ejectArmed > 0 ? "Confirm Eject" : "Eject";
         EjectButton.Modulate = _ejectArmed > 0 ? new Color("ff9a7a") : Colors.White;
@@ -1479,11 +1480,11 @@ public partial class CombatScreen : Control
         if (target is not null)
         {
             var clear = Simulation.Sight(unit, target);
-            var cover = Simulation.Terrain.VegetationModifier(unit.Position, target.Position);
+            var cover = Simulation.VegetationModifier(unit.Position, target.Position);
             var spotter = firingTarget is null ? null : unit.Weapons.Where(weapon => weapon.Enabled && unit.WeaponUsable(weapon))
                 .Select(weapon => Simulation.IndirectSpotter(unit, firingTarget, weapon)).FirstOrDefault(item => item is not null);
             _targetInfo.Text += spotter is not null ? $"\nIndirect fire · spotted by {Simulation.SlotLabel(spotter)} · +{CombatRules.IndirectFireModifier}"
-                : !clear ? "\nLine of fire blocked by terrain" : cover > 0 ? $"\nVegetation: +{cover} hit difficulty" : "\nClear line of fire";
+                : !clear ? "\nLine of fire blocked by terrain" : CombatRules.ModifierText(cover) != "+0" ? $"\nVegetation: {CombatRules.ModifierText(cover)} hit difficulty" : "\nClear line of fire";
         }
         var rearTarget = Simulation.SelectRearTarget(unit);
         var weaponStatuses = Simulation.WeaponStatuses(unit, firingTarget, rearTarget, target);

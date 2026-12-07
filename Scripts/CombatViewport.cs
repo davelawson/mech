@@ -440,6 +440,7 @@ public partial class CombatViewport : Control
         Simulation = simulation; Simulation.ShotFired += OnShot; InspectedEnemy = null; _glideTime = -1; Selection = Array.Empty<string>();
         if (_terrainView is not null) { _world.RemoveChild(_terrainView); _terrainView.QueueFree(); }
         _terrainView = BattlefieldTerrainView.Create(simulation.Terrain); _world.AddChild(_terrainView);
+        ResetTrees();
         ApplyLighting(simulation.Terrain.Biome);
         FocusOn(new Vector2(0, CombatRules.DeploymentDepth - 600)); _yaw = 0; _pitch = DefaultPitch; Camera.Size = 1500;
         if (simulation.Patrol is { Layout: var layout })
@@ -1165,22 +1166,24 @@ public partial class CombatViewport : Control
         if (unit.Defeated || rise <= 0 || unit.StandUpRemaining >= rise || falling < 1) return (falling * falling, null);
         return (1, 1 - (float)unit.StandUpRemaining / rise);
     }
-    private readonly List<(MeshInstance3D Mesh, double Start, float Size)> _dust = [];
+    private readonly List<(MeshInstance3D Mesh, double Start, float Size, Color Color)> _dust = [];
     private const float DustSeconds = 1.4f;
-    private void AddDust(Vector2 at, float size)
+    private static readonly Color DustColor = new("b8a682");
+    /// <summary>A puff swelling and fading where something hit the ground: dust by default, or leaves <paramref name="lift"/> metres up.</summary>
+    private void AddDust(Vector2 at, float size, Color? color = null, float lift = 0)
     {
         if (Simulation is null) return;
         var mesh = new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 1, Height = 1, RadialSegments = 16, Rings = 6 }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = World(at, Simulation.Terrain.HeightAt(at)),
+            Position = World(at, Simulation.Terrain.HeightAt(at) + lift),
             MaterialOverride = new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                AlbedoColor = new Color("b8a682", .5f)
+                AlbedoColor = new Color(color ?? DustColor, .5f)
             }
         };
-        _world.AddChild(mesh); _dust.Add((mesh, Simulation.Clock, size));
+        _world.AddChild(mesh); _dust.Add((mesh, Simulation.Clock, size, color ?? DustColor));
         UpdateDust();
     }
     private readonly HashSet<string> _ejected = [], _surrendered = [];
@@ -1233,11 +1236,11 @@ public partial class CombatViewport : Control
     {
         for (var i = _dust.Count - 1; i >= 0; i--)
         {
-            var (mesh, start, size) = _dust[i]; var t = (float)((Simulation?.Clock ?? start) - start) / DustSeconds;
+            var (mesh, start, size, color) = _dust[i]; var t = (float)((Simulation?.Clock ?? start) - start) / DustSeconds;
             if (t >= 1 || Simulation is null) { mesh.QueueFree(); _dust.RemoveAt(i); continue; }
             var radius = size * (.6f + 1.4f * Mathf.Sqrt(Math.Max(0, t)));
             mesh.Scale = new Vector3(radius, size * .35f * (1 - t * .5f), radius);
-            ((StandardMaterial3D)mesh.MaterialOverride).AlbedoColor = new Color("b8a682", .5f * (1 - t));
+            ((StandardMaterial3D)mesh.MaterialOverride).AlbedoColor = new Color(color, .5f * (1 - t));
         }
     }
     public static Vector3 World(Vector2 point, float height = 0) => new(point.X, height, point.Y);
@@ -1400,7 +1403,7 @@ public partial class CombatViewport : Control
                 || _effects[i].Laser is not null && Simulation.Unit(_effects[i].Shot.AttackerId).Status == CombatStatus.Destroyed)
                 RemoveEffect(i);
         foreach (var effect in _effects) { UpdateBeam(effect); UpdateShell(effect); UpdatePpc(effect); UpdateSalvo(effect); UpdateBurst(effect); UpdateFlames(effect); }
-        UpdateBurnMarks(); UpdateDust(); UpdateEjections();
+        UpdateTrees(); UpdateBurnMarks(); UpdateDust(); UpdateEjections();
         for (var i = _destructions.Count - 1; i >= 0; i--)
             if (Age(_destructions[i]) >= DestructionSeconds) RemoveDestruction(i);
         foreach (var destruction in _destructions) UpdateDestruction(destruction);

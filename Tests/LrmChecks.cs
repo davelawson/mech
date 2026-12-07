@@ -151,8 +151,9 @@ internal static partial class CombatChecks
         sim.RefreshDetection(); sim.SetPriority([shooter.Id], target.Id); rack = shooter.Weapons[0];
         check(sim.IndirectSpotter(shooter, target, rack) == sim.Units[2], "the spotter with the least vegetation is chosen before the nearest");
         sim.Units[2].ApplyDamage(MechLocation.CenterTorso, 100000);
-        check(sim.IndirectSpotter(shooter, target, rack) == sim.Units[1]
-                && Math.Abs(sim.TerrainHitChance(shooter, target, rack) - CombatSimulation.HitChance(shooter, target, rack, 1 + CombatRules.IndirectFireModifier)) < 1e-9,
+        var screen = sim.VegetationModifier(sim.Units[1].Position, target.Position);
+        check(sim.IndirectSpotter(shooter, target, rack) == sim.Units[1] && screen > 0
+                && Math.Abs(sim.TerrainHitChance(shooter, target, rack) - CombatSimulation.HitChance(shooter, target, rack, screen + CombatRules.IndirectFireModifier)) < 1e-9,
             "indirect fire uses the spotter's vegetation modifier");
     }
 }

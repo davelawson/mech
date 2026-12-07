@@ -109,7 +109,7 @@ public static class BattlefieldTerrainView
             var bridge = Bridge(terrain, terrain.Bridges[i], palette);
             bridge.Name = $"Bridge{i}"; root.AddChild(bridge);
         }
-        if (terrain.Patches.Any(patch => patch.Kind == TerrainKind.Vegetation)) root.AddChild(Trees(terrain, palette, random));
+        if (terrain.Trees.Count > 0) root.AddChild(Trees(terrain, palette, random));
         for (var i = 0; i < terrain.Buildings.Count; i++)
         {
             var building = Building(terrain, terrain.Buildings[i], palette);
@@ -157,10 +157,11 @@ public static class BattlefieldTerrainView
             var at = new Vector2(point.X, point.Z);
             if (terrain.Patches.Any(patch => BattlefieldTerrain.IsFlat(patch.Kind) && at.DistanceSquaredTo(patch.Center) <= patch.Radius * patch.Radius)
                 || terrain.LiquidAt(at) is not null) return palette.Bed;
-            if (terrain.Contains(TerrainKind.Vegetation, at)) return palette.Forest;
             var slope = terrain.SlopeAt(at);
             var ground = palette.Low.Lerp(palette.High, Math.Clamp(point.Y / palette.HighAt, 0, 1));
-            return ground.Lerp(palette.Steep, Math.Clamp((slope - BattlefieldTerrain.MaxSlope * .6f) / (BattlefieldTerrain.MaxSlope * .6f), 0, 1));
+            ground = ground.Lerp(palette.Steep, Math.Clamp((slope - BattlefieldTerrain.MaxSlope * .6f) / (BattlefieldTerrain.MaxSlope * .6f), 0, 1));
+            // Woods shade the ground beneath them, by how many trees stood there when the battle began.
+            return ground.Lerp(palette.Forest, .85f * terrain.WoodlandAt(at));
         }
         // One quad per heightfield cell, so the mesh matches the simulation's triangulation.
         const float cell = BattlefieldTerrain.CellSize;
@@ -172,18 +173,102 @@ public static class BattlefieldTerrainView
             tool.SetNormal(Normal(point.X, point.Z)); tool.SetColor(ColorAt(point).SrgbToLinear()); tool.AddVertex(point);
         }
         var side = BattlefieldTerrain.GridSize;
+        var cliffs = Cliffs(terrain);
         for (var z = 0; z < side - 1; z++) for (var x = 0; x < side - 1; x++)
         {
             int a = z * side + x, b = a + 1, c = a + side, d = c + 1;
-            // Wound to face upward, so the double-sided shader lights the top with the given normals.
-            tool.AddIndex(a); tool.AddIndex(b); tool.AddIndex(c);
-            tool.AddIndex(d); tool.AddIndex(c); tool.AddIndex(b);
+            // Wound to face upward, so the double-sided shader lights the top with the given normals. Cliffs are drawn on their own.
+            if (!cliffs[CliffIndex(x, z, false)]) { tool.AddIndex(a); tool.AddIndex(b); tool.AddIndex(c); }
+            if (!cliffs[CliffIndex(x, z, true)]) { tool.AddIndex(d); tool.AddIndex(c); tool.AddIndex(b); }
         }
-        return new MeshInstance3D
+        // Cliff faces: every triangle too steep for any mech, in flat dark rock, so impassable ground stands apart from the slopes around it.
+        var next = side * side;
+        var face = palette.Steep.Darkened(.55f).SrgbToLinear();
+        for (var z = 0; z < side - 1; z++) for (var x = 0; x < side - 1; x++)
+            foreach (var upper in new[] { false, true })
+            {
+                if (!cliffs[CliffIndex(x, z, upper)]) continue;
+                var corners = Triangle(x, z, upper).Select(corner => Point((corner.X - halfCells) * cell, (corner.Y - halfCells) * cell)).ToArray();
+                var normal = (corners[2] - corners[0]).Cross(corners[1] - corners[0]).Normalized();
+                if (normal.Y < 0) normal = -normal;
+                foreach (var corner in corners) { tool.SetNormal(normal); tool.SetColor(face); tool.AddVertex(corner); tool.AddIndex(next++); }
+            }
+        var ground = new MeshInstance3D
         {
             Name = "Ground", Mesh = tool.Commit(),
             MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = GroundShader } }
         };
+        if (CliffEdges(terrain, cliffs) is { } edges) ground.AddChild(edges);
+        return ground;
+    }
+
+    /// <summary>A heightfield triangle's index: the lower triangle of a cell holds its first corner, the upper its last.</summary>
+    private static int CliffIndex(int x, int z, bool upper) => (z * (BattlefieldTerrain.GridSize - 1) + x) * 2 + (upper ? 1 : 0);
+    /// <summary>A heightfield triangle's corners in grid steps, wound as the ground mesh winds them.</summary>
+    private static Vector2I[] Triangle(int x, int z, bool upper) => upper
+        ? [new(x + 1, z + 1), new(x, z + 1), new(x + 1, z)] : [new(x, z), new(x + 1, z), new(x, z + 1)];
+    /// <summary>Which heightfield triangles are cliffs: too steep for any mech, and not under liquid.</summary>
+    internal static bool[] Cliffs(BattlefieldTerrain terrain)
+    {
+        var cells = BattlefieldTerrain.GridSize - 1; var half = cells / 2;
+        var cliffs = new bool[cells * cells * 2];
+        if (terrain.Hills.Count == 0 && terrain.Biome is null && terrain.Liquids.Count == 0) return cliffs;
+        System.Threading.Tasks.Parallel.For(0, cells, z =>
+        {
+            for (var x = 0; x < cells; x++)
+                foreach (var upper in new[] { false, true })
+                {
+                    var third = upper ? 2 / 3f : 1 / 3f;
+                    var centre = new Vector2(x + third - half, z + third - half) * BattlefieldTerrain.CellSize;
+                    cliffs[CliffIndex(x, z, upper)] = terrain.Cliff(centre) && terrain.LiquidAt(centre) is null;
+                }
+        });
+        return cliffs;
+    }
+    /// <summary>A crisp dark rim wherever a cliff meets walkable ground; null without cliffs.</summary>
+    private static MeshInstance3D? CliffEdges(BattlefieldTerrain terrain, bool[] cliffs)
+    {
+        var cells = BattlefieldTerrain.GridSize - 1; var half = cells / 2;
+        bool Cliff(int x, int z, bool upper) => x >= 0 && z >= 0 && x < cells && z < cells && cliffs[CliffIndex(x, z, upper)];
+        var lines = new List<Vector3>();
+        void Edge(Vector2I from, Vector2I to)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                // Three short pieces follow the ground between the corners.
+                Vector3 At(float t)
+                {
+                    var grid = ((Vector2)from).Lerp(to, t);
+                    var point = (grid - new Vector2(half, half)) * BattlefieldTerrain.CellSize;
+                    return new Vector3(point.X, terrain.GroundAt(point) + .9f, point.Y);
+                }
+                lines.Add(At(i / 3f)); lines.Add(At((i + 1) / 3f));
+            }
+        }
+        for (var z = 0; z < cells; z++) for (var x = 0; x < cells; x++)
+        {
+            if (Cliff(x, z, false))
+            {
+                if (!Cliff(x, z - 1, true)) Edge(new(x, z), new(x + 1, z));
+                if (!Cliff(x - 1, z, true)) Edge(new(x, z), new(x, z + 1));
+                if (!Cliff(x, z, true)) Edge(new(x + 1, z), new(x, z + 1));
+            }
+            if (Cliff(x, z, true))
+            {
+                if (!Cliff(x, z + 1, false)) Edge(new(x, z + 1), new(x + 1, z + 1));
+                if (!Cliff(x + 1, z, false)) Edge(new(x + 1, z), new(x + 1, z + 1));
+                if (!Cliff(x, z, false)) Edge(new(x + 1, z), new(x, z + 1));
+            }
+        }
+        if (lines.Count == 0) return null;
+        var mesh = new ImmediateMesh();
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color("140f0c"),
+        });
+        foreach (var point in lines) mesh.SurfaceAddVertex(point);
+        mesh.SurfaceEnd();
+        return new MeshInstance3D { Name = "CliffEdges", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     private static MeshInstance3D Grid(BattlefieldTerrain terrain, Palette palette)
@@ -412,45 +497,253 @@ public static class BattlefieldTerrainView
         return root;
     }
 
-    /// <summary>Trees fill each vegetation patch: conifers in the arctic and highlands, broadleaf elsewhere. Cover is the patch, not the trees.</summary>
-    private static MultiMeshInstance3D Trees(BattlefieldTerrain terrain, Palette palette, Random random)
+    /// <summary>A tree shape drawn in vegetation patches. Shapes are visual only: cover is the patch, not the trees.</summary>
+    internal enum TreeModel { Spruce, Fir, SnowFir, Pine, YoungFir, Oak, Round, Poplar, Birch, Acacia, Palm, Kapok, Shrub, Cactus, Fungus, Bloat, Snag }
+
+    /// <summary>The conifers, which make up every arctic forest.</summary>
+    internal static bool IsConifer(TreeModel model) => model is TreeModel.Spruce or TreeModel.Fir or TreeModel.SnowFir or TreeModel.Pine or TreeModel.YoungFir;
+
+    /// <summary>The tree shapes each biome's forests mix, with their relative weights. Recorded in docs/combat-design.md.</summary>
+    internal static IReadOnlyList<(TreeModel Model, int Weight)> TreeMix(Biome? biome) => biome switch
     {
-        var conifer = terrain.Biome is Biome.Arctic or Biome.Highlands;
-        var mesh = new ArrayMesh();
-        void Part(PrimitiveMesh part, Transform3D transform, Color color)
+        Biome.Arctic => [(TreeModel.Spruce, 4), (TreeModel.Fir, 3), (TreeModel.SnowFir, 3), (TreeModel.Pine, 2), (TreeModel.YoungFir, 2)],
+        Biome.Highlands => [(TreeModel.Spruce, 3), (TreeModel.Fir, 3), (TreeModel.Pine, 3), (TreeModel.YoungFir, 1), (TreeModel.Birch, 1)],
+        Biome.Desert => [(TreeModel.Palm, 3), (TreeModel.Cactus, 3), (TreeModel.Acacia, 2), (TreeModel.Shrub, 2)],
+        Biome.Tropical => [(TreeModel.Kapok, 3), (TreeModel.Palm, 3), (TreeModel.Round, 2), (TreeModel.Shrub, 1)],
+        Biome.Grassland => [(TreeModel.Oak, 3), (TreeModel.Acacia, 2), (TreeModel.Poplar, 2), (TreeModel.Shrub, 2)],
+        Biome.Archipelago => [(TreeModel.Palm, 4), (TreeModel.Round, 2), (TreeModel.Shrub, 2)],
+        Biome.Toxic => [(TreeModel.Fungus, 4), (TreeModel.Bloat, 3), (TreeModel.Snag, 3)],
+        Biome.Lunar or Biome.Volcanic => [(TreeModel.Snag, 1)],
+        _ => [(TreeModel.Oak, 3), (TreeModel.Round, 3), (TreeModel.Poplar, 2), (TreeModel.Birch, 2), (TreeModel.Fir, 1)],
+    };
+
+    /// <summary>Metadata on each tree batch: the simulation's index of the tree each instance draws, in instance order.</summary>
+    internal const string TreeIndicesMeta = "trees";
+    /// <summary>Woods favour one tree shape over stands about this many metres across, blurred at their edges.</summary>
+    private const float StandSize = 150;
+
+    /// <summary>Every tree the simulation knows, in one batch per tree shape of the biome's mix; each batch records which tree each of its
+    /// instances draws (<see cref="TreeIndicesMeta"/>). Each stand favours one shape, so woods read as stands. Size follows the tree's own
+    /// scale; shape, turn, height and tint vary for looks only.</summary>
+    private static Node3D Trees(BattlefieldTerrain terrain, Palette palette, Random random)
+    {
+        var mix = TreeMix(terrain.Biome);
+        var weights = mix.Select(entry => entry.Weight).ToArray();
+        var favoured = new Dictionary<Vector2I, int[]>();
+        var placements = mix.ToDictionary(entry => entry.Model, _ => new List<(int Tree, Transform3D Transform, Color Tint)>());
+        for (var index = 0; index < terrain.Trees.Count; index++)
         {
-            var tool = new SurfaceTool(); tool.Begin(Mesh.PrimitiveType.Triangles);
-            tool.AppendFrom(part, 0, transform); tool.SetMaterial(new StandardMaterial3D { AlbedoColor = color, Roughness = 1, VertexColorUseAsAlbedo = true });
-            tool.Commit(mesh);
-        }
-        Part(new CylinderMesh { TopRadius = .45f, BottomRadius = .7f, Height = 6, RadialSegments = 6, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0, 3, 0)), palette.Trunk);
-        if (conifer)
-        {
-            Part(new CylinderMesh { TopRadius = 0, BottomRadius = 4.2f, Height = 8, RadialSegments = 8, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0, 7, 0)), palette.Foliage);
-            Part(new CylinderMesh { TopRadius = 0, BottomRadius = 3, Height = 6, RadialSegments = 8, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0, 11.5f, 0)), palette.Foliage);
-        }
-        else Part(new SphereMesh { Radius = 4.8f, Height = 8, RadialSegments = 10, Rings = 5 }, new Transform3D(Basis.Identity, new Vector3(0, 8.5f, 0)), palette.Foliage);
-        var placements = new List<Transform3D>(); var tints = new List<Color>();
-        foreach (var patch in terrain.Patches.Where(patch => patch.Kind == TerrainKind.Vegetation))
-        {
-            // Sunflower spacing fills the disc evenly; jitter breaks up the pattern.
-            var count = (int)(Mathf.Pi * patch.Radius * patch.Radius / (conifer ? 520 : 420));
-            for (var i = 0; i < count; i++)
+            var tree = terrain.Trees[index];
+            var blurred = tree.Position + new Vector2(random.NextSingle() - .5f, random.NextSingle() - .5f) * StandSize * .6f;
+            var stand = new Vector2I(Mathf.FloorToInt(blurred.X / StandSize), Mathf.FloorToInt(blurred.Y / StandSize));
+            if (!favoured.TryGetValue(stand, out var standWeights))
             {
-                var at = patch.Center + Vector2.FromAngle(i * 2.39996f) * (patch.Radius * MathF.Sqrt((i + .5f) / count) * .97f)
-                    + new Vector2(random.NextSingle() - .5f, random.NextSingle() - .5f) * 8;
-                var scale = .8f + random.NextSingle() * .55f;
-                var basis = Basis.Identity.Rotated(Vector3.Up, random.NextSingle() * Mathf.Tau).Scaled(new Vector3(scale, scale * (.85f + random.NextSingle() * .3f), scale));
-                var tint = Colors.White.Lerp(new Color(.75f, .85f, .7f), random.NextSingle());
-                // Roads run clear through forests.
-                if (terrain.OnRoad(at)) continue;
-                placements.Add(new Transform3D(basis, new Vector3(at.X, terrain.HeightAt(at) - .5f, at.Y)));
-                tints.Add(tint);
+                var pick = Pick(weights, random);
+                favoured[stand] = standWeights = weights.Select((weight, i) => i == pick ? weight * 3 : weight).ToArray();
+            }
+            var model = mix[Pick(standWeights, random)].Model;
+            var scale = tree.Scale;
+            var basis = Basis.Identity.Rotated(Vector3.Up, random.NextSingle() * Mathf.Tau).Scaled(new Vector3(scale, scale * (.85f + random.NextSingle() * .3f), scale));
+            var tint = Colors.White.Lerp(new Color(.75f, .85f, .7f), random.NextSingle());
+            placements[model].Add((index, new Transform3D(basis, new Vector3(tree.Position.X, terrain.HeightAt(tree.Position) - .5f, tree.Position.Y)), tint));
+        }
+        var root = new Node3D { Name = "Trees" };
+        var materials = new Dictionary<(Color, bool), StandardMaterial3D>();
+        foreach (var (model, trees) in placements.Where(entry => entry.Value.Count > 0))
+        {
+            var multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = TreeMesh(model, palette, materials), InstanceCount = trees.Count };
+            for (var i = 0; i < trees.Count; i++) { multimesh.SetInstanceTransform(i, trees[i].Transform); multimesh.SetInstanceColor(i, trees[i].Tint); }
+            var batch = new MultiMeshInstance3D { Name = model.ToString(), Multimesh = multimesh };
+            batch.SetMeta(TreeIndicesMeta, trees.Select(tree => tree.Tree).ToArray());
+            root.AddChild(batch);
+        }
+        return root;
+    }
+
+    /// <summary>A weighted random index.</summary>
+    private static int Pick(int[] weights, Random random)
+    {
+        var roll = random.Next(weights.Sum());
+        for (var i = 0; i < weights.Length; i++) if ((roll -= weights[i]) < 0) return i;
+        return weights.Length - 1;
+    }
+
+    /// <summary>One tree shape, standing on its origin, coloured from the biome's foliage and trunk. Parts of one colour share a surface.
+    /// Snow ignores the per-tree tint.</summary>
+    private static ArrayMesh TreeMesh(TreeModel model, Palette palette, Dictionary<(Color, bool), StandardMaterial3D> materials)
+    {
+        var parts = new List<(PrimitiveMesh Mesh, Transform3D Transform, Color Color, bool Tinted)>();
+        void Part(PrimitiveMesh mesh, Vector3 at, Color color, Basis? basis = null, bool tinted = true) =>
+            parts.Add((mesh, new Transform3D(basis ?? Basis.Identity, at), color, tinted));
+        CylinderMesh Cylinder(float top, float bottom, float height, int sides = 8) => new() { TopRadius = top, BottomRadius = bottom, Height = height, RadialSegments = sides, Rings = 1 };
+        SphereMesh Sphere(float radius, float height, int sides = 10) => new() { Radius = radius, Height = height, RadialSegments = sides, Rings = 5 };
+        void Trunk(float height, float top, float bottom, Color? color = null) => Part(Cylinder(top, bottom, height, 6), new Vector3(0, height / 2, 0), color ?? palette.Trunk);
+        // A limb of this length leaving its base at this height, yaw and lean from upright.
+        void Limb(Vector3 from, float length, float yaw, float lean, float top, float bottom, Color color)
+        {
+            var basis = Basis.Identity.Rotated(Vector3.Forward, lean).Rotated(Vector3.Up, yaw);
+            Part(Cylinder(top, bottom, length, 5), from + basis * new Vector3(0, length / 2, 0), color, basis);
+        }
+        var foliage = palette.Foliage;
+        var snow = new Color("eef2f4");
+        switch (model)
+        {
+            case TreeModel.Spruce:
+                Trunk(5, .35f, .55f);
+                var spruce = foliage.Lerp(new Color("23404a"), .3f);
+                foreach (var (radius, height, at) in new[] { (3.4f, 6f, 5f), (2.7f, 5f, 8.5f), (2f, 4.5f, 11.5f), (1.2f, 4f, 14.5f) })
+                    Part(Cylinder(0, radius, height), new Vector3(0, at, 0), spruce);
+                break;
+            case TreeModel.Fir:
+                Trunk(6, .45f, .7f);
+                Part(Cylinder(0, 4.2f, 8), new Vector3(0, 7, 0), foliage);
+                Part(Cylinder(0, 3, 6), new Vector3(0, 11.5f, 0), foliage);
+                break;
+            case TreeModel.SnowFir:
+                Trunk(4, .4f, .6f);
+                foreach (var (radius, height, at) in new[] { (4f, 6.5f, 6.5f), (3.1f, 5.5f, 9.8f), (2.1f, 5f, 13f) })
+                {
+                    Part(Cylinder(0, radius, height), new Vector3(0, at, 0), foliage.Darkened(.1f));
+                    // A cap a little proud of the tier's upper half, sharing its apex.
+                    Part(Cylinder(0, radius * .47f * 1.06f, height * .47f), new Vector3(0, at + height / 2 + .12f - height * .235f, 0), snow, tinted: false);
+                }
+                break;
+            case TreeModel.Pine:
+                Trunk(12, .3f, .55f, palette.Trunk.Lightened(.15f));
+                var pine = foliage.Darkened(.12f);
+                Part(Sphere(3.8f, 3.4f), new Vector3(.8f, 12, 0), pine);
+                Part(Sphere(3.3f, 3.2f), new Vector3(-1.2f, 14, .8f), pine);
+                Part(Sphere(2.6f, 2.8f), new Vector3(.4f, 15.8f, -.6f), pine);
+                break;
+            case TreeModel.YoungFir:
+                Trunk(2.5f, .3f, .4f);
+                Part(Cylinder(0, 3, 7), new Vector3(0, 5, 0), foliage.Lightened(.08f));
+                break;
+            case TreeModel.Oak:
+                Trunk(7, .6f, .95f);
+                var oak = foliage.Darkened(.05f);
+                Part(Sphere(4.5f, 7), new Vector3(0, 9, 0), oak);
+                Part(Sphere(3.2f, 5), new Vector3(3, 7.8f, 1), oak);
+                Part(Sphere(3, 5), new Vector3(-2.6f, 8.2f, -1.6f), oak);
+                Part(Sphere(3, 5), new Vector3(.5f, 11, -2), oak);
+                break;
+            case TreeModel.Round:
+                Trunk(6, .45f, .7f);
+                Part(Sphere(4.8f, 8), new Vector3(0, 8.5f, 0), foliage);
+                break;
+            case TreeModel.Poplar:
+                Trunk(4, .35f, .5f);
+                Part(Sphere(2.4f, 14), new Vector3(0, 10, 0), foliage.Lerp(new Color("6a8a3a"), .25f));
+                break;
+            case TreeModel.Birch:
+                Trunk(9, .25f, .4f, new Color("d8d4c8"));
+                var birch = foliage.Lightened(.2f);
+                Part(Sphere(3, 7), new Vector3(0, 9.5f, 0), birch);
+                Part(Sphere(2.2f, 4.5f), new Vector3(1, 12.5f, .4f), birch);
+                break;
+            case TreeModel.Acacia:
+            {
+                Trunk(4, .4f, .55f);
+                Limb(new Vector3(0, 3.8f, 0), 4.5f, 0, .5f, .2f, .35f, palette.Trunk);
+                Limb(new Vector3(0, 3.8f, 0), 4.5f, Mathf.Pi, .45f, .2f, .35f, palette.Trunk);
+                var acacia = foliage.Lerp(new Color("8a8a3a"), .35f);
+                Part(Cylinder(5.5f, 4.5f, 1.6f, 10), new Vector3(0, 8.2f, 0), acacia);
+                Part(Cylinder(3.5f, 3, 1.2f, 10), new Vector3(1.6f, 9.2f, 1), acacia);
+                break;
+            }
+            case TreeModel.Palm:
+            {
+                // A trunk curving away from upright, crowned with drooping fronds.
+                var top = Vector3.Zero;
+                var lean = 0f;
+                for (var segment = 0; segment < 4; segment++)
+                {
+                    lean += .1f;
+                    var basis = Basis.Identity.Rotated(Vector3.Forward, lean);
+                    var radius = .45f - segment * .04f;
+                    Part(Cylinder(radius - .04f, radius, 3.3f, 6), top + basis * new Vector3(0, 1.6f, 0), palette.Trunk.Lightened(.1f), basis);
+                    top += basis * new Vector3(0, 3.2f, 0);
+                }
+                var frond = foliage.Lightened(.08f);
+                for (var leaf = 0; leaf < 9; leaf++)
+                {
+                    var yaw = leaf * Mathf.Tau / 9;
+                    var inner = Basis.Identity.Rotated(Vector3.Back, -.35f).Rotated(Vector3.Up, yaw);
+                    var outer = Basis.Identity.Rotated(Vector3.Back, -.95f).Rotated(Vector3.Up, yaw);
+                    Part(new BoxMesh { Size = new Vector3(3.2f, .15f, 1.6f) }, top + inner * new Vector3(1.5f, 0, 0), frond, inner);
+                    Part(new BoxMesh { Size = new Vector3(2.8f, .15f, 1.2f) }, top + inner * new Vector3(3, 0, 0) + outer * new Vector3(1.3f, 0, 0), frond, outer);
+                }
+                Part(Sphere(.8f, 1.4f, 6), top - new Vector3(0, .5f, 0), palette.Trunk.Darkened(.2f));
+                break;
+            }
+            case TreeModel.Kapok:
+                Trunk(14, .7f, 1.4f, palette.Trunk.Lightened(.2f));
+                var canopy = foliage.Darkened(.08f);
+                Part(Sphere(6, 3.5f, 12), new Vector3(0, 15, 0), canopy);
+                Part(Sphere(4.5f, 3), new Vector3(2, 17.3f, -1), canopy);
+                Part(Sphere(3.5f, 3), new Vector3(-2.5f, 16.6f, 2), canopy);
+                break;
+            case TreeModel.Shrub:
+                var shrub = foliage.Darkened(.1f);
+                Part(Sphere(2.6f, 3.6f, 8), new Vector3(0, 1.6f, 0), shrub);
+                Part(Sphere(2, 2.8f, 8), new Vector3(1.8f, 1.2f, .6f), shrub);
+                Part(Sphere(1.8f, 2.6f, 8), new Vector3(-1.4f, 1.3f, -1), shrub);
+                break;
+            case TreeModel.Cactus:
+            {
+                var green = foliage.Lerp(new Color("5a7a48"), .5f);
+                void Column(Vector3 bottom, float height, float radius)
+                {
+                    Part(Cylinder(radius, radius, height), bottom + new Vector3(0, height / 2, 0), green);
+                    Part(Sphere(radius, radius * 2, 8), bottom + new Vector3(0, height, 0), green);
+                }
+                Column(Vector3.Zero, 9, .9f);
+                var across = Basis.Identity.Rotated(Vector3.Back, Mathf.Pi / 2);
+                Part(Cylinder(.65f, .65f, 2), new Vector3(1.4f, 4.5f, 0), green, across);
+                Column(new Vector3(2.3f, 4.5f, 0), 3.6f, .65f);
+                Part(Cylinder(.55f, .55f, 1.8f), new Vector3(-1.3f, 5.8f, 0), green, across);
+                Column(new Vector3(-2.1f, 5.8f, 0), 2.4f, .55f);
+                break;
+            }
+            case TreeModel.Fungus:
+            {
+                var stalk = palette.Trunk.Lightened(.45f);
+                var gills = foliage.Darkened(.35f);
+                foreach (var (at, height, cap) in new[] { (Vector3.Zero, 8f, 5f), (new Vector3(3, 0, 1.5f), 5f, 2.6f) })
+                {
+                    Part(Cylinder(cap * .14f, cap * .22f, height, 6), at + new Vector3(0, height / 2, 0), stalk);
+                    Part(new SphereMesh { Radius = cap, Height = cap * .6f, IsHemisphere = true, RadialSegments = 10, Rings = 4 }, at + new Vector3(0, height, 0), foliage);
+                    Part(Cylinder(cap * .97f, cap * .97f, .3f, 10), at + new Vector3(0, height - .1f, 0), gills);
+                }
+                break;
+            }
+            case TreeModel.Bloat:
+                Trunk(3, .5f, .8f);
+                Part(Sphere(4, 7), new Vector3(0, 6.5f, 0), foliage);
+                var pustule = foliage.Lerp(new Color("b8c84a"), .55f);
+                Part(Sphere(1.5f, 3, 8), new Vector3(3.2f, 5.5f, 0), pustule);
+                Part(Sphere(1.2f, 2.4f, 8), new Vector3(-1.8f, 8.4f, 2.4f), pustule);
+                break;
+            case TreeModel.Snag:
+            {
+                var dead = palette.Trunk.Darkened(.2f).Lerp(new Color("6a6560"), .3f);
+                Trunk(12, .3f, .7f, dead);
+                foreach (var (height, yaw, length) in new[] { (5.5f, 0f, 4f), (7.5f, 2.2f, 3.5f), (9.5f, 4.1f, 3f), (10.5f, 1f, 2.2f) })
+                    Limb(new Vector3(0, height, 0), length, yaw, .8f, .1f, .25f, dead);
+                break;
             }
         }
-        var multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = placements.Count };
-        for (var i = 0; i < placements.Count; i++) { multimesh.SetInstanceTransform(i, placements[i]); multimesh.SetInstanceColor(i, tints[i]); }
-        return new MultiMeshInstance3D { Name = "Trees", Multimesh = multimesh };
+        var mesh = new ArrayMesh();
+        foreach (var group in parts.GroupBy(part => (part.Color, part.Tinted)))
+        {
+            var tool = new SurfaceTool(); tool.Begin(Mesh.PrimitiveType.Triangles);
+            foreach (var part in group) tool.AppendFrom(part.Mesh, 0, part.Transform);
+            if (!materials.TryGetValue(group.Key, out var material))
+                materials[group.Key] = material = new StandardMaterial3D { AlbedoColor = group.Key.Color, Roughness = 1, VertexColorUseAsAlbedo = group.Key.Tinted };
+            tool.SetMaterial(material);
+            tool.Commit(mesh);
+        }
+        return mesh;
     }
 
     /// <summary>A building assembled from primitives, never wider or taller than its simulation footprint.</summary>

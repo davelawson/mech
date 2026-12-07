@@ -231,6 +231,14 @@ public partial class CombatScreen
         _priorityRow.Visible = !dropping && targets.Any(target => target is not null);
         _priorityInfo.Text = targets.Length > 1 ? "Priority: mixed" : targets is [{ } only] ? $"Priority: {Simulation.Unit(only).Spec.Chassis}" : "";
     }
+    /// <summary>"Light vegetation" or "Heavy vegetation" on a line of its own while trees stand around a mech on the field; empty otherwise.</summary>
+    private string VegetationText(CombatUnit unit) => unit.Status is CombatStatus.Inbound or CombatStatus.Extracted or CombatStatus.Fled
+        || Simulation!.AwaitingDrop(unit) ? "" : Simulation.Vegetation(unit) switch
+        {
+            VegetationLevel.Heavy => "\nHeavy vegetation",
+            VegetationLevel.Light => "\nLight vegetation",
+            _ => "",
+        };
     /// <summary>An inspected enemy's known weapons, and each selected mech's best shot at it. Weapons stay unknown until its details are.</summary>
     private string EnemyText(CombatUnit enemy, bool detailed)
     {

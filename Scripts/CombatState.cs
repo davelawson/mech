@@ -21,11 +21,12 @@ public sealed record CombatUnitState(string Id, Vector2 Position, Vector2 Destin
 public sealed record CombatContactState(CombatSide Side, string UnitId, ContactLevel Level, Vector2 LastKnownPosition, double LastSeenAt, string? SpottedBy = null);
 
 /// <summary>A battle as the leader's machine last stepped it, with the log entries from <see cref="HistoryStart"/> on and the
-/// battle events from <see cref="EventsStart"/> on and the highlights from <see cref="HighlightsStart"/> on.</summary>
+/// battle events from <see cref="EventsStart"/> on, the highlights from <see cref="HighlightsStart"/> on and the trees knocked down from
+/// <see cref="FelledStart"/> on.</summary>
 public sealed record CombatState(double Elapsed, CombatOutcome Outcome, double? WindDownEnds, int[] PauseHolds, CombatUnitState[] Units,
     CombatContactState[] Contacts, int HistoryStart, CombatLogEntry[] History, PatrolProgress? Patrol = null, int[]? FastPicks = null,
     string[]? SurrenderOffers = null, CombatEvent[]? Events = null, int EventsStart = 0, CombatHighlight[]? Highlights = null, int HighlightsStart = 0,
-    DropSiteState[]? Drop = null, TakeAndHoldProgress? Hold = null, ControlZoneState[]? Zones = null);
+    DropSiteState[]? Drop = null, TakeAndHoldProgress? Hold = null, ControlZoneState[]? Zones = null, FelledTree[]? Felled = null, int FelledStart = 0);
 
 public sealed partial class CombatUnit
 {
@@ -101,16 +102,18 @@ public sealed partial class CombatSimulation
     internal void BecomeReplica() { Replica = true; EnemyAiEnabled = false; }
 
     /// <summary>The battle now, with the log entries from <paramref name="historyStart"/> on, the events from
-    /// <paramref name="eventsStart"/> on and the highlights from <paramref name="highlightsStart"/> on.</summary>
-    public CombatState State(int historyStart = 0, int eventsStart = 0, int highlightsStart = 0)
+    /// <paramref name="eventsStart"/> on, the highlights from <paramref name="highlightsStart"/> on and the trees knocked down from
+    /// <paramref name="felledStart"/> on.</summary>
+    public CombatState State(int historyStart = 0, int eventsStart = 0, int highlightsStart = 0, int felledStart = 0)
     {
         historyStart = Math.Clamp(historyStart, 0, _history.Count); eventsStart = Math.Clamp(eventsStart, 0, _events.Count);
-        highlightsStart = Math.Clamp(highlightsStart, 0, _highlights.Count);
+        highlightsStart = Math.Clamp(highlightsStart, 0, _highlights.Count); felledStart = Math.Clamp(felledStart, 0, _felled.Count);
         return new(Elapsed, Outcome, WindDownEnds, [.. _pauseHolds.Order()], Units.Select(unit => unit.State()).ToArray(),
             _contacts.SelectMany(side => side.Value.Values.Select(contact => new CombatContactState(side.Key, contact.UnitId, contact.Level,
                 contact.LastKnownPosition, contact.LastSeenAt, contact.SpottedBy))).ToArray(),
             historyStart, _history.Skip(historyStart).ToArray(), Patrol?.Progress(), [.. _fastPicks.Order()], [.. _surrenderOffers], [.. _events.Skip(eventsStart)], eventsStart,
-            [.. _highlights.Skip(highlightsStart)], highlightsStart, Drop?.State(), TakeAndHold?.Progress(), ZoneStates());
+            [.. _highlights.Skip(highlightsStart)], highlightsStart, Drop?.State(), TakeAndHold?.Progress(), ZoneStates(),
+            [.. _felled.Skip(felledStart)], felledStart);
     }
 
     /// <summary>A replica takes on the leader's battle: log entries it lacks are added and their shots fired, in order.</summary>
@@ -119,7 +122,7 @@ public sealed partial class CombatSimulation
         ArgumentNullException.ThrowIfNull(state);
         if (!Replica) throw new InvalidOperationException("Only a replica takes on another battle's state.");
         if (state.Units.Length != Units.Count || state.Units.Any(item => !Units.Any(unit => unit.Id == item.Id))
-            || state.HistoryStart > _history.Count || state.EventsStart > _events.Count || state.HighlightsStart > _highlights.Count || state.Contacts.Any(item => !Units.Any(unit => unit.Id == item.UnitId))
+            || state.HistoryStart > _history.Count || state.EventsStart > _events.Count || state.HighlightsStart > _highlights.Count || state.FelledStart > _felled.Count || state.Contacts.Any(item => !Units.Any(unit => unit.Id == item.UnitId))
             || (state.Patrol is null) != (Patrol is null) || (state.Hold is null) != (TakeAndHold is null))
             throw new ArgumentException("The battle state does not match this battle.", nameof(state));
         if (state.Patrol is { } progress) Patrol!.Apply(progress);
@@ -148,6 +151,7 @@ public sealed partial class CombatSimulation
             };
         _events.AddRange((state.Events ?? []).Skip(_events.Count - state.EventsStart));
         _highlights.AddRange((state.Highlights ?? []).Skip(_highlights.Count - state.HighlightsStart));
+        ApplyFelled(state.Felled, state.FelledStart);
         foreach (var entry in state.History.Skip(_history.Count - state.HistoryStart))
         { _history.Add(entry); ShotFired?.Invoke(entry.Shot); }
     }

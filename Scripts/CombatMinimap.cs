@@ -23,7 +23,8 @@ public partial class CombatMinimap : Control
     /// <summary>The battlefield point at a place on the map.</summary>
     public Vector2 GroundAt(Vector2 at) => (at / Size.Max(Vector2.One) - Vector2.One * .5f) * 2 * CombatRules.ArenaHalfSize;
 
-    /// <summary>Paints a battle's terrain: the biome's ground lit from the northwest, its liquids, trees, rocks, roads and buildings.</summary>
+    /// <summary>Paints a battle's terrain: the biome's ground lit from the northwest and shaded by its woods, its cliffs in dark rock, its
+    /// liquids, rocks, roads and buildings.</summary>
     public void Display(CombatSimulation simulation)
     {
         var terrain = simulation.Terrain;
@@ -41,14 +42,14 @@ public partial class CombatMinimap : Control
                 color = palette.Water;
             else if (terrain.OnRoad(at)) color = palette.Grid.Darkened(.25f);
             else if (terrain.Contains(TerrainKind.Rock, at)) color = palette.Rock;
-            else if (terrain.Contains(TerrainKind.Vegetation, at)) color = palette.Forest;
+            else if (Cliff(terrain, at, step)) color = palette.Steep.Darkened(.6f);
             else
             {
                 var height = terrain.GroundAt(at);
                 var slope = terrain.GroundAt(at + new Vector2(step, step) * .5f) - terrain.GroundAt(at - new Vector2(step, step) * .5f);
                 color = palette.Low.Lerp(palette.High, Math.Clamp(height / palette.HighAt, 0, 1));
                 color = slope > 0 ? color.Lightened(Math.Min(.25f, slope * .012f)) : color.Darkened(Math.Min(.35f, -slope * .014f));
-                color = color.Lerp(palette.Steep, terrain.SlopeAt(at) > BattlefieldTerrain.MaxSlope ? .7f : 0);
+                color = color.Lerp(palette.Forest, .85f * terrain.WoodlandAt(at));
             }
             // Dimmed, so the marks on it stand out on every biome.
             image.SetPixel(x, y, color.Darkened(.3f));
@@ -59,6 +60,16 @@ public partial class CombatMinimap : Control
             if (at.X >= 0 && at.Y >= 0 && at.X < Samples && at.Y < Samples) image.SetPixel((int)at.X, (int)at.Y, new Color("2c2b2a"));
         }
         _picture = ImageTexture.CreateFromImage(image); QueueRedraw();
+    }
+    /// <summary>Whether any of a grid of points across a pixel's ground lies on a cliff, so even a narrow cliff shows.</summary>
+    private static bool Cliff(BattlefieldTerrain terrain, Vector2 at, float step)
+    {
+        for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++)
+        {
+            var point = at + new Vector2((i + .5f) / 4 - .5f, (j + .5f) / 4 - .5f) * step;
+            if (terrain.Cliff(point) && terrain.LiquidAt(point) is null) return true;
+        }
+        return false;
     }
     public override void _Process(double delta) { if (IsVisibleInTree()) QueueRedraw(); }
     public override void _GuiInput(InputEvent input)

@@ -625,13 +625,33 @@ public partial class SmokeTests
         Check(tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.Contains("Line of fire blocked by terrain")),
             "combat information explains why a shared contact cannot be fired at through rock");
         await PressKey(Key.Home); await Capture("terrain-blocked-fire");
-        var vegetation = terrain.Patches.First(patch => patch.Kind == TerrainKind.Vegetation && terrain.Passable(patch.Center)
-            && Around(patch.Center, patch.Radius + 60).Any(point => terrain.Passable(point) && terrain.ClearSight(point, patch.Center)));
-        target.Position = vegetation.Center;
-        friends[0].Position = Around(target.Position, vegetation.Radius + 60).First(point => terrain.Passable(point) && terrain.ClearSight(point, target.Position));
+        // Woods: a spot among dense trees, with clear ground in sight of it 150 m off.
+        var woods = terrain.Trees.Select(tree => tree.Position).First(point => terrain.VegetationAt(point) == VegetationLevel.Heavy && terrain.Passable(point)
+            && Around(point, 150).Any(near => terrain.Passable(near) && terrain.ClearSight(near, point) && terrain.VegetationModifier(near, point) >= .5f));
+        target.Position = woods;
+        friends[0].Position = Around(target.Position, 150).First(point => terrain.Passable(point) && terrain.ClearSight(point, target.Position)
+            && terrain.VegetationModifier(point, target.Position) >= .5f);
         sim.RefreshDetection(); tactical.SelectUnits([friends[0].Id], false); await Delay(.15);
         Check(tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.Contains("Vegetation: +")),
             "combat information shows the vegetation hit penalty");
+        friends[0].Position = terrain.Trees.Select(tree => tree.Position).First(point => terrain.TreesWithin(point, BattlefieldTerrain.VegetationRadius) >= 12
+            && terrain.Passable(point) && point.DistanceTo(woods) > 100);
+        await Delay(.15);
+        Check(tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.Contains("Heavy vegetation")),
+            $"the selected mech's details say it stands in heavy vegetation ({sim.Vegetation(friends[0])}): "
+            + string.Join(" | ", tactical.FindChildren("*", "Label", true, false).OfType<Label>().Select(label => label.Text).Where(text => text.Contains(friends[0].Spec.DisplayName))));
+        // A mech standing on a trunk fells it; the felled tree's own shape batch draws it toppled. Headless runs read every instance back
+        // upright, so only rendered runs check the drawing.
+        var wasPaused = sim.Paused; sim.Paused = false;
+        await Delay(CombatViewport.TreeFallSeconds + .5); sim.Paused = wasPaused;
+        if (DisplayServer.GetName() != "headless")
+        {
+            var drawnTrees = tactical.Battlefield.FindChildren("Trees", "Node3D", true, false).OfType<Node3D>().Single().GetChildren().OfType<MultiMeshInstance3D>()
+                .SelectMany(batch => batch.GetMeta(BattlefieldTerrainView.TreeIndicesMeta).AsInt32Array().Select((tree, instance) => (tree, batch.Multimesh.GetInstanceTransform(instance))))
+                .ToDictionary(entry => entry.tree, entry => entry.Item2);
+            Check(sim.FelledTrees.Count > 0 && sim.FelledTrees.All(felled => drawnTrees[felled.Tree].Basis.Y.Normalized().Dot(Vector3.Up) < .3f),
+                $"felled trees lie toppled in their shape's batch ({sim.FelledTrees.Count} felled)");
+        }
         var hill = HighestGround(terrain);
         friends[0].Position = hill; await Frames();
         Check(tactical.Battlefield.FindChildren("*", "Node3D", true, false).OfType<MechModel>().Any(model =>
@@ -648,11 +668,22 @@ public partial class SmokeTests
             // Features are named by kind or style and index.
             int Named(string name) => scene.GetChildren().Count(node => node.Name.ToString().Contains(name));
             Check(Enum.GetNames<BuildingStyle>().Sum(Named) == view.Terrain.Buildings.Count
-                && (Named("Trees") == 1) == view.Terrain.Patches.Any(patch => patch.Kind == TerrainKind.Vegetation)
+                && (Named("Trees") == 1) == (view.Terrain.Trees.Count > 0)
                 && Named("Rock") == view.Terrain.Patches.Count(patch => patch.Kind == TerrainKind.Rock)
                 && Enum.GetValues<LiquidShape>().All(shape => Named(shape.ToString()) == view.Terrain.Liquids.Count(body => body.Shape == shape))
                 && Named("Roads") == (view.Terrain.Roads.Count > 0 ? 1 : 0) && Named("Bridge") == view.Terrain.Bridges.Count,
                 $"{biome} renders its buildings, rocks, trees, lakes, rivers, sea, roads and bridges");
+            // Forests mix every tree shape of the biome, the arctic only conifers, and draw every tree exactly once.
+            if (scene.GetNodeOrNull<Node3D>("Trees") is { } trees)
+            {
+                var batches = trees.GetChildren().OfType<MultiMeshInstance3D>().ToArray();
+                var mix = BattlefieldTerrainView.TreeMix(biome).Select(entry => entry.Model).ToHashSet();
+                var shapes = batches.Where(batch => batch.Multimesh.InstanceCount > 0).Select(batch => Enum.Parse<BattlefieldTerrainView.TreeModel>(batch.Name)).ToHashSet();
+                var drawn = batches.SelectMany(batch => batch.GetMeta(BattlefieldTerrainView.TreeIndicesMeta).AsInt32Array()).Order().ToArray();
+                Check(shapes.SetEquals(mix) && shapes.Count >= 3 && (biome != Biome.Arctic || (shapes.Count >= 4 && shapes.All(BattlefieldTerrainView.IsConifer)))
+                    && drawn.SequenceEqual(Enumerable.Range(0, view.Terrain.Trees.Count)),
+                    $"{biome} forests mix its tree shapes and draw each tree once: {string.Join(", ", shapes)}");
+            }
             await Capture($"terrain-{biome.ToString().ToLowerInvariant()}");
             await PressKey(Key.Home); await Capture($"terrain-{biome.ToString().ToLowerInvariant()}-overview");
         }

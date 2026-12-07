@@ -9,7 +9,7 @@ public enum Cue
     FireSmallLaser, FireLargeLaser, FirePpc, FireFlamer, FireMachineGun, FireAutocannon, FireMissiles,
     LaserHit, BulletHit, ImpactGround, ShellExplosion, MissileExplosion, PpcBurst,
     LocationDestroyed, MechDestroyed, AmmoExplosion, CriticalHit,
-    Footstep, JumpJets, Landing, Knockdown, StandUp, Ejection, Surrender
+    Footstep, JumpJets, Landing, Knockdown, StandUp, Ejection, Surrender, TreeFall
 }
 
 public enum SoundBus { Ui, Sfx, Music }
@@ -58,6 +58,8 @@ internal static class SoundBank
         [Cue.StandUp] = new(Files(Sfx, "machine_01.ogg", "machine_02.ogg", "machine_03.ogg"), SoundBus.Sfx, -6, .05f, 4),
         [Cue.Ejection] = new(Files(SciFi, "thrusterFire_000.ogg"), SoundBus.Sfx, -1, .04f, 3),
         [Cue.Surrender] = new(Files(Sfx, "machine_03.ogg"), SoundBus.Sfx, -4, 0, 2),
+        // A trunk snapping and crashing down: ground impacts pitched low. Few at once, so a mech ploughing through woods never piles them up.
+        [Cue.TreeFall] = new(Files(Sfx, "hit_02.ogg", "hit_03.ogg", "hit_04.ogg"), SoundBus.Sfx, -9, .12f, 3, .12f),
     };
 
     public static readonly IReadOnlyDictionary<MusicContext, string> Music = new Dictionary<MusicContext, string>

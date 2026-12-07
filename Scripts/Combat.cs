@@ -87,6 +87,10 @@ public static partial class CombatRules
     public const float BodyScale = MetresPerModelUnit / 15;
     /// <summary>A mech's occupied radius: 0.65 model units.</summary>
     public const float UnitRadius = .65f * MetresPerModelUnit;
+    /// <summary>How far a mech's body reaches along the ground when it falls or lies as a wreck: 3 model units.</summary>
+    public const float BodyLength = 3 * MetresPerModelUnit;
+    /// <summary>A mech walking into a tree loses this many tons' share of its speed: all of it at 30 tons or less, 30% at 100 tons.</summary>
+    public const float TreeImpactTons = 30;
     public const float FollowDistance = 90;
     /// <summary>Metres per second per stock movement point: exactly 10 km/h.</summary>
     public const float MovementScale = 25f / 9;
@@ -852,6 +856,7 @@ public sealed partial class CombatSimulation
         foreach (var unit in Units) { unit.Moving = unit.TorsoTurning = false; unit.AngularVelocity = 0; }
         foreach (var unit in Units.Where(item => item.Airborne)) AdvanceJump(unit, delta);
         foreach (var unit in Units.Where(item => item.Active && !item.Airborne && !item.Prone)) MoveUnit(unit, delta);
+        FellUnderfoot();
         SampleEvasiveness();
         foreach (var unit in Units.Where(item => !item.Defeated))
         {
@@ -1226,7 +1231,13 @@ public sealed partial class CombatSimulation
                 unit.BlockedSeconds += delta;
                 if (unit.BlockedSeconds > 1.5f) { unit.Route = Array.Empty<Vector2>(); unit.BlockedSeconds = 0; }
             }
-            else { unit.Position = candidate; unit.Moving = true; unit.BlockedSeconds = 0; }
+            else
+            {
+                var start = unit.Position;
+                unit.Position = candidate; unit.Moving = true; unit.BlockedSeconds = 0;
+                // Each tree the mech walks into falls and costs it speed.
+                nextSpeed = FellInPath(unit, start, nextSpeed);
+            }
         }
         unit.CurrentSpeed = nextSpeed;
     }
@@ -1287,14 +1298,14 @@ public sealed partial class CombatSimulation
     public double TerrainHitChance(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
         TerrainModifier(attacker, target, weapon) is { } terrain ? HitChance(attacker, target, weapon, terrain, GroundSpeedFactor(attacker)) : 0;
     /// <summary>Vegetation along the line of fire, or along a spotter's with the indirect-fire modifier; null with no line of fire.</summary>
-    public int? TerrainModifier(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
+    public double? TerrainModifier(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
         ShotTerrain(attacker, target, weapon) is { } terrain
             ? terrain.Vegetation + (terrain.Spotter is null ? 0 : CombatRules.IndirectFireModifier) : null;
     /// <summary>The vegetation modifier along the line of fire, or along the spotter's line of an indirect shot; null with no line of fire.</summary>
-    private (int Vegetation, CombatUnit? Spotter)? ShotTerrain(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
-        Sight(attacker, target) ? (Terrain.VegetationModifier(attacker.Position, target.Position), null)
+    private (double Vegetation, CombatUnit? Spotter)? ShotTerrain(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
+        Sight(attacker, target) ? (VegetationModifier(attacker.Position, target.Position), null)
             : IndirectSpotter(attacker, target, weapon) is { } spotter
-                ? (Terrain.VegetationModifier(spotter.Position, target.Position), spotter) : null;
+                ? (VegetationModifier(spotter.Position, target.Position), spotter) : null;
     /// <summary>Every modifier added to the shot's target number above the MechWarrior's gunnery and the base aim modifier,
     /// terrain included. Without a line of fire the shot cannot be taken, so it counts as no allowance could cover it.</summary>
     public double TerrainPenalty(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
@@ -1312,7 +1323,7 @@ public sealed partial class CombatSimulation
         if (!CombatRules.IsLrm(weapon.Spec.Kind) || !(unit.Order == CombatOrder.Attack && unit.AttackTarget == target.Id
             || unit.PriorityTarget == target.Id) || Sight(unit, target)) return null;
         return Units.Where(item => item != unit && item.Side == unit.Side && item.Active && Sight(item, target))
-            .OrderBy(item => Terrain.VegetationModifier(item.Position, target.Position))
+            .OrderBy(item => VegetationModifier(item.Position, target.Position))
             .ThenBy(item => item.Position.DistanceSquaredTo(target.Position)).FirstOrDefault();
     }
     private MechLocation RollAdjacentLocation(MechLocation location)

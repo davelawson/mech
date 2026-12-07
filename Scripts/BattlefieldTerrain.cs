@@ -26,8 +26,6 @@ public sealed partial class BattlefieldTerrain
     /// <summary>Detection and firing height above the ground: 1.5 model units.</summary>
     public const float EyeHeight = 1.5f * CombatRules.MetresPerModelUnit;
     public const float WaterSpeed = .5f;
-    public const float VegetationSpeed = .7f;
-    public const int MaxVegetationModifier = 2;
     /// <summary>Clear width between neighbouring buildings of a cluster, and the lot each building stands on.</summary>
     public const float StreetWidth = 30, BuildingLot = 25;
     public int Seed { get; }
@@ -77,10 +75,15 @@ public sealed partial class BattlefieldTerrain
     private readonly int[][] _solidCells;
     public static BattlefieldTerrain Flat { get; } = new(0, [], []);
 
+    /// <param name="trees">Hand-built trees. A hand-built vegetation patch becomes a <see cref="Grove"/> of trees.</param>
+    /// <param name="plant">Generates the trees once the ground, liquids, roads, rocks and buildings are in place.</param>
     internal BattlefieldTerrain(int seed, IEnumerable<TerrainPatch> patches, IEnumerable<TerrainHill> hills,
-        IEnumerable<TerrainBuilding>? buildings = null, Biome? biome = null, float[]? relief = null, LiquidMap? liquids = null, RoadMap? roads = null)
+        IEnumerable<TerrainBuilding>? buildings = null, Biome? biome = null, float[]? relief = null, LiquidMap? liquids = null, RoadMap? roads = null,
+        IEnumerable<TerrainTree>? trees = null, Func<BattlefieldTerrain, IEnumerable<TerrainTree>>? plant = null)
     {
-        Seed = seed; Biome = biome; Patches = Array.AsReadOnly(patches.ToArray()); Hills = Array.AsReadOnly(hills.ToArray());
+        var allPatches = patches.ToArray();
+        Seed = seed; Biome = biome; Patches = Array.AsReadOnly(allPatches.Where(patch => patch.Kind != TerrainKind.Vegetation).ToArray());
+        Hills = Array.AsReadOnly(hills.ToArray());
         Buildings = Array.AsReadOnly((buildings ?? []).ToArray());
         Liquids = Array.AsReadOnly(liquids?.Bodies ?? []);
         Roads = Array.AsReadOnly(roads?.Roads ?? []); Bridges = Array.AsReadOnly(roads?.Bridges ?? []); Streets = roads?.Streets ?? [];
@@ -126,9 +129,12 @@ public sealed partial class BattlefieldTerrain
             for (var z = minZ; z <= maxZ; z++) for (var x = minX; x <= maxX; x++) cells[z * SolidCells + x].Add(i);
         }
         for (var i = 0; i < cells.Length; i++) _solidCells[i] = cells[i].ToArray();
+        IndexTrees((trees ?? []).Concat(allPatches.Where(patch => patch.Kind == TerrainKind.Vegetation).SelectMany(patch => Grove(patch.Center, patch.Radius)))
+            .Concat(plant?.Invoke(this) ?? []));
         _neighbors = Enumerable.Range(0, _heights.Length).Select(_ => new List<NavigationEdge>(8)).ToArray();
         // Terrain never changes: evaluate traversal speeds once instead of for every A* expansion. Rows run in
-        // parallel: every check only reads the finished heights and solids, and each row writes its own nodes.
+        // parallel: every check only reads the finished heights and solids, and each row writes its own nodes. Routes favour
+        // clearings: the trees standing when the battle begins make a point dearer to reach.
         var speeds = new float[_heights.Length];
         Parallel.For(0, GridSize, z =>
         {
@@ -137,7 +143,7 @@ public sealed partial class BattlefieldTerrain
                 var index = Index(x, z);
                 var point = Point(index);
                 _walkable[index] = Passable(point);
-                if (_walkable[index]) speeds[index] = SpeedFactor(point);
+                if (_walkable[index]) speeds[index] = SpeedFactor(point) / (1 + TreePathCost * TreesWithin(point, TreePathReach));
             }
         });
         // Each pair of neighbouring nodes is tested once, in one direction, and gives the edge both ways. Edges are kept
@@ -178,25 +184,26 @@ public sealed partial class BattlefieldTerrain
          Math.Clamp((int)((point.Y + CombatRules.ArenaHalfSize) / SolidCellSize), 0, SolidCells - 1));
     private int[] SolidsNear(Vector2 point) { var (x, z) = SolidCell(point); return _solidCells[z * SolidCells + x]; }
 
-    /// <summary>Rock and vegetation counts and sizes per biome; recorded in docs/combat-tuning.md. Rock radii and heights are
-    /// authored at the old 15-metre model unit and scale with the mechs (<see cref="CombatRules.BodyScale"/>). Liquids follow
-    /// <see cref="LakeRules"/> and <see cref="RiverRules"/>.</summary>
+    /// <summary>Rock counts and sizes per biome; recorded in docs/combat-tuning.md. Rock radii and heights are authored at the old
+    /// 15-metre model unit and scale with the mechs (<see cref="CombatRules.BodyScale"/>). Liquids follow <see cref="LakeRules"/> and
+    /// <see cref="RiverRules"/>, and trees <see cref="ForestRules"/>.</summary>
     private sealed record PatchRule(TerrainKind Kind, int Count, float MinRadius, float MaxRadius, float MinHeight = 0, float MaxHeight = 0);
     private static PatchRule[] PatchRules(Biome biome) => biome switch
     {
-        Mech.Biome.Arctic => [new(TerrainKind.Rock, 56, 39, 90, 90, 180), new(TerrainKind.Vegetation, 24, 60, 120)],
+        Mech.Biome.Arctic => [new(TerrainKind.Rock, 56, 39, 90, 90, 180)],
         Mech.Biome.Lunar => [new(TerrainKind.Rock, 84, 24, 60, 30, 100)],
-        Mech.Biome.Highlands => [new(TerrainKind.Rock, 64, 39, 90, 90, 180), new(TerrainKind.Vegetation, 28, 60, 120)],
-        Mech.Biome.Desert => [new(TerrainKind.Rock, 48, 45, 110, 60, 200), new(TerrainKind.Vegetation, 10, 45, 90)],
-        Mech.Biome.Tropical => [new(TerrainKind.Vegetation, 72, 90, 200), new(TerrainKind.Rock, 24, 39, 90, 90, 180)],
-        Mech.Biome.Grassland => [new(TerrainKind.Rock, 16, 39, 90, 60, 140), new(TerrainKind.Vegetation, 14, 60, 120)],
-        Mech.Biome.Archipelago => [new(TerrainKind.Vegetation, 24, 60, 120), new(TerrainKind.Rock, 20, 39, 90, 90, 180)],
+        Mech.Biome.Highlands => [new(TerrainKind.Rock, 64, 39, 90, 90, 180)],
+        Mech.Biome.Desert => [new(TerrainKind.Rock, 48, 45, 110, 60, 200)],
+        Mech.Biome.Tropical => [new(TerrainKind.Rock, 24, 39, 90, 90, 180)],
+        Mech.Biome.Grassland => [new(TerrainKind.Rock, 16, 39, 90, 60, 140)],
+        Mech.Biome.Archipelago => [new(TerrainKind.Rock, 20, 39, 90, 90, 180)],
         Mech.Biome.Volcanic => [new(TerrainKind.Rock, 64, 39, 90, 90, 180)],
-        Mech.Biome.Toxic => [new(TerrainKind.Vegetation, 20, 60, 120), new(TerrainKind.Rock, 40, 39, 90, 90, 180)],
-        _ => [new(TerrainKind.Rock, 40, 39, 90, 90, 180), new(TerrainKind.Vegetation, 48, 90, 180)],
+        Mech.Biome.Toxic => [new(TerrainKind.Rock, 40, 39, 90, 90, 180)],
+        _ => [new(TerrainKind.Rock, 40, 39, 90, 90, 180)],
     };
     /// <summary>The rock, vegetation and liquid kinds a biome's battlefields carry.</summary>
     public static IReadOnlyList<TerrainKind> Kinds(Biome biome) => PatchRules(biome).Select(rule => rule.Kind)
+        .Concat(Forested(biome) ? [TerrainKind.Vegetation] : [])
         .Concat(LakeRules(biome).Select(rule => rule.Kind)).Concat(RiverRules(biome).Select(rule => rule.Kind))
         .Concat(biome == Mech.Biome.Archipelago ? [TerrainKind.Water, TerrainKind.DeepWater] : []).Distinct().ToArray();
     /// <summary>Kinds levelled flat at their centre's height when hand-built as patches; generated liquids are lakes, rivers and sea.</summary>
@@ -278,7 +285,7 @@ public sealed partial class BattlefieldTerrain
             var patches = new List<TerrainPatch>();
             bool Free(Vector2 point, float radius) => patches.All(patch => patch.Center.DistanceTo(point) >= patch.Radius + radius + 30)
                 && clusters.All(cluster => cluster.Center.DistanceTo(point) >= cluster.Radius + radius + 150) && plan.DryDistance(point) >= radius + 30;
-            // Rocks never stand on roads; vegetation may overgrow them.
+            // Rocks never stand on roads.
             foreach (var rule in PatchRules(biome))
             {
                 // Lunar boulders gather in fields; other features scatter.
@@ -287,11 +294,11 @@ public sealed partial class BattlefieldTerrain
                 const float clearance = 60;
                 for (var i = 0; i < rule.Count; i++)
                 {
-                    var scale = rule.Kind == TerrainKind.Rock ? CombatRules.BodyScale : 1;
+                    var scale = CombatRules.BodyScale;
                     var radius = Between(rule.MinRadius, rule.MaxRadius) * scale;
                     Vector2 point = default;
                     var tries = 0;
-                    bool Fits() => Free(point, radius) && Clear(point, radius + clearance) && (rule.Kind != TerrainKind.Rock || roads.Distance(point) >= radius + RoadClearance);
+                    bool Fits() => Free(point, radius) && Clear(point, radius + clearance) && roads.Distance(point) >= radius + RoadClearance;
                     do
                     {
                         point = fields is null ? Place(radius + clearance)
@@ -303,11 +310,14 @@ public sealed partial class BattlefieldTerrain
                     patches.Add(new(rule.Kind, point, radius, rule.MaxHeight > 0 ? Between(rule.MinHeight, rule.MaxHeight) * scale : 0));
                 }
             }
-            var terrain = new BattlefieldTerrain(seed, patches, [], buildings, biome, relief, plan.Map, roads.Map);
+            // Trees grow wherever the forest's density field puts them, up to a few metres from liquid.
+            var forestSeed = unchecked(seed * 31 + attempt);
+            var terrain = new BattlefieldTerrain(seed, patches, [], buildings, biome, relief, plan.Map, roads.Map,
+                plant: field => field.PlantForest(biome, forestSeed, point => plan.DryDistance(point) >= TreeShore));
             var component = terrain.Component(starts[0]);
             if (component != 0 && starts.All(point => terrain.Passable(point) && terrain.Component(point) == component)
                 && (objective is null || streets.Any(point => terrain.Passable(point) && terrain.Component(point) == component))
-                && PatchRules(biome).All(rule => patches.Any(patch => patch.Kind == rule.Kind))
+                && PatchRules(biome).All(rule => patches.Any(patch => patch.Kind == rule.Kind)) && (!Forested(biome) || terrain.Trees.Count > 0)
                 && LakeRules(biome).All(rule => plan.Map.Bodies.Any(body => body.Shape == LiquidShape.Lake && body.Kind == rule.Kind))
                 && roads.Map.Roads.Length > 0) return terrain;
         }
@@ -610,12 +620,8 @@ public sealed partial class BattlefieldTerrain
         for (var i = 1; i < steps; i++) if (!Passable(from.Lerp(to, i / (float)steps))) return false;
         return true;
     }
-    // Mechs walk on the ice's flat top: it neither slows nor screens.
-    // A road's speed replaces vegetation's slowdown, though its cover still counts.
-    public float SpeedFactor(Vector2 point) => (Contains(TerrainKind.Water, point) ? WaterSpeed : OnRoad(point) ? RoadSpeed
-        : Contains(TerrainKind.Vegetation, point) ? VegetationSpeed : 1) / (1 + SlopeAt(point));
-    public int VegetationModifier(Vector2 from, Vector2 to) => Math.Min(MaxVegetationModifier,
-        Patches.Count(patch => patch.Kind == TerrainKind.Vegetation && SegmentCircle(from, to, patch.Center, patch.Radius, out _, out _)));
+    // Mechs walk on the ice's flat top: it neither slows nor screens. Trees slow a mech only as it knocks them down.
+    public float SpeedFactor(Vector2 point) => (Contains(TerrainKind.Water, point) ? WaterSpeed : OnRoad(point) ? RoadSpeed : 1) / (1 + SlopeAt(point));
 
     private static bool SegmentCircle(Vector2 from, Vector2 to, Vector2 center, float radius, out float enter, out float exit)
     {
