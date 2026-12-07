@@ -5,7 +5,8 @@ namespace Mech.Tests;
 public partial class SmokeTests
 {
     /// <summary>Every rock formation builds a model that stays inside its simulated footprint and reaches its simulated top, on level
-    /// ground and on a slope, and two rocks of one shape differ. Rendered runs save a gallery of every shape in three biomes.</summary>
+    /// ground and on a slope, two rocks of one shape differ and the same terrain draws the same rocks. Rendered runs save a gallery of
+    /// every shape in three biomes.</summary>
     private async Task TestRockModels()
     {
         var shapes = Enum.GetValues<RockShape>();
@@ -31,13 +32,19 @@ public partial class SmokeTests
                     && Math.Abs(vertices.Max(vertex => vertex.Y) - top) < .01f;
             });
             Check(fitted, $"every {biome} rock formation stays inside its footprint and reaches its top ({rocks.Length} of {terrain.Patches.Count})");
-            var twins = shapes.Select((_, i) => (rocks.Single(node => node.Name == $"Rock{2 * i}"), rocks.Single(node => node.Name == $"Rock{2 * i + 1}")));
-            Check(twins.All(pair => !pair.Item1.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array().Select(vertex => vertex - pair.Item1.Mesh.GetAabb().Position)
-                    .SequenceEqual(pair.Item2.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array().Select(vertex => vertex - pair.Item2.Mesh.GetAabb().Position))),
-                $"two {biome} rocks of one shape are not the same model");
             await CaptureRocks(scene, biome);
             scene.QueueFree(); await Frames();
         }
+        // On level ground, measured from each rock's own centre, two rocks of one shape differ, and the same terrain draws the same rocks.
+        var level = new BattlefieldTerrain(5, Gallery(), []);
+        Vector3[][] Models(Node3D scene) => [.. level.Patches.Select((patch, i) => scene.GetNode<MeshInstance3D>($"Rock{i}").Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex]
+            .AsVector3Array().Select(vertex => vertex - new Vector3(patch.Center.X, 0, patch.Center.Y)).ToArray())];
+        var first = BattlefieldTerrainView.Create(level); var again = BattlefieldTerrainView.Create(level);
+        var models = Models(first); var repeated = Models(again);
+        Check(shapes.Select((_, i) => !models[2 * i].SequenceEqual(models[2 * i + 1])).All(differ => differ),
+            "two rocks of one shape are not the same model");
+        Check(models.Zip(repeated).All(pair => pair.First.SequenceEqual(pair.Second)), "the same terrain draws the same rocks");
+        first.Free(); again.Free();
     }
 
     private async Task CaptureRocks(Node3D terrain, Biome biome)

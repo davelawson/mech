@@ -385,7 +385,7 @@ internal static class TerrainChecks
     private static void CheckRocks(IReadOnlyDictionary<Biome, BattlefieldTerrain> standard, Action<bool, string> check)
     {
         var shapes = Enum.GetValues<RockShape>();
-        check(shapes.Length >= 12 && shapes.All(shape => Biomes.All.Any(spec => BattlefieldTerrain.RockMix(spec.Biome).Any(entry => entry.Shape == shape))),
+        check(shapes.Length == 14 && shapes.All(shape => Biomes.All.Any(spec => BattlefieldTerrain.RockMix(spec.Biome).Any(entry => entry.Shape == shape))),
             $"every one of the {shapes.Length} rock formations appears in some biome's mix");
         check(shapes.Where(shape => BattlefieldTerrain.SizeOf(shape).MaxAspect > 1.5f).Order().SequenceEqual([RockShape.Hoodoo, RockShape.Spires])
             && shapes.All(shape => BattlefieldTerrain.SizeOf(shape) is { MinRadius: > 0, MinAspect: > 0 } size
