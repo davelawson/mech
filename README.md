@@ -35,7 +35,7 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 | Input | Action |
 | --- | --- |
 | **Global** | |
-| Right-click | Close the topmost popup, confirmation or subscreen (outside combat) |
+| Right-click | Close the topmost popup, confirmation or subscreen (outside combat and the initial draft) |
 | Escape | Return toward the office; in the office, open the main menu |
 | Header **Main menu** | Open the main menu |
 | **Audio** (main menu) | Set master, music, effects and interface volume, or mute all sound |

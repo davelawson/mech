@@ -264,7 +264,8 @@ public partial class CommandApp : Control
         Navigation.Register(CommandScreen.Hangar, Hangar, "Mech · Mech Hangar", false, () => Hangar.BackButton, LeaveHangar,
             Hangar.Preview.Spin, Hangar.Preview.ReleaseSpin, Hangar.RightClick);
         Navigation.Register(CommandScreen.Lobby, Lobby, "Mech · Co-op", false, () => Lobby.SeatsShown ? Lobby.BackButton : Lobby.NameInput, LeaveLobby);
-        Navigation.Register(CommandScreen.Draft, Drafting, "Mech · Establish Company", false, () => Drafting.NameInput, Drafting.HandleEscape);
+        Navigation.Register(CommandScreen.Draft, Drafting, "Mech · Establish Company", false, () => Drafting.NameInput, Drafting.HandleEscape,
+            rightClickBack: false);
         Navigation.Register(CommandScreen.Tactical, Tactical, "Mech · Simulated Deployment", false, () => Tactical.Battlefield);
         Navigation.Register(CommandScreen.Rolodex, Rolodex, null, true, () => Rolodex.Section, CloseWarriors);
         Navigation.Register(CommandScreen.Missions, Missions, null, true, () => Missions.CloseButton, ShowOffice);

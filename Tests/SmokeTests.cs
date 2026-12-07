@@ -984,14 +984,20 @@ public partial class SmokeTests : Node
         Check(_app.Drafting.FindChildren("*", "Control", true, false).OfType<MechDetails>().Any(), "candidate can be inspected before selection");
         Check(_app.Drafting.FindChildren("*", "Control", true, false).OfType<MechPreview>().Any(preview => preview.Model?.ChassisId == initialDraft.MechCandidate(0, 0).Id), "inspection displays the selected candidate model");
         await Capture("draft-inspect");
-        await RightClick(inspect.GetGlobalRect().GetCenter());
+        await RightClick(_app.Drafting.GetGlobalRect().GetCenter());
+        Check(!_app.Dialog.Visible && _app.Drafting.FindChildren("*", "Control", true, false).OfType<MechDetails>().Any(control => control.IsVisibleInTree()),
+            "right-click leaves candidate inspection open");
+        await PressKey(Key.Escape);
         Check(!_app.Dialog.Visible && _app.Drafting.Draft.Choice(0) == 1 && inspect.HasFocus()
             && ReferenceEquals(initialDraft, _app.Drafting.Draft) && initialDraft.ForceName == "Edited Company"
             && _app.Drafting.NameInput.Text == "Edited Company"
             && Enumerable.Range(1, 7).All(pool => initialDraft.Choice(pool) == initialChoices[pool]),
             "candidate inspection preserves draft choices and name while restoring focus");
-        await RightClick(_app.Drafting.NameInput.GetGlobalRect().GetCenter());
-        Check(_app.Dialog.Heading == "Abandon initial draft?", "draft right-click preserves abandonment confirmation");
+        await RightClick(_app.Drafting.Choices[0, 2].GetGlobalRect().GetCenter());
+        Check(!_app.Dialog.Visible && _app.Drafting.Visible && _app.Navigation.CurrentScreen == CommandScreen.Draft && _app.Drafting.Draft.Choice(0) == 1,
+            "right-click in the draft neither goes back nor asks to abandon, and selects nothing");
+        await PressKey(Key.Escape);
+        Check(_app.Dialog.Heading == "Abandon initial draft?", "Escape still asks to abandon after a right-click");
         await RightClick(DialogButton("Cancel").GetGlobalRect().GetCenter());
         Check(!_app.Dialog.Visible && _app.Drafting.Visible && _app.Drafting.Draft.Choice(0) == 1, "right-click cancels draft abandonment without losing selections");
         await FinishDraft();

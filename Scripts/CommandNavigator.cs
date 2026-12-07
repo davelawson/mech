@@ -12,7 +12,7 @@ public enum CommandScreen { MainMenu, Office, Map, Hangar, Draft, Tactical, Rolo
 public sealed class CommandNavigator(Control host, Action pause)
 {
     private sealed record Surface(Control View, string? Title, bool Overlay,
-        Func<Control?> Focus, Action? Back, Action<float>? RightDrag, Action? RightDragEnded, Func<Vector2, bool>? RightClick);
+        Func<Control?> Focus, Action? Back, Action<float>? RightDrag, Action? RightDragEnded, Func<Vector2, bool>? RightClick, bool RightClickBack);
     /// <summary>A right press that moves farther than this before release drags instead of going back.</summary>
     public const float RightDragThreshold = 5;
     private sealed record Entry(CommandScreen Screen, Control? ReturnFocus);
@@ -33,8 +33,8 @@ public sealed class CommandNavigator(Control host, Action pause)
 
     public void Register(CommandScreen screen, Control view, string? title, bool overlay,
         Func<Control?> focus, Action? back = null, Action<float>? rightDrag = null, Action? rightDragEnded = null,
-        Func<Vector2, bool>? rightClick = null) =>
-        _surfaces.Add(screen, new(view, title, overlay, focus, back, rightDrag, rightDragEnded, rightClick));
+        Func<Vector2, bool>? rightClick = null, bool rightClickBack = true) =>
+        _surfaces.Add(screen, new(view, title, overlay, focus, back, rightDrag, rightDragEnded, rightClick, rightClickBack));
 
     public void RegisterPopup(PopupMenu popup)
     {
@@ -169,6 +169,8 @@ public sealed class CommandNavigator(Control host, Action pause)
             _rightPress = press.Position; _rightDragging = false;
             return true;
         }
+        // A screen may keep right-click to itself (the draft), leaving Escape as its only back gesture; its popups still close.
+        if (input is InputEventMouseButton { ButtonIndex: MouseButton.Right } && _popups.Count == 0 && !_surfaces[CurrentScreen].RightClickBack) return false;
         if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }
             or InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
         {

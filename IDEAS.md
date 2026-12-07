@@ -2,7 +2,7 @@
 This file serves as a repository for ideas that await implementation or further design at a later point.  This is not the plan for the next development task, but rather a wishlist of future features and a repository for issues that will require fixes.
 
 ## Lobby
-Right click shouldn't go back a screen here.
+Right click shouldn't go back a screen here (opt the Lobby out of right-click back, as the draft is).
 
 ## Main Menu
 - Smaller updates: split the models into their own pack, separate the Linux pack from its executable, and download only files whose hash changed.
@@ -13,7 +13,6 @@ Right click shouldn't go back a screen here.
 
 ## Strategy Layer
 ### Drafting Interface
-Right clicking shouldn't go back
 Starting mechs should be deducted from a budget
 
 ### Deployment Interface
@@ -64,8 +63,6 @@ Starting mechs should be deducted from a budget
 - Extend the negotiable terms beyond payment, insurance limit and salvage picks (for example the deadline)
 - Optional reputation effects of negotiating, such as a small loss with the employer when their patience is exhausted or when you walk away.
 - if mission refreshes while someone is looking at it, it should tell them
-- ensure variety of difficulties
-- make sure that the force comparison is not against a single lance
 - Enemy pilot quality follows reputation only; consider varying it by opponent, such as pirates below the average and Great House regulars above it.
 - Relative strength ignores pilot rank on both sides, so a "close fought" rating can hide a big skill gap.
 - The challenge rating counts mechs in lances but not their weight: two lights meet the same tonnage as two assaults.
