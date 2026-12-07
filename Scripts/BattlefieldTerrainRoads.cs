@@ -174,9 +174,28 @@ public sealed partial class BattlefieldTerrain
         return road.Course.Count < 2 ? (false, false) : (Joins(road.Course[0]), Joins(road.Course[^1]));
     }).ToArray();
 
+    /// <summary>Where a road's end joins onto another road: the nearest point on that road's centreline, and the direction across it
+    /// toward the joining road. Null where the end does not lie on that road's paving.</summary>
+    private readonly Dictionary<(int Road, int Onto, bool End), (Vector2 At, Vector2 Across)?> _joinsOnto = [];
+    private (Vector2 At, Vector2 Across)? JoinOnto(int road, int onto, bool end)
+    {
+        if (_joinsOnto.TryGetValue((road, onto, end), out var found)) return found;
+        var course = Roads[road].Course; var target = Roads[onto].Course;
+        var (tip, inward) = end ? (course[^1], course[^2] - course[^1]) : (course[0], course[1] - course[0]);
+        (Vector2 At, Vector2 Across)? cut = null; var nearest = RoadWidth / 2 + 1;
+        for (var k = 0; k < target.Count - 1; k++)
+            if (Closest(tip, target[k], target[k + 1]) is var at && at.DistanceTo(tip) <= nearest)
+            {
+                var across = (target[k + 1] - target[k]).Normalized().Orthogonal();
+                nearest = at.DistanceTo(tip); cut = (at, across.Dot(inward) < 0 ? -across : across);
+            }
+        return _joinsOnto[(road, onto, end)] = cut;
+    }
+
     /// <summary>How far a point lies outside every other road's paving and every settlement's streets, negative within them, up to
-    /// <see cref="MarkingReach"/>: a road's markings show only where this is positive. Another road's paving counts without the last metre
-    /// before an end where it joins, so a road running past a junction keeps its far edge line and centreline.</summary>
+    /// <see cref="MarkingReach"/>: a road's markings show only where this is positive. Another road's paving stops a metre short of an
+    /// end where it joins: where it joins this road, a metre short of this road's centreline, at whatever angle it meets it, so a road
+    /// running past a junction keeps its far edge line and centreline.</summary>
     public float MarkingClearance(int road, Vector2 point)
     {
         var clearance = MarkingReach;
@@ -198,9 +217,13 @@ public sealed partial class BattlefieldTerrain
                 outside = Math.Min(outside, Closest(point, from, to).DistanceTo(point) - RoadWidth / 2);
             }
             if (outside >= clearance) continue;
-            // The paving ends square across each end, a metre short of an end where the road joins.
+            // The paving ends square across each end, a metre short of an end where the road joins; one joining this road ends along it.
             var (head, tail) = ((course[1] - course[0]).Normalized(), (course[^1] - course[^2]).Normalized());
-            outside = Math.Max(outside, Math.Max((course[0] + head * (start ? 1 : 0) - point).Dot(head), (point - course[^1] + tail * (end ? 1 : 0)).Dot(tail)));
+            float Beyond((Vector2 At, Vector2 Across)? onto, Vector2 tip, Vector2 outward, bool joins) =>
+                onto is { } cut ? 1 - (point - cut.At).Dot(cut.Across) : (point - tip + outward * (joins ? 1 : 0)).Dot(outward);
+            outside = Math.Max(outside, Math.Max(
+                Beyond(start ? JoinOnto(other, road, false) : null, course[0], -head, start),
+                Beyond(end ? JoinOnto(other, road, true) : null, course[^1], tail, end)));
             clearance = Math.Min(clearance, outside);
         }
         return clearance;

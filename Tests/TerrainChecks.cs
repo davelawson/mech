@@ -338,6 +338,14 @@ internal static class TerrainChecks
             $"the joining road's markings stop at the through road's edge: {terrain.MarkingClearance(1, new(0, -5))} {terrain.MarkingClearance(1, new(line, -5))} {terrain.MarkingClearance(1, new(0, -15))}");
         check(terrain.MarkingClearance(2, new(300, -590)) < 0 && terrain.MarkingClearance(2, new(300, -560)) > 0,
             "a road's markings stop at the settlement's streets");
+        // A road joining at 45 degrees still leaves the through road's centreline and far edge line whole.
+        var slant = new TerrainRoad([.. Enumerable.Range(0, 41).Select(i => new Vector2(-400 + i * 10, -400 + i * 10) * .70710677f + new Vector2(400 * .70710677f, 0))]);
+        var slanted = new BattlefieldTerrain(8, [], [], [], null, null, null, new([through, slant], [], []));
+        var mouth = slant.Course[^1];
+        check(slanted.RoadJoins[1].End && Enumerable.Range(-30, 61).All(x => slanted.MarkingClearance(0, mouth + new Vector2(x, 0)) > 0
+                && slanted.MarkingClearance(0, mouth + new Vector2(x, line)) > 0)
+            && slanted.MarkingClearance(0, mouth + new Vector2(-5, -line)) < 0,
+            "a slanting junction leaves the through road's centreline and far edge line whole, and breaks its near edge line");
     }
     /// <summary>A hand-built bridge over a ravine: mechs cross on the deck, between its rails, and never climb on from beside it or pass beneath.</summary>
     private static void CheckBridge(Action<bool, string> check)
