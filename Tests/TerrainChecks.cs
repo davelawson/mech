@@ -167,6 +167,7 @@ internal static class TerrainChecks
             "navigation detours around lava");
         CheckSightField(check);
         CheckBridge(check);
+        CheckJunction(check);
         var dry = Travel(BattlefieldTerrain.Flat); var wet = Travel(water);
         check(wet > 0 && wet < dry * .7f, "water slowdown affects actual movement rather than only navigation cost");
         Console.WriteLine($"Terrain checks: movement on dry ground {dry:0.00}, water {wet:0.00}");
@@ -317,6 +318,27 @@ internal static class TerrainChecks
         check(terrain.Patches.All(patch => terrain.LiquidAt(patch.Center) is null) && terrain.Trees.All(tree => terrain.LiquidAt(tree.Position) is null),
             $"{name} rocks and trees stand on dry ground");
     }
+    /// <summary>A hand-built T junction and a road into a settlement: the joining road's markings stop at the paving it meets, the through
+    /// road's near edge line breaks across the junction's mouth while its far edge line and centreline run on.</summary>
+    private static void CheckJunction(Action<bool, string> check)
+    {
+        var through = new TerrainRoad([.. Enumerable.Range(0, 121).Select(i => new Vector2(-600 + i * 10, 0))]);
+        var joining = new TerrainRoad([.. Enumerable.Range(0, 41).Select(i => new Vector2(0, -400 + i * 10))]);
+        var town = new TerrainRoad([.. Enumerable.Range(0, 31).Select(i => new Vector2(300, -300 - i * 10))]);
+        var street = new StreetGrid(new(300, -700), new(100, 100), 0, 0);
+        var terrain = new BattlefieldTerrain(8, [], [], [], null, null, null, new([through, joining, town], [], [street]));
+        check(terrain.RoadJoins.SequenceEqual([(false, false), (false, true), (false, true)]),
+            $"a road joins where it ends on another road or a street, not where another road ends on it: {string.Join(", ", terrain.RoadJoins)}");
+        var line = BattlefieldTerrain.RoadWidth / 2 - BattlefieldTerrainView.EdgeLineInset;
+        check(terrain.MarkingClearance(0, new(5, -line)) < 0 && terrain.MarkingClearance(0, new(-5, -line)) < 0 && terrain.MarkingClearance(0, new(30, -line)) > 0,
+            "the through road's near edge line breaks across the junction's mouth only");
+        check(terrain.MarkingClearance(0, new(0, line)) > 0 && terrain.MarkingClearance(0, Vector2.Zero) > 0,
+            "the through road's far edge line and centreline run on past the junction");
+        check(terrain.MarkingClearance(1, new(0, -5)) < 0 && terrain.MarkingClearance(1, new(line, -5)) < 0 && terrain.MarkingClearance(1, new(0, -15)) > 0,
+            $"the joining road's markings stop at the through road's edge: {terrain.MarkingClearance(1, new(0, -5))} {terrain.MarkingClearance(1, new(line, -5))} {terrain.MarkingClearance(1, new(0, -15))}");
+        check(terrain.MarkingClearance(2, new(300, -590)) < 0 && terrain.MarkingClearance(2, new(300, -560)) > 0,
+            "a road's markings stop at the settlement's streets");
+    }
     /// <summary>A hand-built bridge over a ravine: mechs cross on the deck, between its rails, and never climb on from beside it or pass beneath.</summary>
     private static void CheckBridge(Action<bool, string> check)
     {
@@ -362,6 +384,31 @@ internal static class TerrainChecks
         check(ground.Where(point => terrain.LiquidAt(point) is null && terrain.Passable(point))
                 .All(point => Mathf.IsEqualApprox(terrain.SpeedFactor(point) * (1 + terrain.SlopeAt(point)), BattlefieldTerrain.RoadSpeed)),
             $"{name} roads carry mechs at road speed");
+        // Each road ends at the map edge, on another road's centreline or on the middle of a settlement's outer street.
+        static float Segment(Vector2 point, Vector2 from, Vector2 to)
+        {
+            var line = to - from; var t = line.LengthSquared() < 1e-6f ? 0 : Math.Clamp((point - from).Dot(line) / line.LengthSquared(), 0, 1);
+            return point.DistanceTo(from + line * t);
+        }
+        float FromCentreline(int road, Vector2 point) => terrain.Roads.Where((_, other) => other != road)
+            .SelectMany(other => other.Course.Zip(other.Course.Skip(1))).Select(segment => Segment(point, segment.First, segment.Second))
+            .DefaultIfEmpty(float.PositiveInfinity).Min();
+        bool Meets(int road, Vector2 point) => Math.Max(Math.Abs(point.X), Math.Abs(point.Y)) > CombatRules.ArenaHalfSize - BattlefieldTerrain.CellSize * 2
+            || FromCentreline(road, point) <= 1
+            || terrain.Streets.Any(street => street.Local(point) is var local && Math.Abs(Math.Max(Math.Abs(local.X) - street.Half.X, Math.Abs(local.Y) - street.Half.Y)) <= 1);
+        var loose = terrain.Roads.SelectMany((road, index) => new[] { (index, road.Course[0]), (index, road.Course[^1]) }).Where(end => !Meets(end.index, end.Item2)).ToArray();
+        check(loose.Length == 0, $"{name} roads end at the map edge, on another road's centreline or a street's middle: {string.Join("; ", loose.Take(4))}");
+        // No road runs along another: away from its ends, its centreline crosses another road's paving only for a junction's width,
+        // no more than three 10 m samples in a row.
+        int Shared(int index)
+        {
+            var course = terrain.Roads[index].Course; int run = 0, longest = 0;
+            for (var s = 3; s < course.Count - 3; s++)
+                longest = Math.Max(longest, run = FromCentreline(index, course[s]) < BattlefieldTerrain.RoadWidth / 2 ? run + 1 : 0);
+            return longest;
+        }
+        var doubled = Enumerable.Range(0, terrain.Roads.Count).Select(Shared).ToArray();
+        check(doubled.All(count => count <= 3), $"{name} no road runs along another: longest shared samples {string.Join(", ", doubled)}");
         foreach (var bridge in terrain.Bridges)
         {
             var middle = (bridge.From + bridge.To) / 2; var across = (bridge.To - bridge.From).Normalized().Orthogonal();

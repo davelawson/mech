@@ -658,6 +658,13 @@ public partial class SmokeTests
             Math.Abs(model.Position.X - hill.X) < .3f && Math.Abs(model.Position.Z - hill.Y) < .3f
             && Math.Abs(model.Position.Y - terrain.HeightAt(hill)) < .3f), "rendered mechs stand at the simulation hill elevation");
         await Capture("terrain-elevation");
+        // Close on a junction where one road ends on another, for the asphalt, its markings and the joining road tucked beneath.
+        var junction = terrain.Roads.Select((road, index) => (road, joins: terrain.RoadJoins[index]))
+            .SelectMany(entry => new[] { (entry.joins.Start, entry.road.Course[0]), (entry.joins.End, entry.road.Course[^1]) })
+            .Where(end => end.Item1 && !terrain.Streets.Any(street => street.Within(end.Item2, BattlefieldTerrain.StreetWidth)))
+            .Select(end => end.Item2).DefaultIfEmpty(terrain.Roads[0].Course[0]).First();
+        tactical.Battlefield.Camera.Size = 260; tactical.Battlefield.GlideTo(junction); await Delay(CombatViewport.FocusSeconds + .3);
+        await Capture("terrain-road-junction");
         // Each biome renders its own features and buildings; restore the battle afterwards.
         var roster = _app.State.Roster!;
         foreach (var biome in Biomes.All.Select(spec => spec.Biome))

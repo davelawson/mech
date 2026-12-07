@@ -331,13 +331,17 @@ A **lava river** pours from a volcanic cone's caldera, breaching its flank, and 
 
 ## Roads and bridges (confirmed November 26, 2026)
 
-**Roads** join every battlefield's settlements: each settlement is linked to its nearest neighbours as a minimum spanning tree, with one extra link so the network has a loop, and one or two through roads run from a map edge to the nearest road or settlement. Nothing ties roads to the drop zones. Every biome has them, styled to its world: paved roads, dirt tracks on farmland and jungle, sand tracks in the desert and graded regolith on the moon.
+**Roads** join every battlefield's settlements: each settlement is linked to its nearest neighbours as a minimum spanning tree, with one extra link so the network has a loop, and one or two through roads run from a map edge to the nearest road or settlement. Nothing ties roads to the drop zones. Every biome has them.
 
 A road is 40 metres wide. Its course favours gentle grades, keeps off lakes and leaves the map edge at once; its bed is smoothed by cut and fill so it never climbs too steeply for a mech. Mechs move 1.25 times as fast on a road as on open ground, and a settlement's streets count as road. Rocks, buildings and trees never stand on a road, though trees beside it still give cover and count toward a mech's vegetation. Pathfinding prefers roads simply because they are faster.
 
 **Bridges** carry a road wherever it crosses a river, of water, ice or lava, and carry a settlement's street wherever a river runs through the settlement. A road takes a short detour around the liquid rather than need a bridge, and roads crossing at the same place share one bridge. Lava bridges stand on dark basalt piers. A deck is 60 metres wide and stands a few metres above the liquid. Mechs walk it only along its length: its rails, and the deck itself, bar a mech from climbing on from beside it, and mechs, far taller than any clearance, cannot pass beneath, so a mech wading along the river must use a ford or climb the bank. Decks do not block sight or fire. Bridges are indestructible.
 
 In the Archipelago, roads between island settlements cross the sea on long bridges of up to 1.2 kilometres, by the shortest crossing; sand bars are raised only where spawn areas, the rendezvous, clearings or the objective settlement are still cut off after the bridges are built. A link that would need a longer bridge is not built.
+
+**Junctions (confirmed December 7, 2026).** A road never runs alongside another. Where a new road's course reaches an existing road or a settlement's outer street, it stops there and starts again where it leaves, so only its stretches across open ground become road. Each stretch ends exactly on the centreline of the road it joins, or on the middle of the settlement's outer street. Laying a new road leaves the bed of a road already there untouched.
+
+**Look.** Roads and streets are dark asphalt with a fine grain, in every biome. Each road has a dashed yellow centreline and a solid yellow line near each edge. Streets and bridge decks are unmarked. Where a road ends on another road or a street, its last stretch is drawn just beneath the paving it meets. The road or street it joins stays on top, so nothing unpaved shows in the junction. The joining road's lines stop at the edge of the paving it meets. The through road's edge line breaks across the junction's mouth, while its far edge line and centreline run on.
 
 Roads and streets are drawn a metre above the ground beneath them, so the ground never shows through.
 
