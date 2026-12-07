@@ -546,6 +546,8 @@ public sealed partial class CombatSimulation
     private readonly Dictionary<CombatSide, Dictionary<string, CombatContact>> _contacts = new()
     { [CombatSide.Friendly] = [], [CombatSide.Enemy] = [] };
     private double _accumulator;
+    /// <summary>Route searches run so far in the current step.</summary>
+    private int _routeSearches;
     internal bool EnemyAiEnabled { get; set; } = true;
 
     public static string? UnavailableReason(ForceRoster roster, OwnedMech mech)
@@ -841,7 +843,7 @@ public sealed partial class CombatSimulation
     }
     private void Step(float delta)
     {
-        Elapsed += CombatRules.StepSeconds;
+        Elapsed += CombatRules.StepSeconds; _routeSearches = 0;
         RefreshDetection();
         if (Patrol is not null) UpdatePatrolAwareness();
         if (EnemyAiEnabled)
@@ -1171,12 +1173,17 @@ public sealed partial class CombatSimulation
         {
             // A slightly stale route is kept while travelling, but its end is refreshed so a moving goal cannot strand the unit short of it.
             var finishing = unit.Route.Count > 0 && unit.Position.DistanceTo(unit.Route[^1]) < 16.5f && unit.RouteGoal != desired;
-            // A search that found no route is retried at most once a second, rather than on every step.
+            // A new route is searched for at once, a route replanned at most every half second, and a search that found no way onward
+            // retried at most once a second unless the goal has moved on; no more than a few searches run in a step, so stranded mechs
+            // cannot slow the battle.
+            var fresh = unit.Route.Count == 0 && (!unit.PathFailed || unit.RouteGoal.DistanceTo(desired) > 22.5f);
             if ((unit.Route.Count == 0 || !float.IsFinite(unit.RouteGoal.X) || unit.RouteGoal.DistanceTo(desired) > 22.5f || finishing)
-                && (!unit.PathFailed || Elapsed + 1e-9 >= unit.NextPathAt))
+                && (fresh || Elapsed + 1e-9 >= unit.NextPathAt) && _routeSearches < CombatRules.RouteSearchesPerStep)
             {
-                unit.Route = Terrain.FindPath(unit.Position, desired); unit.RouteIndex = 0; unit.RouteGoal = desired;
-                unit.PathPlans++; unit.PathFailed = unit.Route.Count == 0; unit.NextPathAt = Elapsed + CombatRules.PathRetrySeconds;
+                unit.Route = Terrain.FindPath(unit.Position, desired); unit.RouteIndex = 0; unit.RouteGoal = desired; _routeSearches++;
+                // A route that ends where the mech stands leads nowhere: the mech is stranded, or already as near the goal as it can get.
+                unit.PathPlans++; unit.PathFailed = unit.Route.Count == 0 || unit.Route[^1].DistanceTo(unit.Position) < 6;
+                unit.NextPathAt = Elapsed + (unit.PathFailed ? CombatRules.PathRetrySeconds : CombatRules.PathReplanSeconds);
             }
             // Corners are cut only where the way to the next waypoint is clear, so a mech never cuts round the end of a cliff and
             // presses against it for ever; on reaching a waypoint it always moves on.

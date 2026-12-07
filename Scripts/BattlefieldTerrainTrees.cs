@@ -105,7 +105,7 @@ public sealed partial class BattlefieldTerrain
         {
             if (Math.Max(Math.Abs(point.X), Math.Abs(point.Y)) > CombatRules.ArenaHalfSize - 10 || OnRoad(point)
                 || Streets.Any(street => street.Within(point, StreetWidth / 2 + 5)) || !dry(point) || LiquidAt(point) is not null
-                || InLiquidBarrier(point) || FootingSlope(point) > MaxSlope) return false;
+                || InLiquidBarrier(point) || SteepFooting(point)) return false;
             foreach (var solid in SolidsNear(point)) if (_solids[solid].Contains(point, 3)) return false;
             return true;
         }
@@ -219,5 +219,5 @@ public sealed partial class BattlefieldTerrain
     }
 
     /// <summary>Whether the heightfield triangle under a point is too steep for any mech: a cliff.</summary>
-    public bool Cliff(Vector2 point) => FootingSlope(point) > MaxSlope;
+    public bool Cliff(Vector2 point) => SteepFooting(point);
 }

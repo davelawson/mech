@@ -39,6 +39,8 @@ public sealed partial class BattlefieldTerrain
     private readonly float[] _heights = new float[GridSize * GridSize];
     private readonly bool[] _walkable = new bool[GridSize * GridSize];
     private readonly int[] _components = new int[GridSize * GridSize];
+    /// <summary>Each heightfield triangle too steep for any mech: two per grid cell, the lower then the upper.</summary>
+    private readonly bool[] _steep;
     private readonly record struct NavigationEdge(int Node, float Cost);
     private readonly record struct FiringCandidate(int Node, float Cost) : IComparable<FiringCandidate>
     {
@@ -112,6 +114,7 @@ public sealed partial class BattlefieldTerrain
         if (liquids is not null) (_liquidKind, _liquidSurface, _liquidBody, _hazardNear, _deepDepth) = LiquidGrid(liquids, _heights);
         _ice = _liquidKind?.Contains((sbyte)TerrainKind.Ice) == true;
         if (roads is not null) (_road, _decks, _deckNear) = RoadGrid(roads);
+        _steep = SteepTriangles();
         _solids = Patches.Where(patch => patch.Kind == TerrainKind.Rock)
             .Select(rock => new Solid(rock.Center, new(rock.Radius, rock.Radius), 1, 0, true,
                 Math.Min(-15, HeightAt(rock.Center) - 15), HeightAt(rock.Center) + rock.Height))
@@ -146,6 +149,7 @@ public sealed partial class BattlefieldTerrain
                 if (_walkable[index]) speeds[index] = SpeedFactor(point) / (1 + TreePathCost * TreesWithin(point, TreePathReach));
             }
         });
+        FillLedges();
         // Each pair of neighbouring nodes is tested once, in one direction, and gives the edge both ways. Edges are kept
         // in the order of a dz-then-dx scan around each node, so A* breaks ties as it always has. Only interior nodes
         // have edges. Every pair owns its two slots, so rows run in parallel and the result never depends on timing.
@@ -627,20 +631,99 @@ public sealed partial class BattlefieldTerrain
         foreach (var barrier in _barriers)
             if (point.DistanceSquaredTo(barrier.Center) < (barrier.Radius + CombatRules.UnitRadius) * (barrier.Radius + CombatRules.UnitRadius)) return false;
         if (InLiquidBarrier(point)) return false;
-        return FootingSlope(point) <= MaxSlope
-            && FootingSlope(point + Vector2.Up * CombatRules.UnitRadius) <= MaxSlope
-            && FootingSlope(point + Vector2.Down * CombatRules.UnitRadius) <= MaxSlope
-            && FootingSlope(point + Vector2.Left * CombatRules.UnitRadius) <= MaxSlope
-            && FootingSlope(point + Vector2.Right * CombatRules.UnitRadius) <= MaxSlope;
+        return !NearSteep(point, CombatRules.UnitRadius + SteepPadding);
     }
-    /// <summary>The slope of the heightfield triangle under a point, measured at its centre. Passability tests each footprint
-    /// point's whole triangle, so steep ground blocks in triangles rather than in slivers a mech could wedge against.</summary>
-    private float FootingSlope(Vector2 point)
+    /// <summary>Clear ground, in metres, a mech's footprint keeps from steep footing. Without it, ground along ridge crests and in
+    /// notches between steep triangles is wide enough to stand on yet reaches no navigation point, and a mech that gets there is
+    /// stranded; recorded in docs/combat-tuning.md.</summary>
+    public const float SteepPadding = 1;
+    /// <summary>Steep triangles are measured at their centre, as <see cref="SlopeAt"/> finds them with any ice and bridge decks in place.</summary>
+    private bool[] SteepTriangles()
+    {
+        var steep = new bool[(GridSize - 1) * (GridSize - 1) * 2];
+        if (_flat) return steep;
+        Parallel.For(0, GridSize - 1, z =>
+        {
+            for (var x = 0; x < GridSize - 1; x++)
+                for (var upper = 0; upper < 2; upper++)
+                {
+                    var centre = upper == 0 ? 1 / 3f : 2 / 3f;
+                    steep[Triangle(x, z, upper)] = SlopeAt(new Vector2(x + centre - HalfCells, z + centre - HalfCells) * CellSize) > MaxSlope;
+                }
+        });
+        return steep;
+    }
+    private static int Triangle(int x, int z, int upper) => (z * (GridSize - 1) + x) * 2 + upper;
+    /// <summary>Fills in, as steep, every stretch of gentle ground that steep ground encloses away from all navigation points: a ledge
+    /// in a cliff or a notch along a ridge. A mech could stand there, after a jump, but never walk anywhere. Stretches join across
+    /// triangle edges. Filling never takes a navigation point, whose footprint lies in the stretch it marks as reachable.</summary>
+    private void FillLedges()
+    {
+        if (_flat) return;
+        const int cells = GridSize - 1;
+        var region = new int[_steep.Length]; var count = 0;
+        var open = new Stack<int>(); var members = new List<int>();
+        for (var start = 0; start < _steep.Length; start++)
+        {
+            if (_steep[start] || region[start] != 0) continue;
+            region[start] = ++count; open.Push(start); members.Clear();
+            var reached = false;
+            while (open.TryPop(out var triangle))
+            {
+                members.Add(triangle);
+                int x = triangle / 2 % cells, z = triangle / 2 / cells, upper = triangle % 2;
+                // The lower triangle's corners are (x, z), (x + 1, z) and (x, z + 1); the upper's (x + 1, z + 1), (x, z + 1) and (x + 1, z).
+                reached = reached || _walkable[upper == 0 ? Index(x, z) : Index(x + 1, z + 1)] || _walkable[Index(x, z + 1)] || _walkable[Index(x + 1, z)];
+                void Visit(int nx, int nz, int nupper)
+                {
+                    if (nx < 0 || nz < 0 || nx >= cells || nz >= cells) return;
+                    var next = Triangle(nx, nz, nupper);
+                    if (_steep[next] || region[next] != 0) return;
+                    region[next] = count; open.Push(next);
+                }
+                if (upper == 0) { Visit(x, z, 1); Visit(x, z - 1, 1); Visit(x - 1, z, 1); }
+                else { Visit(x, z, 0); Visit(x, z + 1, 0); Visit(x + 1, z, 0); }
+            }
+            if (!reached) foreach (var triangle in members) _steep[triangle] = true;
+        }
+    }
+    /// <summary>Whether the heightfield triangle under a point is too steep for any mech. Passability tests whole triangles, so steep
+    /// ground blocks in triangles rather than in slivers a mech could wedge against.</summary>
+    private bool SteepFooting(Vector2 point)
     {
         var x = Math.Clamp(point.X / CellSize + HalfCells, 0, GridSize - 1); var z = Math.Clamp(point.Y / CellSize + HalfCells, 0, GridSize - 1);
         var ix = Math.Min((int)x, GridSize - 2); var iz = Math.Min((int)z, GridSize - 2);
-        var centre = x - ix + (z - iz) <= 1 ? 1 / 3f : 2 / 3f;
-        return SlopeAt(new Vector2(ix + centre - HalfCells, iz + centre - HalfCells) * CellSize);
+        return _steep[Triangle(ix, iz, x - ix + (z - iz) <= 1 ? 0 : 1)];
+    }
+    /// <summary>Whether any steep triangle lies within <paramref name="reach"/> of the point.</summary>
+    private bool NearSteep(Vector2 point, float reach)
+    {
+        if (_flat) return false;
+        int Cell(float coordinate) => Math.Clamp((int)MathF.Floor(coordinate / CellSize + HalfCells), 0, GridSize - 2);
+        int minX = Cell(point.X - reach), maxX = Cell(point.X + reach), minZ = Cell(point.Y - reach), maxZ = Cell(point.Y + reach);
+        var limit = reach * reach;
+        for (var z = minZ; z <= maxZ; z++) for (var x = minX; x <= maxX; x++)
+        {
+            if (!_steep[Triangle(x, z, 0)] && !_steep[Triangle(x, z, 1)]) continue;
+            // The cell's corners: a and d on its diagonal's far sides, b and c at its ends. The lower triangle is a, b, c; the upper d, c, b.
+            Vector2 a = Point(Index(x, z)), b = Point(Index(x + 1, z)), c = Point(Index(x, z + 1)), d = Point(Index(x + 1, z + 1));
+            if (_steep[Triangle(x, z, 0)] && TriangleDistanceSquared(point, a, b, c) < limit) return true;
+            if (_steep[Triangle(x, z, 1)] && TriangleDistanceSquared(point, d, c, b) < limit) return true;
+        }
+        return false;
+    }
+    private static float TriangleDistanceSquared(Vector2 point, Vector2 a, Vector2 b, Vector2 c)
+    {
+        static float Side(Vector2 p, Vector2 from, Vector2 to) => (to - from).Cross(p - from);
+        float ab = Side(point, a, b), bc = Side(point, b, c), ca = Side(point, c, a);
+        if ((ab >= 0 && bc >= 0 && ca >= 0) || (ab <= 0 && bc <= 0 && ca <= 0)) return 0;
+        static float Segment(Vector2 p, Vector2 from, Vector2 to)
+        {
+            var along = to - from;
+            var t = Math.Clamp((p - from).Dot(along) / along.LengthSquared(), 0, 1);
+            return p.DistanceSquaredTo(from + along * t);
+        }
+        return Math.Min(Segment(point, a, b), Math.Min(Segment(point, b, c), Segment(point, c, a)));
     }
     /// <summary>The highest solid surface a mech passing over this point must clear: ground, rock or roof.</summary>
     public float ObstacleTop(Vector2 point) => SolidTop(point, CombatRules.UnitRadius);
@@ -820,12 +903,51 @@ public sealed partial class BattlefieldTerrain
         }
         return rock;
     }
+    /// <summary>How many grid cells out from a point its nearest navigation point is looked for. Past this a mech is stranded: it
+    /// has no route, and searches for one stay cheap.</summary>
+    public const int NodeReach = 4;
+    /// <summary>The nearest walkable navigation point a mech here can walk straight to, or -1.</summary>
     private int NearestNode(Vector2 point)
     {
         var node = Node(point);
         if (_walkable[node] && CanTraverse(point, Point(node))) return node;
-        return Enumerable.Range(0, _walkable.Length).Where(index => _walkable[index])
-            .OrderBy(index => Point(index).DistanceSquaredTo(point)).Where(index => CanTraverse(point, Point(index))).DefaultIfEmpty(-1).First();
+        // No straight walk starts on impassable ground.
+        if (!Passable(point)) return -1;
+        return NearestNode(point, NodeReach, index => _walkable[index], index => CanTraverse(point, Point(index)));
+    }
+    /// <summary>The nearest grid node within <paramref name="reach"/> cells of a point that passes <paramref name="candidate"/> and
+    /// then <paramref name="accept"/>, nearer first and lower index first at equal distance; -1 when none does. Nodes are taken in
+    /// square rings outward, so a search near its start costs only the rings it opens.</summary>
+    private static int NearestNode(Vector2 point, int reach, Func<int, bool> candidate, Func<int, bool> accept)
+    {
+        var centreX = Math.Clamp((int)MathF.Round(point.X / CellSize + HalfCells), 0, GridSize - 1);
+        var centreZ = Math.Clamp((int)MathF.Round(point.Y / CellSize + HalfCells), 0, GridSize - 1);
+        var centre = Point(Index(centreX, centreZ));
+        // Every node outside ring r is at least this much farther than r cells from the point.
+        var offset = Math.Max(Math.Abs(point.X - centre.X), Math.Abs(point.Y - centre.Y));
+        var pending = new List<(float Distance, int Index)>(); var next = 0;
+        for (var ring = 0; ring <= reach; ring++)
+        {
+            var edge = false;
+            for (var z = centreZ - ring; z <= centreZ + ring; z++)
+            {
+                if (z < 0 || z >= GridSize) continue;
+                var whole = z == centreZ - ring || z == centreZ + ring;
+                for (var x = centreX - ring; x <= centreX + ring; x += whole || ring == 0 ? 1 : ring * 2)
+                {
+                    if (x < 0 || x >= GridSize) continue;
+                    edge = true;
+                    var index = Index(x, z);
+                    if (candidate(index)) pending.Add((Point(index).DistanceSquaredTo(point), index));
+                }
+            }
+            var last = ring == reach || (!edge && ring > 0);
+            pending.Sort(next, pending.Count - next, null);
+            var bound = (ring + 1) * CellSize - offset; bound *= bound;
+            for (; next < pending.Count && (last || pending[next].Distance < bound); next++) if (accept(pending[next].Index)) return pending[next].Index;
+            if (last) break;
+        }
+        return -1;
     }
     /// <summary>The connected walkable region a point belongs to; 0 off walkable ground.</summary>
     public int Component(Vector2 point) { var node = NearestNode(point); return node < 0 ? 0 : _components[node]; }
@@ -846,8 +968,8 @@ public sealed partial class BattlefieldTerrain
         var component = Component(from);
         if (component == 0) return from;
         if (Passable(requested) && Component(requested) == component) return requested;
-        return Enumerable.Range(0, _walkable.Length).Where(index => _components[index] == component)
-            .OrderBy(index => Point(index).DistanceSquaredTo(requested)).Select(Point).DefaultIfEmpty(from).First();
+        var nearest = NearestNode(requested, GridSize, index => _components[index] == component, _ => true);
+        return nearest < 0 ? from : Point(nearest);
     }
     public IReadOnlyList<Vector2> FindPath(Vector2 from, Vector2 requested)
     {

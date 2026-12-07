@@ -50,6 +50,7 @@ internal static class TerrainChecks
             && first.Liquids.All(body => body.Kind == TerrainKind.Water),
             "valley maps carry rocks, forests, lakes and rivers at the agreed density");
         CheckBiomes(standard, check, 183);
+        CheckSteepClearance(standard, check);
         CheckBuildings(check);
         check(first.Patches.Any(patch => Math.Abs(patch.Center.X) > 1440) && first.Patches.Any(patch => Math.Abs(patch.Center.Y) > 1440),
             "terrain features populate the expanded battlefield beyond the old boundaries");
@@ -80,6 +81,34 @@ internal static class TerrainChecks
         var lunar = CombatSimulation.Deploy(roster, roster.Mechs.Select(unit => unit.Id), 42, 183, biome: Biome.Lunar);
         check(lunar.Terrain.Biome == Biome.Lunar && lunar.Terrain.Patches.SequenceEqual(BattlefieldTerrain.Generate(183, Biome.Lunar, dropEdge: edge).Patches)
             && lunar.Units.All(unit => unit.Climate == Biomes.Spec(Biome.Lunar)), "deployment generates the chosen biome and gives every mech its climate");
+    }
+    /// <summary>Mechs keep clear of steep footing, ledges no route reaches count as cliff, and a jump never lands where no route can start.</summary>
+    private static void CheckSteepClearance(IReadOnlyDictionary<Biome, BattlefieldTerrain> standard, Action<bool, string> check)
+    {
+        var reach = CombatRules.UnitRadius + BattlefieldTerrain.SteepPadding - .05f;
+        foreach (var biome in new[] { Biome.Valley, Biome.Arctic, Biome.Highlands })
+        {
+            var terrain = standard[biome]; var crowded = new List<Vector2>();
+            for (var x = -2860f; x <= 2860; x += 37) for (var z = -2860f; z <= 2860; z += 37)
+            {
+                var point = new Vector2(x, z);
+                if (!terrain.Passable(point)) continue;
+                if (terrain.Cliff(point) || Enumerable.Range(0, 16).Any(i => terrain.Cliff(point + Vector2.FromAngle(i * Mathf.Tau / 16) * reach))) crowded.Add(point);
+            }
+            check(crowded.Count == 0, $"passable ground keeps the mech radius and {BattlefieldTerrain.SteepPadding} m clear of steep footing ({biome}: {string.Join(", ", crowded.Take(3))})");
+        }
+        // On the seed-183 valley this gentle ledge lies inside a cliff, out of straight reach of every navigation point.
+        var valley = standard[Biome.Valley]; var ledge = new Vector2(-867.5f, 2482.5f);
+        check(valley.SlopeAt(ledge) <= BattlefieldTerrain.MaxSlope && valley.Cliff(ledge) && !valley.Passable(ledge), "a ledge no route reaches counts as cliff");
+        // A strip along the arena edge here is passable, but reaches no navigation point in a straight walk: a jump aimed at it lands elsewhere.
+        var strip = new Vector2(-957.5f, 2877.5f);
+        var sim = Battle(valley); var jumper = sim.Units[0];
+        jumper.Position = valley.ReachableDestination(Vector2.Zero, strip + new Vector2(0, -90)); jumper.Facing = Vector2.Down;
+        sim.Jump([jumper.Id], strip); sim.Paused = false;
+        var jumped = jumper.Airborne;
+        for (var step = 0; step < 200 && jumper.Airborne; step++) sim.Advance(.05);
+        check(valley.Passable(strip) && valley.Component(strip) == 0 && jumped && !jumper.Airborne && valley.Component(jumper.Position) != 0,
+            $"a jump never lands where no route can start ({jumper.Position}, jumped {jumped})");
     }
     /// <summary>Hand-built rocks, hills, vegetation, water and lava: clearance, sight, navigation and movement.</summary>
     public static void RunFeatures(Action<bool, string> check)

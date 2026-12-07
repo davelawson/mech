@@ -103,6 +103,31 @@ internal static class TacticsChecks
         var open = new CombatSimulation([free, Enemy("griffin", new(0, 2800))], 41, rock) { EnemyAiEnabled = false, NerveChecksEnabled = false, Paused = false };
         open.Move([free.Id], new Vector2(500, 0)); open.Advance(.05);
         check(free.PathPlans == 1 && free.Route.Count > 0, "a mech with a route plans it at once");
+
+        // Five mechs ordered round the rock at once: two searches run in each step, and the rest wait their turn.
+        var lance = Enumerable.Range(1, 5).Select(i => Friend("griffin", new(-500, i * 40 - 120), i)).ToArray();
+        var queued = new CombatSimulation([.. lance, Enemy("griffin", new(0, 2800))], 41, rock) { EnemyAiEnabled = false, NerveChecksEnabled = false, Paused = false };
+        queued.Move(lance.Select(unit => unit.Id), new Vector2(500, 0)); queued.Advance(.05);
+        var first = lance.Sum(unit => unit.PathPlans);
+        queued.Advance(.1);
+        check(first == CombatRules.RouteSearchesPerStep && lance.All(unit => unit.PathPlans == 1 && unit.Route.Count > 0),
+            $"no more than {CombatRules.RouteSearchesPerStep} route searches run in a step; the others follow in the next steps ({first} in the first)");
+
+        // A goal that keeps moving is replanned at most twice a second.
+        var chaser = Friend("griffin", new(-500, 0));
+        var chase = new CombatSimulation([chaser, Enemy("griffin", new(0, 2800))], 41, rock) { EnemyAiEnabled = false, NerveChecksEnabled = false, Paused = false };
+        chase.Move([chaser.Id], new Vector2(500, 0)); chase.Advance(.05);
+        for (var step = 1; step <= 40; step++) { chaser.Destination = new Vector2(500, step * 25); chase.Advance(.05); }
+        check(chaser.PathPlans is >= 4 and <= 6, $"a mech whose goal keeps moving replans about twice a second, not every step ({chaser.PathPlans} searches in 2 s)");
+
+        // Already as near a goal inside the rock as it can get, a mech whose goal shifts slightly does not search again every step.
+        var near = rock.ReachableDestination(new Vector2(-500, 0), Vector2.Zero);
+        var waiting = Friend("griffin", near);
+        var still = new CombatSimulation([waiting, Enemy("griffin", new(0, 2800))], 41, rock) { EnemyAiEnabled = false, NerveChecksEnabled = false, Paused = false };
+        waiting.Order = CombatOrder.Move;
+        for (var step = 0; step < 40; step++) { waiting.Destination = new Vector2(0, step * .5f); still.Advance(.05); }
+        check(waiting.PathPlans is >= 1 and <= 3 && waiting.Position.DistanceTo(near) < 6,
+            $"a mech already as near its goal as it can get searches about once a second ({waiting.PathPlans} searches in 2 s)");
     }
 
     private static void CheckKnowledge(Action<bool, string> check)

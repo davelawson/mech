@@ -73,6 +73,8 @@ Starting mechs should be deducted from a budget
 - It seems like roads going over bridges make for problems.  Don't have the road itself go over the bridge, but just meat it at either end, and give the bridge a speed boost equivalent to the road.
 - roads in t-junctions are off.  the top of the T is great, but the stem doesn't seem to completely connect to the other road, leaving a small gap.
 - Make the roads look more like asphalt than dirt.
+- Cliff bands around the cleared drop zones and rendezvous follow those areas' straight edges, so from above they form rectangular rings. Vary the clear areas' edges so the cliffs around them look natural.
+- Where a scarp is only a cell or two wide, faint streaks of grass colour show on the rock face.
 - Vegetation level (none/light/heavy) should affect sensors and detection: decide whose level counts, how much range it costs, and how players read it.
 - Weapons fire (missiles, autocannon, explosions) could knock trees down.
 - Routes ignore woods on a clear straight line; consider making route straightening weigh trees so mechs skirt woods when a clearing is close.

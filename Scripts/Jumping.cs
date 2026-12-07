@@ -78,7 +78,8 @@ public sealed partial class CombatSimulation
     private Vector2? LandingPoint(CombatUnit unit, Vector2 desired, IReadOnlyList<Vector2> assigned)
     {
         Vector2 Reach(Vector2 point) => unit.Position + (point - unit.Position).LimitLength(unit.JumpRange);
-        bool Free(Vector2 point) => Terrain.Passable(point) && unit.Position.DistanceTo(point) >= CombatRules.MinimumJump
+        // A landing must reach the navigation grid, so a jump never strands a mech where no route can start.
+        bool Free(Vector2 point) => Terrain.Passable(point) && unit.Position.DistanceTo(point) >= CombatRules.MinimumJump && Terrain.Component(point) != 0
             && !assigned.Any(other => other.DistanceTo(point) < CombatRules.UnitRadius * 2.1f)
             && !Units.Any(other => other != unit && other.Status != CombatStatus.Destroyed
                 && (other.Airborne ? other.JumpTo : other.Position).DistanceTo(point) < CombatRules.UnitRadius * 2.1f);
@@ -136,8 +137,8 @@ public sealed partial class CombatSimulation
         if (unit.KnockdownPending) unit.FallProne(Elapsed);
     }
 
-    /// <summary>Enemy AI jumps toward its movement goal when walking there means a long detour or it cannot see its target. A fleeing
-    /// mech keeps to its route: a jump straight at its exit can land it in a dead end again and again.</summary>
+    /// <summary>Enemy AI jumps toward its movement goal when walking there means a long detour, no route leads on toward it, or it cannot
+    /// see its target. A fleeing mech keeps to its route: a jump straight at its exit can land it in a dead end again and again.</summary>
     private bool AiJump(CombatUnit unit, Vector2 goal)
     {
         if (!EnemyAiEnabled || unit.Side != CombatSide.Enemy || unit.Fleeing || unit.JumpUnavailableReason is not null
@@ -148,7 +149,7 @@ public sealed partial class CombatSimulation
             + Enumerable.Range(unit.RouteIndex + 1, Math.Max(0, unit.Route.Count - unit.RouteIndex - 1))
                 .Sum(i => unit.Route[i - 1].DistanceTo(unit.Route[i]));
         var blind = unit.Order == CombatOrder.Attack && unit.AttackTarget is { } id && Detected(unit.Side, id) && !Sight(unit, Unit(id));
-        if (walked < 1.5f * straight && !blind) return false;
+        if (walked < 1.5f * straight && !blind && !unit.PathFailed) return false;
         var landing = LandingPoint(unit, unit.Position + (goal - unit.Position).LimitLength(unit.JumpRange), []);
         return landing is { } point && TakeOff(unit, point);
     }

@@ -48,6 +48,10 @@ public static partial class CombatRules
     public const float PanicRoutRatio = 1.5f;
     /// <summary>A unit whose last route search found no path searches again at most this often.</summary>
     public const double PathRetrySeconds = 1;
+    /// <summary>A unit already on a route replans it, for a moving goal or after being held up, at most this often.</summary>
+    public const double PathReplanSeconds = .5;
+    /// <summary>At most this many route searches run in one simulation step; units over the budget keep their route until a later step.</summary>
+    public const int RouteSearchesPerStep = 2;
     /// <summary>A mech whose LRMs give at least this share of a full volley from its forward weapons is fire support.</summary>
     public const float FireSupportShare = .5f;
     /// <summary>A mech this light with at least this stock run is a scout.</summary>
@@ -134,7 +138,7 @@ public sealed partial class CombatUnit
     internal List<(double Time, int Damage)> RecentDamage { get; } = [];
     /// <summary>Began to flee on a rout check, while still armed.</summary>
     public bool Routed { get; internal set; }
-    /// <summary>Route searches made, and when a failed one may be retried.</summary>
+    /// <summary>Route searches made, whether the last found no way onward, and when the next may run.</summary>
     internal int PathPlans { get; set; }
     internal bool PathFailed { get; set; }
     internal double NextPathAt { get; set; }
