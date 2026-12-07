@@ -4,7 +4,8 @@ using System.Buffers;
 namespace Mech;
 
 public enum TerrainKind { Rock, Vegetation, Water, Ice, Lava, DeepWater }
-public sealed record TerrainPatch(TerrainKind Kind, Vector2 Center, float Radius, float Height = 0);
+/// <summary>A rock, or a hand-built liquid or vegetation patch. A rock's <paramref name="Shape"/> only changes how it is drawn.</summary>
+public sealed record TerrainPatch(TerrainKind Kind, Vector2 Center, float Radius, float Height = 0, RockShape Shape = RockShape.Crag);
 public sealed record TerrainHill(Vector2 Center, float Radius, float Height);
 public enum BuildingStyle { House, Barn, Block, Silo, Tank, Mast, Dome, Module, Stack }
 /// <summary>A solid building. Rectangular footprints are rotated by Rotation radians from the X axis toward Z;
@@ -188,25 +189,8 @@ public sealed partial class BattlefieldTerrain
          Math.Clamp((int)((point.Y + CombatRules.ArenaHalfSize) / SolidCellSize), 0, SolidCells - 1));
     private int[] SolidsNear(Vector2 point) { var (x, z) = SolidCell(point); return _solidCells[z * SolidCells + x]; }
 
-    /// <summary>Rock counts and sizes per biome; recorded in docs/combat-tuning.md. Rock radii and heights are authored at the old
-    /// 15-metre model unit and scale with the mechs (<see cref="CombatRules.BodyScale"/>). Liquids follow <see cref="LakeRules"/> and
-    /// <see cref="RiverRules"/>, and trees <see cref="ForestRules"/>.</summary>
-    private sealed record PatchRule(TerrainKind Kind, int Count, float MinRadius, float MaxRadius, float MinHeight = 0, float MaxHeight = 0);
-    private static PatchRule[] PatchRules(Biome biome) => biome switch
-    {
-        Mech.Biome.Arctic => [new(TerrainKind.Rock, 56, 39, 90, 90, 180)],
-        Mech.Biome.Lunar => [new(TerrainKind.Rock, 84, 24, 60, 30, 100)],
-        Mech.Biome.Highlands => [new(TerrainKind.Rock, 64, 39, 90, 90, 180)],
-        Mech.Biome.Desert => [new(TerrainKind.Rock, 48, 45, 110, 60, 200)],
-        Mech.Biome.Tropical => [new(TerrainKind.Rock, 24, 39, 90, 90, 180)],
-        Mech.Biome.Grassland => [new(TerrainKind.Rock, 16, 39, 90, 60, 140)],
-        Mech.Biome.Archipelago => [new(TerrainKind.Rock, 20, 39, 90, 90, 180)],
-        Mech.Biome.Volcanic => [new(TerrainKind.Rock, 64, 39, 90, 90, 180)],
-        Mech.Biome.Toxic => [new(TerrainKind.Rock, 40, 39, 90, 90, 180)],
-        _ => [new(TerrainKind.Rock, 40, 39, 90, 90, 180)],
-    };
     /// <summary>The rock, vegetation and liquid kinds a biome's battlefields carry.</summary>
-    public static IReadOnlyList<TerrainKind> Kinds(Biome biome) => PatchRules(biome).Select(rule => rule.Kind)
+    public static IReadOnlyList<TerrainKind> Kinds(Biome biome) => new[] { TerrainKind.Rock }
         .Concat(Forested(biome) ? [TerrainKind.Vegetation] : [])
         .Concat(LakeRules(biome).Select(rule => rule.Kind)).Concat(RiverRules(biome).Select(rule => rule.Kind))
         .Concat(biome == Mech.Biome.Archipelago ? [TerrainKind.Water, TerrainKind.DeepWater] : []).Distinct().ToArray();
@@ -294,17 +278,15 @@ public sealed partial class BattlefieldTerrain
             var patches = new List<TerrainPatch>();
             bool Free(Vector2 point, float radius) => patches.All(patch => patch.Center.DistanceTo(point) >= patch.Radius + radius + 30)
                 && clusters.All(cluster => cluster.Center.DistanceTo(point) >= cluster.Radius + radius + 150) && plan.DryDistance(point) >= radius + 30;
-            // Rocks never stand on roads.
-            foreach (var rule in PatchRules(biome))
+            // Rocks never stand on roads. Each is one of its biome's formations, sized for that formation.
             {
-                // Lunar boulders gather in fields; other features scatter.
-                var fields = rule.Kind == TerrainKind.Rock && biome == Mech.Biome.Lunar
-                    ? Enumerable.Range(0, 12).Select(_ => Place(300)).ToArray() : null;
+                // Lunar boulders gather in fields; other rocks scatter.
+                var fields = biome == Mech.Biome.Lunar ? Enumerable.Range(0, 12).Select(_ => Place(300)).ToArray() : null;
                 const float clearance = 60;
-                for (var i = 0; i < rule.Count; i++)
+                for (var i = 0; i < RockCount(biome); i++)
                 {
-                    var scale = CombatRules.BodyScale;
-                    var radius = Between(rule.MinRadius, rule.MaxRadius) * scale;
+                    var shape = PickRock(biome, random); var size = SizeOf(shape);
+                    var radius = Between(size.MinMetres, size.MaxMetres);
                     Vector2 point = default;
                     var tries = 0;
                     bool Fits() => Free(point, radius) && Clear(point, radius + clearance) && roads.Distance(point) >= radius + RoadClearance;
@@ -316,7 +298,7 @@ public sealed partial class BattlefieldTerrain
                     }
                     while (tries < 500 && !Fits());
                     if (!Fits()) continue;
-                    patches.Add(new(rule.Kind, point, radius, rule.MaxHeight > 0 ? Between(rule.MinHeight, rule.MaxHeight) * scale : 0));
+                    patches.Add(new(TerrainKind.Rock, point, radius, radius * Between(size.MinAspect, size.MaxAspect), shape));
                 }
             }
             // Trees grow wherever the forest's density field puts them, up to a few metres from liquid.
@@ -326,7 +308,7 @@ public sealed partial class BattlefieldTerrain
             var component = terrain.Component(starts[0]);
             if (component != 0 && starts.All(point => terrain.Passable(point) && terrain.Component(point) == component)
                 && (objective is null || streets.Any(point => terrain.Passable(point) && terrain.Component(point) == component))
-                && PatchRules(biome).All(rule => patches.Any(patch => patch.Kind == rule.Kind)) && (!Forested(biome) || terrain.Trees.Count > 0)
+                && patches.Any(patch => patch.Kind == TerrainKind.Rock) && (!Forested(biome) || terrain.Trees.Count > 0)
                 && LakeRules(biome).All(rule => plan.Map.Bodies.Any(body => body.Shape == LiquidShape.Lake && body.Kind == rule.Kind))
                 && roads.Map.Roads.Length > 0) return terrain;
         }
