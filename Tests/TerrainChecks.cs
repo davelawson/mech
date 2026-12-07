@@ -191,9 +191,9 @@ internal static class TerrainChecks
     private static void CheckSliver(BattlefieldTerrain terrain, Action<bool, string> check)
     {
         var sim = Battle(terrain); var unit = sim.Units[0];
-        var start = new Vector2(-602.14087f, 1124.9998f); unit.Position = start; unit.Facing = Vector2.Right.Rotated(Mathf.DegToRad(-128));
+        var start = new Vector2(-582.725f, 1184.9587f); unit.Position = start; unit.Facing = Vector2.Right.Rotated(Mathf.DegToRad(104));
         var sliver = terrain.Passable(start) && !terrain.Passable(start + unit.Facing * .02f) && terrain.Passable(start + unit.Facing * .1f);
-        sim.Move([unit.Id], new Vector2(-420, 675)); sim.Paused = false;
+        sim.Move([unit.Id], new Vector2(-655.3015f, 1476.0475f)); sim.Paused = false;
         var clear = true;
         for (var step = 0; step < 200; step++) { sim.Advance(.05); clear &= terrain.Passable(unit.Position); }
         check(sliver && clear && unit.Position.DistanceTo(start) > 20,

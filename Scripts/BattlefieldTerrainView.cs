@@ -49,6 +49,7 @@ public static class BattlefieldTerrainView
         shader_type spatial;
         render_mode cull_disabled;
         uniform float detail = 0.14;
+        uniform vec3 rock_color : source_color = vec3(0.2);
         varying vec3 world_position;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p)
@@ -56,13 +57,31 @@ public static class BattlefieldTerrainView
             vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
             return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
         }
-        void vertex() { world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+        varying float rock_flag;
+        void vertex() { world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rock_flag = UV.x; }
         void fragment()
         {
             vec2 p = world_position.xz;
             float n = noise(p / 140.0) * 0.45 + noise(p / 31.0) * 0.35 + noise(p / 7.0) * 0.2;
             ALBEDO = COLOR.rgb * (1.0 - detail + 2.0 * detail * n);
             ROUGHNESS = 0.95;
+            // Bare rock where most of a corner's triangles are cliffs, its edge broken by noise so the lip looks weathered rather
+            // than following the grid. The rock is layered: horizontal strata several metres thick, gently warped, each its own
+            // shade with a dark parting under it, and weathered streaks down the face.
+            float edge = rock_flag + (noise(p / 9.0) - 0.5) * 0.15 + (noise(p / 31.0) - 0.5) * 0.1;
+            float rock = smoothstep(0.42, 0.52, edge);
+            if (rock > 0.0)
+            {
+                float along = dot(p, vec2(0.71, 0.71)) + dot(p, vec2(-0.71, 0.71)) * 0.37;
+                float y = world_position.y + (noise(p / 150.0) - 0.5) * 14.0 + (noise(p / 25.0) - 0.5) * 2.0;
+                float index = floor(y / 9.0); float layer = fract(y / 9.0);
+                float tone = 0.7 + 0.4 * hash(vec2(index, 3.7));
+                float band = tone * mix(0.45, 1.0, smoothstep(0.0, 0.07, layer)) * mix(1.0, 1.12, smoothstep(0.88, 0.95, layer));
+                float streak = 0.75 + 0.4 * noise(vec2(along / 3.0, world_position.y / 60.0));
+                float grain = 0.85 + 0.3 * noise(vec2(along, world_position.y) / 1.2);
+                ALBEDO = mix(ALBEDO, rock_color * band * streak * grain, rock);
+                ROUGHNESS = 1.0;
+            }
         }
         """;
     private const string StarSkyShader = """
@@ -85,7 +104,9 @@ public static class BattlefieldTerrainView
     {
         var palette = For(terrain.Biome);
         var root = new Node3D { Name = "Terrain" };
-        root.AddChild(Ground(terrain, palette));
+        var cliffs = Cliffs(terrain);
+        root.AddChild(Ground(terrain, palette, cliffs));
+        if (Talus(terrain, palette, cliffs) is { } talus) root.AddChild(talus);
         root.AddChild(Grid(terrain, palette));
         var random = new Random(terrain.Seed);
         // Unique names keep repeated features identifiable; Godot would otherwise rename duplicates by type.
@@ -140,7 +161,7 @@ public static class BattlefieldTerrainView
     public static void SetPerspectiveSky(Godot.Environment? environment, bool perspective) =>
         (environment?.Sky?.SkyMaterial as ShaderMaterial)?.SetShaderParameter("perspective", perspective);
 
-    private static MeshInstance3D Ground(BattlefieldTerrain terrain, Palette palette)
+    private static MeshInstance3D Ground(BattlefieldTerrain terrain, Palette palette, bool[] cliffs)
     {
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
@@ -152,54 +173,56 @@ public static class BattlefieldTerrainView
             return new Vector3(terrain.GroundAt(at - new Vector2(15, 0)) - terrain.GroundAt(at + new Vector2(15, 0)), 30,
                 terrain.GroundAt(at - new Vector2(0, 15)) - terrain.GroundAt(at + new Vector2(0, 15))).Normalized();
         }
-        Color ColorAt(Vector3 point)
+        Color ColorAt(Vector3 point, bool edge)
         {
             var at = new Vector2(point.X, point.Z);
             if (terrain.Patches.Any(patch => BattlefieldTerrain.IsFlat(patch.Kind) && at.DistanceSquaredTo(patch.Center) <= patch.Radius * patch.Radius)
                 || terrain.LiquidAt(at) is not null) return palette.Bed;
-            var slope = terrain.SlopeAt(at);
             var ground = palette.Low.Lerp(palette.High, Math.Clamp(point.Y / palette.HighAt, 0, 1));
-            ground = ground.Lerp(palette.Steep, Math.Clamp((slope - BattlefieldTerrain.MaxSlope * .6f) / (BattlefieldTerrain.MaxSlope * .6f), 0, 1));
+            // Steep slopes fade toward bare earth, but grass runs right up to a cliff's lip: the slope a corner shares with a cliff
+            // is the cliff's own.
+            if (!edge)
+            {
+                var slope = terrain.SlopeAt(at);
+                ground = ground.Lerp(palette.Steep, Math.Clamp((slope - BattlefieldTerrain.MaxSlope * .6f) / (BattlefieldTerrain.MaxSlope * .6f), 0, 1));
+            }
             // Woods shade the ground beneath them, by how many trees stood there when the battle began.
             return ground.Lerp(palette.Forest, .85f * terrain.WoodlandAt(at));
         }
-        // One quad per heightfield cell, so the mesh matches the simulation's triangulation.
+        // Each corner's share of its triangles that are cliffs, which the shader turns into bare rock.
+        var side = BattlefieldTerrain.GridSize;
+        var rocky = new int[side * side]; var around = new int[side * side];
+        for (var z = 0; z < side - 1; z++) for (var x = 0; x < side - 1; x++)
+            foreach (var upper in new[] { false, true })
+            {
+                var cliff = cliffs[CliffIndex(x, z, upper)];
+                foreach (var corner in Triangle(x, z, upper)) { around[corner.Y * side + corner.X]++; if (cliff) rocky[corner.Y * side + corner.X]++; }
+            }
+        // One quad per heightfield cell, so the mesh matches the simulation's triangulation. UV.x carries the rock share.
         const float cell = BattlefieldTerrain.CellSize;
         var halfCells = (BattlefieldTerrain.GridSize - 1) / 2;
         for (var iz = -halfCells; iz <= halfCells; iz++) for (var ix = -halfCells; ix <= halfCells; ix++)
         {
             var point = Point(ix * cell, iz * cell);
+            var node = (iz + halfCells) * side + ix + halfCells;
+            var color = ColorAt(point, rocky[node] > 0);
             // The ground shader reads vertex colours as linear albedo.
-            tool.SetNormal(Normal(point.X, point.Z)); tool.SetColor(ColorAt(point).SrgbToLinear()); tool.AddVertex(point);
+            tool.SetNormal(Normal(point.X, point.Z)); tool.SetColor(color.SrgbToLinear());
+            tool.SetUV(new Vector2(rocky[node] / (float)Math.Max(1, around[node]), 0)); tool.AddVertex(point);
         }
-        var side = BattlefieldTerrain.GridSize;
-        var cliffs = Cliffs(terrain);
         for (var z = 0; z < side - 1; z++) for (var x = 0; x < side - 1; x++)
         {
             int a = z * side + x, b = a + 1, c = a + side, d = c + 1;
-            // Wound to face upward, so the double-sided shader lights the top with the given normals. Cliffs are drawn on their own.
-            if (!cliffs[CliffIndex(x, z, false)]) { tool.AddIndex(a); tool.AddIndex(b); tool.AddIndex(c); }
-            if (!cliffs[CliffIndex(x, z, true)]) { tool.AddIndex(d); tool.AddIndex(c); tool.AddIndex(b); }
+            // Wound to face upward, so the double-sided shader lights the top with the given normals.
+            tool.AddIndex(a); tool.AddIndex(b); tool.AddIndex(c);
+            tool.AddIndex(d); tool.AddIndex(c); tool.AddIndex(b);
         }
-        // Cliff faces: every triangle too steep for any mech, in flat dark rock, so impassable ground stands apart from the slopes around it.
-        var next = side * side;
-        var face = palette.Steep.Darkened(.55f).SrgbToLinear();
-        for (var z = 0; z < side - 1; z++) for (var x = 0; x < side - 1; x++)
-            foreach (var upper in new[] { false, true })
-            {
-                if (!cliffs[CliffIndex(x, z, upper)]) continue;
-                var corners = Triangle(x, z, upper).Select(corner => Point((corner.X - halfCells) * cell, (corner.Y - halfCells) * cell)).ToArray();
-                var normal = (corners[2] - corners[0]).Cross(corners[1] - corners[0]).Normalized();
-                if (normal.Y < 0) normal = -normal;
-                foreach (var corner in corners) { tool.SetNormal(normal); tool.SetColor(face); tool.AddVertex(corner); tool.AddIndex(next++); }
-            }
-        var ground = new MeshInstance3D
+        var material = new ShaderMaterial { Shader = new Shader { Code = GroundShader } };
+        material.SetShaderParameter("rock_color", palette.Rock.Lerp(palette.Steep, .3f).Darkened(.35f));
+        return new MeshInstance3D
         {
-            Name = "Ground", Mesh = tool.Commit(),
-            MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = GroundShader } }
+            Name = "Ground", Mesh = tool.Commit(), MaterialOverride = material
         };
-        if (CliffEdges(terrain, cliffs) is { } edges) ground.AddChild(edges);
-        return ground;
     }
 
     /// <summary>A heightfield triangle's index: the lower triangle of a cell holds its first corner, the upper its last.</summary>
@@ -225,50 +248,118 @@ public static class BattlefieldTerrainView
         });
         return cliffs;
     }
-    /// <summary>A crisp dark rim wherever a cliff meets walkable ground; null without cliffs.</summary>
-    private static MeshInstance3D? CliffEdges(BattlefieldTerrain terrain, bool[] cliffs)
+    /// <summary>Talus meshes are split into square chunks this wide, so off-screen ones can be culled.</summary>
+    private const float TalusChunkSize = 720;
+    /// <summary>Metadata on the talus node: how many boulders lie at the cliffs' feet.</summary>
+    internal const string BoulderCountMeta = "boulders";
+
+    /// <summary>Boulders fallen from the cliffs, lying where walkable ground meets a cliff above it; null when none lie anywhere.
+    /// Looks only: the simulation knows cliffs by their steepness.</summary>
+    private static Node3D? Talus(BattlefieldTerrain terrain, Palette palette, bool[] cliffs)
     {
-        var cells = BattlefieldTerrain.GridSize - 1; var half = cells / 2;
+        if (!cliffs.Contains(true)) return null;
+        var cells = BattlefieldTerrain.GridSize - 1; var half = new Vector2(cells / 2, cells / 2);
+        // A random sequence of its own, so the talus leaves every other feature's looks as they were.
+        var random = new Random(unchecked(terrain.Seed * 7919 + 101));
+        var chunks = new Dictionary<Vector2I, RockBuilder>();
+        RockBuilder Chunk(Vector3 at)
+        {
+            var key = new Vector2I(Mathf.FloorToInt(at.X / TalusChunkSize), Mathf.FloorToInt(at.Z / TalusChunkSize));
+            if (!chunks.TryGetValue(key, out var builder)) chunks[key] = builder = new RockBuilder();
+            return builder;
+        }
         bool Cliff(int x, int z, bool upper) => x >= 0 && z >= 0 && x < cells && z < cells && cliffs[CliffIndex(x, z, upper)];
-        var lines = new List<Vector3>();
-        void Edge(Vector2I from, Vector2I to)
-        {
-            for (var i = 0; i < 3; i++)
-            {
-                // Three short pieces follow the ground between the corners.
-                Vector3 At(float t)
-                {
-                    var grid = ((Vector2)from).Lerp(to, t);
-                    var point = (grid - new Vector2(half, half)) * BattlefieldTerrain.CellSize;
-                    return new Vector3(point.X, terrain.GroundAt(point) + .9f, point.Y);
-                }
-                lines.Add(At(i / 3f)); lines.Add(At((i + 1) / 3f));
-            }
-        }
+        Vector2 World(Vector2 grid) => (grid - half) * BattlefieldTerrain.CellSize;
+        Vector3 Ground(Vector2 point) => new(point.X, terrain.GroundAt(point), point.Y);
+        Vector3[] Corners(int x, int z, bool upper) => Triangle(x, z, upper).Select(corner => Ground(World(corner))).ToArray();
+        var basalt = palette.Rock.Lerp(palette.Steep, .3f).Darkened(.25f);
+        Color Tint() => basalt.Lightened(random.NextSingle() * .15f);
+        var boulders = 0;
+        // A few boulders lie where walkable ground meets a cliff above it.
         for (var z = 0; z < cells; z++) for (var x = 0; x < cells; x++)
+            foreach (var upper in new[] { false, true })
+            {
+                if (Cliff(x, z, upper)) continue;
+                (int X, int Z, bool Upper, Vector2I From, Vector2I To)[] neighbours = upper
+                    ? [(x, z + 1, false, new(x, z + 1), new(x + 1, z + 1)), (x + 1, z, false, new(x + 1, z), new(x + 1, z + 1)), (x, z, false, new(x + 1, z), new(x, z + 1))]
+                    : [(x, z - 1, true, new(x, z), new(x + 1, z)), (x - 1, z, true, new(x, z), new(x, z + 1)), (x, z, true, new(x + 1, z), new(x, z + 1))];
+                if (!neighbours.Any(neighbour => Cliff(neighbour.X, neighbour.Z, neighbour.Upper))) continue;
+                var corners = Corners(x, z, upper); var centre = (corners[0] + corners[1] + corners[2]) / 3;
+                foreach (var neighbour in neighbours)
+                {
+                    if (!Cliff(neighbour.X, neighbour.Z, neighbour.Upper) || random.NextSingle() > .3f
+                        || Corners(neighbour.X, neighbour.Z, neighbour.Upper).Average(corner => corner.Y) <= centre.Y) continue;
+                    var onEdge = World(((Vector2)neighbour.From).Lerp(neighbour.To, random.NextSingle()));
+                    var point = onEdge.Lerp(new Vector2(centre.X, centre.Z), .1f + random.NextSingle() * .35f);
+                    if (terrain.OnRoad(point) || terrain.LiquidAt(point) is not null) continue;
+                    var at = Ground(point);
+                    Boulder(Chunk(at), at, 1.5f + 2.5f * random.NextSingle(), random, Tint());
+                    boulders++;
+                }
+            }
+        if (boulders == 0) return null;
+        var root = new Node3D { Name = "Talus" };
+        root.SetMeta(BoulderCountMeta, boulders);
+        var material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1 };
+        foreach (var (key, builder) in chunks)
+            root.AddChild(new MeshInstance3D { Name = $"Talus{key.X}_{key.Y}", Mesh = builder.Commit(), MaterialOverride = material });
+        return root;
+    }
+
+    /// <summary>Flat-faced rock geometry gathered into one mesh: stacked rings of points closed by a top point.</summary>
+    private sealed class RockBuilder
+    {
+        private readonly List<Vector3> _vertices = []; private readonly List<Vector3> _normals = []; private readonly List<Color> _colors = [];
+        /// <summary>Sides joining each ring to the next, and a fan from the last ring to the top. Faces wind clockwise seen from
+        /// outside, away from the core. Each face has one colour: the shade of the ring it rises to, from dark at the foot to light
+        /// at the top, varied a little face by face.</summary>
+        public void Rings(Vector3[][] rings, float[] shades, Vector3 top, Vector3 core, Color tint, Random random)
         {
-            if (Cliff(x, z, false))
+            void Face(Vector3 a, Vector3 b, Vector3 c, float shade)
             {
-                if (!Cliff(x, z - 1, true)) Edge(new(x, z), new(x + 1, z));
-                if (!Cliff(x - 1, z, true)) Edge(new(x, z), new(x, z + 1));
-                if (!Cliff(x, z, true)) Edge(new(x + 1, z), new(x, z + 1));
+                if ((b - a).Cross(c - a).Dot((a + b + c) / 3 - core) > 0) (b, c) = (c, b);
+                var normal = (c - a).Cross(b - a).Normalized();
+                shade *= .88f + random.NextSingle() * .12f;
+                var color = new Color(tint.R * shade, tint.G * shade, tint.B * shade);
+                _vertices.Add(a); _vertices.Add(b); _vertices.Add(c);
+                _normals.Add(normal); _normals.Add(normal); _normals.Add(normal);
+                _colors.Add(color); _colors.Add(color); _colors.Add(color);
             }
-            if (Cliff(x, z, true))
+            var sides = rings[0].Length;
+            for (var level = 0; level < rings.Length - 1; level++) for (var i = 0; i < sides; i++)
             {
-                if (!Cliff(x, z + 1, false)) Edge(new(x, z + 1), new(x + 1, z + 1));
-                if (!Cliff(x + 1, z, false)) Edge(new(x + 1, z), new(x + 1, z + 1));
-                if (!Cliff(x, z, false)) Edge(new(x + 1, z), new(x, z + 1));
+                var next = (i + 1) % sides;
+                Face(rings[level][i], rings[level + 1][i], rings[level][next], shades[level + 1]);
+                Face(rings[level][next], rings[level + 1][i], rings[level + 1][next], shades[level + 1]);
             }
+            for (var i = 0; i < sides; i++) Face(rings[^1][i], top, rings[^1][(i + 1) % sides], shades[^1]);
         }
-        if (lines.Count == 0) return null;
-        var mesh = new ImmediateMesh();
-        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, new StandardMaterial3D
+        public ArrayMesh Commit()
         {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color("140f0c"),
-        });
-        foreach (var point in lines) mesh.SurfaceAddVertex(point);
-        mesh.SurfaceEnd();
-        return new MeshInstance3D { Name = "CliffEdges", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = _vertices.ToArray();
+            arrays[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
+            arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            return mesh;
+        }
+    }
+
+    /// <summary>A loose boulder of about this radius, half buried at the given point.</summary>
+    private static void Boulder(RockBuilder builder, Vector3 at, float radius, Random random, Color tint)
+    {
+        var sides = random.Next(5, 8);
+        var turn = random.NextSingle() * Mathf.Tau;
+        (float Y, float Width)[] levels = [(-.5f, .85f), (.15f, 1), (.55f, .7f)];
+        var rings = levels.Select(level => Enumerable.Range(0, sides).Select(i =>
+        {
+            var angle = turn + (i + (random.NextSingle() - .5f) * .5f) * Mathf.Tau / sides;
+            var spread = level.Width * radius * (.75f + random.NextSingle() * .35f);
+            return at + new Vector3(MathF.Cos(angle) * spread, (level.Y + (random.NextSingle() - .5f) * .15f) * radius, MathF.Sin(angle) * spread);
+        }).ToArray()).ToArray();
+        var top = at + new Vector3((random.NextSingle() - .5f) * .3f, .85f, (random.NextSingle() - .5f) * .3f) * radius;
+        builder.Rings(rings, [.6f, .85f, 1], top, at, tint, random);
     }
 
     private static MeshInstance3D Grid(BattlefieldTerrain terrain, Palette palette)

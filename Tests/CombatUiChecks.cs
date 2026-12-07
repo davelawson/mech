@@ -673,6 +673,14 @@ public partial class SmokeTests
                 && Enum.GetValues<LiquidShape>().All(shape => Named(shape.ToString()) == view.Terrain.Liquids.Count(body => body.Shape == shape))
                 && Named("Roads") == (view.Terrain.Roads.Count > 0 ? 1 : 0) && Named("Bridge") == view.Terrain.Bridges.Count,
                 $"{biome} renders its buildings, rocks, trees, lakes, rivers, sea, roads and bridges");
+            // Corners of cliff triangles carry their share of rock for the ground shader, and boulders lie only below cliffs.
+            var cliffCount = BattlefieldTerrainView.Cliffs(view.Terrain).Count(cliff => cliff);
+            var ground = scene.GetNode<MeshInstance3D>("Ground");
+            var rockCorners = ground.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.TexUV].AsVector2Array().Count(uv => uv.X > 0);
+            var talus = scene.GetNodeOrNull<Node3D>("Talus");
+            Check((cliffCount == 0) == (rockCorners == 0) && rockCorners <= cliffCount * 3
+                && (talus is null || cliffCount > 0 && talus.GetMeta(BattlefieldTerrainView.BoulderCountMeta).AsInt32() > 0),
+                $"{biome} marks the {rockCorners} corners of its {cliffCount} cliff triangles as rock, with talus only below cliffs");
             // Forests mix every tree shape of the biome, the arctic only conifers, and draw every tree exactly once.
             if (scene.GetNodeOrNull<Node3D>("Trees") is { } trees)
             {

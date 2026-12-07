@@ -1178,7 +1178,10 @@ public sealed partial class CombatSimulation
                 unit.Route = Terrain.FindPath(unit.Position, desired); unit.RouteIndex = 0; unit.RouteGoal = desired;
                 unit.PathPlans++; unit.PathFailed = unit.Route.Count == 0; unit.NextPathAt = Elapsed + CombatRules.PathRetrySeconds;
             }
-            while (unit.RouteIndex < unit.Route.Count - 1 && unit.Position.DistanceTo(unit.Route[unit.RouteIndex]) < 16.5f)
+            // Corners are cut only where the way to the next waypoint is clear, so a mech never cuts round the end of a cliff and
+            // presses against it for ever; on reaching a waypoint it always moves on.
+            while (unit.RouteIndex < unit.Route.Count - 1 && unit.Position.DistanceTo(unit.Route[unit.RouteIndex]) < 16.5f
+                && (unit.Position.DistanceTo(unit.Route[unit.RouteIndex]) < 6 || Terrain.CanTraverse(unit.Position, unit.Route[unit.RouteIndex + 1])))
                 unit.RouteIndex++;
             if (AiJump(unit, desired)) return;
             if (unit.RouteIndex < unit.Route.Count) goal = unit.Route[unit.RouteIndex];

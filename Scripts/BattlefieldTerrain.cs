@@ -282,6 +282,11 @@ public sealed partial class BattlefieldTerrain
                 var decks = roads.Map.Bridges.Select(bridge => (bridge.From, bridge.To)).ToArray();
                 SandBars(relief, [.. starts, .. streets], index => decks.Any(deck => SegmentDistance(Point(index), deck.From, deck.To) <= DeckWidth / 2));
             }
+            // Steep hillsides break into escarpments last, so the slopes down to the clear areas break too, while the clear areas,
+            // settlements, liquid and roads keep the ground they were planned on: roads become passes through the cliffs.
+            Escarpments(biome, relief, unchecked(seed * 977 + attempt), point => Mathf.SmoothStep(0, 1, Math.Clamp(Math.Min(
+                Math.Min((ClearDistance(point) - 30) / 90, (roads.Distance(point) - 20) / 60),
+                Math.Min((plan.DryDistance(point) - 30) / 90, clusters.Min(cluster => (point.DistanceTo(cluster.Center) - cluster.Radius) / 90))), 0, 1)));
             var patches = new List<TerrainPatch>();
             bool Free(Vector2 point, float radius) => patches.All(patch => patch.Center.DistanceTo(point) >= patch.Radius + radius + 30)
                 && clusters.All(cluster => cluster.Center.DistanceTo(point) >= cluster.Radius + radius + 150) && plan.DryDistance(point) >= radius + 30;
@@ -391,6 +396,50 @@ public sealed partial class BattlefieldTerrain
             }
         }
         return relief;
+    }
+
+    /// <summary>How a biome's steep hillsides break into escarpments: the height of each step, and the slope (rise over run, measured
+    /// across 60 m) at which terracing begins and is complete; recorded in docs/combat-tuning.md. Biomes without a rule keep smooth
+    /// slopes.</summary>
+    private sealed record EscarpmentRule(float Step, float From, float To);
+    private static EscarpmentRule? Escarpment(Biome biome) => biome switch
+    {
+        Mech.Biome.Highlands => new(60, .18f, .26f),
+        Mech.Biome.Arctic => new(55, .18f, .26f),
+        Mech.Biome.Valley => new(50, .2f, .28f),
+        Mech.Biome.Tropical => new(45, .2f, .28f),
+        Mech.Biome.Toxic => new(40, .2f, .28f),
+        Mech.Biome.Archipelago => new(30, .2f, .28f),
+        _ => null,
+    };
+    /// <summary>Of each step, the share of its height kept as a gentle rise across the ledge; the rest falls in the scarp.</summary>
+    private const float LedgeRise = .2f;
+    /// <summary>Of each step's run, the share the scarp takes: the drop is packed into this, the ledge is the rest.</summary>
+    private const float ScarpShare = .25f;
+    /// <summary>Steep hillsides break into escarpments, like layered basalt: near-level ledges between scarps too steep to climb. A
+    /// broad noise mask leaves about half of the moderate ones smooth, so hills keep ramps between their ledges; the steepest always break. The step levels drift slowly
+    /// across the battlefield, so layers aren't at one height everywhere. The seed derives from the battlefield's, so every other
+    /// feature's random sequence is unchanged.</summary>
+    /// <param name="keep">How fully each point may break, from 0 (its ground stays as planned) to 1.</param>
+    private static void Escarpments(Biome biome, float[] relief, int seed, Func<Vector2, float> keep)
+    {
+        if (Escarpment(biome) is not { } rule) return;
+        var maskSeed = seed ^ 0x2F6B1C3D; var driftSeed = seed ^ 0x61C88647;
+        var source = (float[])relief.Clone();
+        Parallel.For(2, GridSize - 2, z =>
+        {
+            for (var x = 2; x < GridSize - 2; x++)
+            {
+                var index = Index(x, z); var point = Point(index);
+                var slope = new Vector2(source[Index(x + 2, z)] - source[Index(x - 2, z)], source[Index(x, z + 2)] - source[Index(x, z - 2)]).Length() / (4 * CellSize);
+                var mask = Mathf.SmoothStep(rule.From, rule.To, slope) * Math.Max(Mathf.SmoothStep(.44f, .5f, Fbm(maskSeed, point / 900, 2)), Mathf.SmoothStep(.5f, .7f, slope));
+                if (mask <= 0 || (mask *= keep(point)) <= 0) continue;
+                var drift = rule.Step * Fbm(driftSeed, point / 1800, 2);
+                var steps = (source[index] + drift) / rule.Step; var level = MathF.Floor(steps); var within = steps - level;
+                var shaped = LedgeRise * within + (1 - LedgeRise) * Mathf.SmoothStep(1 - ScarpShare, 1, within);
+                relief[index] = Mathf.Lerp(source[index], (level + shaped) * rule.Step - drift, mask);
+            }
+        });
     }
 
     /// <summary>Building clusters on levelled pads, the objective settlement first when there is one; null when the clusters do not

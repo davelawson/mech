@@ -73,7 +73,6 @@ Starting mechs should be deducted from a budget
 - It seems like roads going over bridges make for problems.  Don't have the road itself go over the bridge, but just meat it at either end, and give the bridge a speed boost equivalent to the road.
 - roads in t-junctions are off.  the top of the T is great, but the stem doesn't seem to completely connect to the other road, leaving a small gap.
 - Make the roads look more like asphalt than dirt.
-- hills and slopes should be more visible (cliff faces are now drawn as dark rock with a rim line).
 - Vegetation level (none/light/heavy) should affect sensors and detection: decide whose level counts, how much range it costs, and how players read it.
 - Weapons fire (missiles, autocannon, explosions) could knock trees down.
 - Routes ignore woods on a clear straight line; consider making route straightening weigh trees so mechs skirt woods when a clearing is close.
@@ -127,7 +126,11 @@ Starting mechs should be deducted from a budget
 - enhanced cooling while in water
 - Withdrawing during the three-second wind-down of a won battle still fails the mission.
 - add an evasiveness indicator in the mech details, with tooltips breaking EV into EVS and EVJ
-- incorporate piloting checks as part of evasiveness
+- piloting updates
+  - make piloting checks when landing from a jump
+  - make piloting checks every X amount of time with a difficulty based on jankiness
+  - piloting acts as a multiplier to jankiness
+  - piloting allows speed to be slightly higher
 - A fled enemy's "? Last seen" marker stays on the battlefield for the rest of the battle; remove it once the mech has fled.
 - Backtick with nothing selected still fits the view to mechs that have left the battlefield.
 - Allow removing a single queued order, and queuing jumps.
