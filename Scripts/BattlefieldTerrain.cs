@@ -132,6 +132,9 @@ public sealed partial class BattlefieldTerrain
             for (var z = minZ; z <= maxZ; z++) for (var x = minX; x <= maxX; x++) cells[z * SolidCells + x].Add(i);
         }
         for (var i = 0; i < cells.Length; i++) _solidCells[i] = cells[i].ToArray();
+        // Walkable navigation points first, which marks the ledges no route reaches; trees then keep off those as off any cliff.
+        Parallel.For(0, GridSize, z => { for (var x = 0; x < GridSize; x++) _walkable[Index(x, z)] = Passable(Point(Index(x, z))); });
+        FillLedges();
         IndexTrees((trees ?? []).Concat(allPatches.Where(patch => patch.Kind == TerrainKind.Vegetation).SelectMany(patch => Grove(patch.Center, patch.Radius)))
             .Concat(plant?.Invoke(this) ?? []));
         _neighbors = Enumerable.Range(0, _heights.Length).Select(_ => new List<NavigationEdge>(8)).ToArray();
@@ -144,12 +147,9 @@ public sealed partial class BattlefieldTerrain
             for (var x = 0; x < GridSize; x++)
             {
                 var index = Index(x, z);
-                var point = Point(index);
-                _walkable[index] = Passable(point);
-                if (_walkable[index]) speeds[index] = SpeedFactor(point) / (1 + TreePathCost * TreesWithin(point, TreePathReach));
+                if (_walkable[index]) speeds[index] = SpeedFactor(Point(index)) / (1 + TreePathCost * TreesWithin(Point(index), TreePathReach));
             }
         });
-        FillLedges();
         // Each pair of neighbouring nodes is tested once, in one direction, and gives the edge both ways. Edges are kept
         // in the order of a dz-then-dx scan around each node, so A* breaks ties as it always has. Only interior nodes
         // have edges. Every pair owns its two slots, so rows run in parallel and the result never depends on timing.

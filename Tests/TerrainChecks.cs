@@ -92,14 +92,17 @@ internal static class TerrainChecks
             for (var x = -2860f; x <= 2860; x += 37) for (var z = -2860f; z <= 2860; z += 37)
             {
                 var point = new Vector2(x, z);
-                if (!terrain.Passable(point)) continue;
+                // Bridge decks are footing of their own, whatever the slope beneath.
+                if (!terrain.Passable(point) || terrain.HeightAt(point) > terrain.GroundAt(point) + .01f) continue;
                 if (terrain.Cliff(point) || Enumerable.Range(0, 16).Any(i => terrain.Cliff(point + Vector2.FromAngle(i * Mathf.Tau / 16) * reach))) crowded.Add(point);
             }
             check(crowded.Count == 0, $"passable ground keeps the mech radius and {BattlefieldTerrain.SteepPadding} m clear of steep footing ({biome}: {string.Join(", ", crowded.Take(3))})");
         }
-        // On the seed-183 valley this gentle ledge lies inside a cliff, out of straight reach of every navigation point.
+        // On the seed-183 valley this gentle ledge lies inside a cliff, out of straight reach of every navigation point. Its heightfield
+        // triangle's slope is measured at the triangle's centre.
         var valley = standard[Biome.Valley]; var ledge = new Vector2(-867.5f, 2482.5f);
-        check(valley.SlopeAt(ledge) <= BattlefieldTerrain.MaxSlope && valley.Cliff(ledge) && !valley.Passable(ledge), "a ledge no route reaches counts as cliff");
+        check(valley.SlopeAt(new Vector2(-865, 2480)) <= BattlefieldTerrain.MaxSlope && valley.Cliff(ledge) && !valley.Passable(ledge),
+            "a ledge no route reaches counts as cliff");
         // A strip along the arena edge here is passable, but reaches no navigation point in a straight walk: a jump aimed at it lands elsewhere.
         var strip = new Vector2(-957.5f, 2877.5f);
         var sim = Battle(valley); var jumper = sim.Units[0];
@@ -215,18 +218,22 @@ internal static class TerrainChecks
         CheckSliver(valley, check);
         CheckEngagement(valley, new[] { "firestarter", "griffin", "catapult", "awesome" }, check, 184);
     }
-    /// <summary>On the seed-183 valley, a mech standing still at this spot and facing this way has steep footing within 0.05 m
-    /// ahead, with clear footing beyond it.</summary>
+    /// <summary>On the seed-183 valley, a mech standing still right beside steep footing it faces, where a sliver of steep footing once
+    /// wedged mechs, walks on to its goal.</summary>
     private static void CheckSliver(BattlefieldTerrain terrain, Action<bool, string> check)
     {
         var sim = Battle(terrain); var unit = sim.Units[0];
-        var start = new Vector2(-582.725f, 1184.9587f); unit.Position = start; unit.Facing = Vector2.Right.Rotated(Mathf.DegToRad(104));
-        var sliver = terrain.Passable(start) && !terrain.Passable(start + unit.Facing * .02f) && terrain.Passable(start + unit.Facing * .1f);
+        unit.Facing = Vector2.Right.Rotated(Mathf.DegToRad(104));
+        // Mechs keep clear of steep footing, so the mech starts at the last ground it may stand on, backing off from the old spot.
+        var spot = new Vector2(-582.725f, 1184.9587f);
+        var start = Enumerable.Range(0, 400).Select(i => spot - unit.Facing * (i * .05f)).First(terrain.Passable);
+        unit.Position = start;
+        var beside = !terrain.Passable(start + unit.Facing * .05f);
         sim.Move([unit.Id], new Vector2(-655.3015f, 1476.0475f)); sim.Paused = false;
         var clear = true;
         for (var step = 0; step < 200; step++) { sim.Advance(.05); clear &= terrain.Passable(unit.Position); }
-        check(sliver && clear && unit.Position.DistanceTo(start) > 20,
-            $"a mech starting beside a sliver of steep footing steps across it rather than standing wedged ({unit.Position.DistanceTo(start):0} m in 10 s)");
+        check(beside && clear && unit.Position.DistanceTo(start) > 20,
+            $"a mech starting right beside steep footing walks on rather than standing wedged ({unit.Position.DistanceTo(start):0} m in 10 s, beside {beside})");
     }
     private static bool SameRelief(BattlefieldTerrain a, BattlefieldTerrain b)
     {

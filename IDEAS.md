@@ -83,6 +83,8 @@ Starting mechs should be deducted from a budget
 - Add a proper tree crack-and-crash sound (it currently reuses the ground-impact clips).
 - Other flora besides trees (grass, low scrub) as additional vegetation. Shrubs, cacti and fungi are drawn as tree types, so each still counts as a full tree for cover, slowdown and felling.
 - Felling looks the same for every tree type: dead snags and cacti burst leaves like a broadleaf.
+- Ledges filled in as cliff still look like gentle ground. Tint them like steep ground so players can see they can't stand there.
+- A little stranded ground is left (about 0.05% of passable ground: thin strips along the arena edge and narrow channels). Jumps no longer land there, but a mech sliding along a cliff could still walk in. Consider marking it impassable with a finer check.
 
 ### Take and Hold
 - Dropship drops off reinforcements
@@ -91,6 +93,7 @@ Starting mechs should be deducted from a budget
 ### Top Bar
 
 ### Unit AI
+- Long route searches on hilly maps still take 20–250 ms each. The per-step budget caps how many run, but one long search can still cost a frame. Consider caching routes, a coarser search grid, or spreading a search over several steps.
 - Firing-position searches take about 20 ms each when a mech's target is hidden, and repeat every second for each mech that can't see its target. On hilly maps this dominates long battles: in one probe, 80 s of a 94 s run. Cache the result while neither mech has moved far, or cap the candidates checked.
 - Enemy tactics to tune later: twisting the torso to show healthy armour, jump jets to break line of sight or cross obstacles, and cover-seeking.
 - Enemies in a standard battle that lose contact settle in their lane and wait, so a battle can stall if the company doesn't come to them (seen in the 4-v-4 terrain engagement). Have them search the last known positions.
