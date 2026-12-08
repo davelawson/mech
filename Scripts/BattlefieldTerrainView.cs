@@ -3,7 +3,7 @@ using Godot;
 namespace Mech;
 
 /// <summary>Procedural battlefield visuals, built exactly over the simulation's heightfield, patch footprints and buildings.</summary>
-public static class BattlefieldTerrainView
+public static partial class BattlefieldTerrainView
 {
     /// <summary>Colours and lighting for one biome.</summary>
     internal sealed record Palette(Color Low, Color High, float HighAt, Color Steep, Color Forest, Color Bed, Color Grid, Color Rock, Color RockTop,
@@ -109,13 +109,15 @@ public static class BattlefieldTerrainView
         if (Talus(terrain, palette, cliffs) is { } talus) root.AddChild(talus);
         root.AddChild(Grid(terrain, palette));
         var random = new Random(terrain.Seed);
+        var rockMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
         // Unique names keep repeated features identifiable; Godot would otherwise rename duplicates by type.
         for (var i = 0; i < terrain.Patches.Count; i++)
         {
             var patch = terrain.Patches[i];
             Node3D? feature = patch.Kind switch
             {
-                TerrainKind.Rock => Rock(terrain, patch, palette, random),
+                // Each rock draws from a sequence of its own, so its looks leave every other feature's as they were.
+                TerrainKind.Rock => Rock(terrain, patch, palette, new Random(unchecked(terrain.Seed * 7919 + i * 104729 + 13)), rockMaterial),
                 _ when BattlefieldTerrain.IsFlat(patch.Kind) => Surface(terrain, patch, palette),
                 _ => null,
             };
@@ -381,41 +383,6 @@ public static class BattlefieldTerrainView
         }
         grid.SurfaceEnd();
         return new MeshInstance3D { Name = "Grid", Mesh = grid };
-    }
-
-    /// <summary>A faceted low-poly rock that stays inside its simulation footprint and reaches its simulated top.</summary>
-    private static MeshInstance3D Rock(BattlefieldTerrain terrain, TerrainPatch rock, Palette palette, Random random)
-    {
-        var ground = terrain.HeightAt(rock.Center); var bottom = Math.Min(-15, ground - 15); var top = ground + rock.Height;
-        var sides = 9; var boulder = terrain.Biome == Biome.Lunar;
-        // Ring heights as fractions from bottom to top, with radius fractions that taper upward.
-        float[] levels = boulder ? [0, .35f, .7f, .92f] : [0, .55f, .85f, .97f];
-        float[] widths = boulder ? [.9f, 1, .8f, .45f] : [1, .92f, .75f, .5f];
-        var rings = levels.Select((level, ring) => Enumerable.Range(0, sides).Select(index =>
-        {
-            var angle = (index + random.NextSingle() * .4f) * Mathf.Tau / sides;
-            var radius = rock.Radius * widths[ring] * (.82f + random.NextSingle() * .18f);
-            var height = ring == 0 ? bottom : Mathf.Lerp(ground, top, level) + (random.NextSingle() - .5f) * rock.Height * .06f;
-            return new Vector3(rock.Center.X + MathF.Cos(angle) * radius, height, rock.Center.Y + MathF.Sin(angle) * radius);
-        }).ToArray()).ToArray();
-        var peak = new Vector3(rock.Center.X + (random.NextSingle() - .5f) * rock.Radius * .3f, top, rock.Center.Y + (random.NextSingle() - .5f) * rock.Radius * .3f);
-        var tool = new SurfaceTool(); tool.Begin(Mesh.PrimitiveType.Triangles);
-        tool.SetSmoothGroup(uint.MaxValue); // Flat facets, not a smoothed blob.
-        Color Shade(Vector3 point) => palette.Rock.Lerp(palette.RockTop, Math.Clamp((point.Y - ground) / Math.Max(1, top - ground) * 1.6f - .9f, 0, 1));
-        void Triangle(Vector3 a, Vector3 b, Vector3 c) { foreach (var point in new[] { a, b, c }) { tool.SetColor(Shade(point)); tool.AddVertex(point); } }
-        for (var ring = 0; ring < rings.Length - 1; ring++) for (var index = 0; index < sides; index++)
-        {
-            var next = (index + 1) % sides;
-            Triangle(rings[ring][index], rings[ring + 1][index], rings[ring][next]);
-            Triangle(rings[ring][next], rings[ring + 1][index], rings[ring + 1][next]);
-        }
-        for (var index = 0; index < sides; index++) Triangle(rings[^1][index], peak, rings[^1][(index + 1) % sides]);
-        tool.GenerateNormals();
-        return new MeshInstance3D
-        {
-            Name = "Rock", Mesh = tool.Commit(),
-            MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1, CullMode = BaseMaterial3D.CullModeEnum.Disabled }
-        };
     }
 
     /// <summary>A flat surface over water, ice, lava or deep water. Lava glows; deep water is darker and opaque.</summary>

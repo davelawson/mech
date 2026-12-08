@@ -85,6 +85,10 @@ Starting mechs should be deducted from a budget
 - Felling looks the same for every tree type: dead snags and cacti burst leaves like a broadleaf.
 - Ledges filled in as cliff still look like gentle ground. Tint them like steep ground so players can see they can't stand there.
 - A little stranded ground is left (about 0.05% of passable ground: thin strips along the arena edge and narrow channels). Jumps no longer land there, but a mech sliding along a cliff could still walk in. Consider marking it impassable with a finer check.
+- Scatter small boulders around larger rock formations.
+- The talus boulders at cliff feet still use the old lump model; draw them with the new boulder and boulder pile formations so they match.
+- Gaps in a rock formation are solid to the simulation: under a hoodoo's cap, between a boulder pile's stones, along a split boulder's crack. Sight and fire stop at an invisible cylinder. Consider a per-part solid or a radius-by-height profile.
+- Fins and slabs fill only part of their round footprint, so their solid reaches well beyond the visible rock to the sides. Consider an elongated, rotated footprint for them.
 
 ### Take and Hold
 - Dropship drops off reinforcements
@@ -194,6 +198,7 @@ Starting mechs should be deducted from a budget
 - The multiplayer checks wait a fixed number of frames for the network, so a wait can run out under load (`the battle runs once both toggles are off` failed once in a full run); wait by time instead.
 - `scripts/mech capture` crashes in the NVIDIA driver (615.71) at start-up, before any game code runs.
 - The combat-ui check `rendered mechs stand at the simulation hill elevation` is unreliable in slow rendered runs.
+- `TestSalvageUi` (combat-ui) fails when the random campaign offers no raid or defense whose lightest enemy can be claimed whole (`Sequence contains no matching element`). Seed the campaign or choose the offer robustly.
 - The unit check `generated-terrain engagement completes without entering impassable terrain` (`TerrainEngagements`) fails on main as of December 3, 2026, and still did on December 4 and December 6. It fails the same way every run: mech-1 and enemy-1 are still attacking after 1,200 s without a result.
 
 ## Networking

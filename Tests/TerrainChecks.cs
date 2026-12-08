@@ -50,6 +50,7 @@ internal static class TerrainChecks
             && first.Liquids.All(body => body.Kind == TerrainKind.Water),
             "valley maps carry rocks, forests, lakes and rivers at the agreed density");
         CheckBiomes(standard, check, 183);
+        CheckRocks(standard, check);
         CheckSteepClearance(standard, check);
         CheckBuildings(check);
         check(first.Patches.Any(patch => Math.Abs(patch.Center.X) > 1440) && first.Patches.Any(patch => Math.Abs(patch.Center.Y) > 1440),
@@ -434,6 +435,36 @@ internal static class TerrainChecks
     /// <summary>Every biome's checks for another seed: each seed is its own part, since a seed's ten maps take a while to generate.</summary>
     public static void RunSeed7(Action<bool, string> check) => CheckBiomes(null, check, 7);
     public static void RunSeedMinus41(Action<bool, string> check) => CheckBiomes(null, check, -41);
+    /// <summary>Rocks are drawn from their biome's mix of formations, each sized for its formation, and only spires and hoodoos stand
+    /// much taller than they are wide.</summary>
+    private static void CheckRocks(IReadOnlyDictionary<Biome, BattlefieldTerrain> standard, Action<bool, string> check)
+    {
+        var shapes = Enum.GetValues<RockShape>();
+        check(shapes.Length == 14 && shapes.All(shape => Biomes.All.Any(spec => BattlefieldTerrain.RockMix(spec.Biome).Any(entry => entry.Shape == shape))),
+            $"every one of the {shapes.Length} rock formations appears in some biome's mix");
+        check(shapes.Where(shape => BattlefieldTerrain.SizeOf(shape).MaxAspect > 1.5f).Order().SequenceEqual([RockShape.Hoodoo, RockShape.Spires])
+            && shapes.All(shape => BattlefieldTerrain.SizeOf(shape) is { MinRadius: > 0, MinAspect: > 0 } size
+                && size.MinRadius <= size.MaxRadius && size.MinAspect <= size.MaxAspect),
+            "only hoodoos and spires stand more than one and a half times as tall as their footprint's radius");
+        check(new TerrainPatch(TerrainKind.Rock, Vector2.Zero, 30, 60).Shape == RockShape.Crag, "hand-built rocks are crags");
+        foreach (var (biome, terrain) in standard)
+        {
+            var mix = BattlefieldTerrain.RockMix(biome);
+            var tall = mix.Where(entry => entry.Shape is RockShape.Hoodoo or RockShape.Spires).Sum(entry => entry.Weight);
+            var rocks = terrain.Patches.Where(patch => patch.Kind == TerrainKind.Rock).ToArray();
+            check(mix.Count >= 4 && tall * 5 <= mix.Sum(entry => entry.Weight), $"{biome} mixes at least four formations, few of them tall");
+            check(rocks.Length <= BattlefieldTerrain.RockCount(biome) && rocks.Length >= BattlefieldTerrain.RockCount(biome) * 3 / 4
+                && rocks.Select(rock => rock.Shape).Distinct().Count() >= Math.Min(3, mix.Count)
+                && rocks.All(rock => mix.Any(entry => entry.Shape == rock.Shape) && BattlefieldTerrain.SizeOf(rock.Shape) is var size
+                    && rock.Radius >= size.MinMetres - .01f && rock.Radius <= size.MaxMetres + .01f
+                    && rock.Height >= rock.Radius * size.MinAspect - .01f && rock.Height <= rock.Radius * size.MaxAspect + .01f),
+                $"{biome} carries {rocks.Length} of its {BattlefieldTerrain.RockCount(biome)} rocks in its own formations, each sized for its formation: "
+                + string.Join(", ", rocks.GroupBy(rock => rock.Shape).Select(group => $"{group.Count()} {group.Key}")));
+        }
+        var lunar = BattlefieldTerrain.RockMix(Biome.Lunar);
+        check(lunar.Where(entry => entry.Shape is RockShape.Boulder or RockShape.BoulderPile).Sum(entry => entry.Weight) * 2 > lunar.Sum(entry => entry.Weight),
+            "lunar rocks are mostly boulders and boulder piles");
+    }
     private static void CheckBiomes(IReadOnlyDictionary<Biome, BattlefieldTerrain>? standard, Action<bool, string> check, int seed)
     {
         {
@@ -547,7 +578,7 @@ internal static class TerrainChecks
     private static void CheckNavigationQueries(BattlefieldTerrain terrain, Action<bool, string> check)
     {
         var from = new Vector2(-360, 1920); var to = new Vector2(360, -1920);
-        Vector2[] expected = [new(-705, 1515), new(-165, -990), new(120, -1410), to];
+        Vector2[] expected = [new(-705, 1425), new(-165, -990), new(120, -1410), to];
         var retained = terrain.FindPath(from, to);
         check(retained.SequenceEqual(expected), $"seeded path retains its original waypoints and tie ordering: {string.Join(", ", retained)}");
         var rocks = new BattlefieldTerrain(1, [new(TerrainKind.Rock, Vector2.Zero, 60, 120)], []);

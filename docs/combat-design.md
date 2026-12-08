@@ -267,12 +267,12 @@ Every generated battlefield belongs to a **biome**: Valley, Arctic, Lunar, Highl
 - **Valley**: rolling hills and ridges, forests, rocks, lakes on low ground and one or two rivers.
 - **Arctic**: sharper snowy ridges, sparse conifer stands, rocks, frozen lakes and sometimes a frozen river. Mechs walk on top of the ice as on open ground: it is flat, keeps full speed, gives no cover, and its surface, not the bed beneath it, sets a mech's height for movement, slope and line of sight. There is no open water. Roads still detour around ice or cross it on bridges, and like any bridge, one over a frozen river bars a mech walking along the ice beside or beneath it.
 - **Lunar**: cratered plains with raised rims, and boulder fields. No vegetation or water.
-- **Highlands**: tall mountain massifs cut by ridges and passes, many rocks, conifer scrub, small tarns and sometimes a river.
-- **Desert**: long dunes over rolling sand, tall rock outcrops, sparse scrub and a few oases.
+- **Highlands**: tall mountain massifs cut by ridges and passes, many tors and crags, conifer scrub, small tarns and sometimes a river.
+- **Desert**: long dunes over rolling sand, mesas, buttes and hoodoos, sparse scrub and a few oases.
 - **Tropical**: broken hills under dense jungle, the most vegetation of any biome, with one or two deep rivers, lakes with deep centres and a few rocks.
-- **Grassland**: nearly flat plains with few rocks, copses, ponds and sometimes a river, so sight lines are long.
+- **Grassland**: nearly flat plains with few rocks, mostly boulders and erratics, copses, ponds and sometimes a river, so sight lines are long.
 - **Archipelago**: low islands in a sea, shallow at its shores and **deep water** further out, with palm groves and rocks.
-- **Volcanic**: jagged basalt ground, five volcanic cones with summit calderas, **lava** pools, one or two lava rivers and many rocks. No vegetation or water.
+- **Volcanic**: jagged basalt ground, five volcanic cones with summit calderas, **lava** pools, one or two lava rivers and many rocks, most of them basalt columns and crags. No vegetation or water.
 - **Toxic**: eroded hills and ridges, toxic pools (shallow water), fungal thickets and rocks.
 
 Lava and deep water slow nothing, because no mech may stand in them: they block movement, including the mech's own width, and jumping mechs cannot land in them. They do not block sight or fire. Navigation detours around them like rocks. How liquids lie on the ground is described under [lakes, rivers and the sea](#lakes-rivers-and-the-sea-confirmed-november-26-2026).
@@ -285,7 +285,7 @@ Lava and deep water slow nothing, because no mech may stand in them: they block 
 
 **Weather** (deferred). Storms, rain, blizzards and sandstorms are a separate layer that can sit on any biome and may affect sensors and visibility, unlike biomes.
 
-**Visuals.** Everything is drawn in code: noise-textured ground in each biome's palette, faceted rocks and boulders, [trees](#trees-confirmed-december-7-2026) of each biome's shapes, water and ice surfaces, buildings per style, and each biome's sky and sunlight (a black starfield on Lunar). Lava glows; water darkens and turns opaque with depth. Snow and dust particles are deferred.
+**Visuals.** Everything is drawn in code: noise-textured ground in each biome's palette, faceted [rock formations](#rock-formations-confirmed-december-7-2026), [trees](#trees-confirmed-december-7-2026) of each biome's shapes, water and ice surfaces, buildings per style, and each biome's sky and sunlight (a black starfield on Lunar). Lava glows; water darkens and turns opaque with depth. Snow and dust particles are deferred.
 
 **Cliffs (confirmed December 7, 2026).** Hilly biomes break their steep hillsides into escarpments, like layered basalt: near-level grassy ledges between scarps too steep for any mech. Valley, Highlands, Arctic, Tropical, Toxic and Archipelago maps have them; Grassland, Desert, Lunar and Volcanic maps keep smooth slopes. Every steep slope breaks, so the ramps down to the cleared drop zones and rendezvous become stepped cliffs. About half of the moderate hillsides break and the rest stay smooth, so hills keep ramps between their ledges. The steps follow the hill's height, with their levels drifting slowly across the battlefield. The drop zones, the central rendezvous, settlement pads, liquid and its banks, and roads keep the ground they were planned on, so roads become passes through the cliffs. Ground too steep for any mech is drawn as bare layered rock: dark strata several metres thick, each its own shade with a dark parting beneath, and weathered streaks down the face. Grass runs right up to the lip, and the rock's edge is weathered rather than following the heightfield's triangles. A few loose boulders lie on walkable ground at the foot of a cliff, but not on roads or in liquid; they are looks only. The minimap marks cliffs in dark rock, wherever any part of a pixel's ground is a cliff. Cliffs under liquid keep the bed's colour.
 
@@ -308,6 +308,26 @@ A felled tree topples away from the mech that felled it, with a crash and a burs
 **Look.** Trees are drawn where the simulation has them, sized by the tree's own size, with shape, turn, height and tint varied for looks. Each biome mixes several tree shapes, and each stand of woods, about 150 metres across with blurred edges, favours one shape so woods read as stands: Arctic grows only conifers (spruce, fir, snow-capped fir, tall pine and young fir); Highlands the same conifers without snow, with the odd birch; Valley oak, round broadleaf, poplar, birch and a few firs; Grassland oak, flat-topped acacia, poplar and shrubs; Desert palms, saguaro cacti, acacia and scrub; Tropical jungle giants, palms, round broadleaf and undergrowth; Archipelago palms, round broadleaf and shrubs; and Toxic giant fungi, bloated pustule trees and dead snags. Shapes stand from shrub height to about twenty metres at standard size. A tree's shape is visual only: every shape is the same tree to the simulation, its trunk, cover and felling unchanged. The ground and the minimap are shaded toward the forest colour by how wooded each point was when the battle began; the shade does not change as trees fall. The terrain summary counts the battlefield's trees.
 
 **Co-op.** The leader's battle state carries each tree knocked down since the last state, with its direction, and every replica fells it the same way.
+
+**Rock formations (confirmed December 7, 2026).** Rocks are drawn as 14 kinds of formation instead of one tapering spire:
+- **Boulder**: a rounded, faceted lump.
+- **Split boulder**: a boulder fallen apart along a crack that opens upward.
+- **Boulder pile**: three or four boulders with one or two more resting on them.
+- **Tor**: rounded slabs stacked into one or two weathered piles.
+- **Slab**: a thick plate of rock tilted up out of the ground, with a few stones at its foot.
+- **Crag**: three to five jagged peaks of different heights over a low apron.
+- **Mesa**: a broad, low, flat-topped block of layered rock: a jutting cap, ragged cliffs and a skirt of talus.
+- **Butte**: a narrower, taller mesa.
+- **Hoodoo**: a thin column pinched at its waist under a wider cap stone, sometimes with one or two shorter ones beside it.
+- **Spires**: three to six needles of rock of different heights.
+- **Basalt columns**: hexagonal columns packed side by side, stepping up across the outcrop, a few broken short.
+- **Fin**: a long blade of rock with a jagged crest.
+- **Ledge**: layered terraces climbing toward one side.
+- **Erratic**: a great boulder perched on a few small stones.
+
+Each biome mixes its own formations ([weights](combat-tuning.md#rock-formations)): boulders and boulder piles on the Moon, mesas, buttes and hoodoos in the desert, basalt columns and crags on volcanic worlds, and so on. Each formation has its own size, so most rocks are about as tall as they are wide or lower. Only hoodoos and spires stand much taller, and they are uncommon. Every rock is built afresh from its own seeded sequence: two rocks of one kind differ in outline, lean, number of parts and facets, and the same terrain seed always draws the same rocks. Mesas, buttes, hoodoos, fins and ledges are drawn in strata. Every formation is dark at its foot and lighter toward its top, lightest on faces turned to the sky. On the Arctic those faces are snow-white.
+
+To the simulation a rock is still one solid cylinder, its footprint and its top, which blocks movement, sight and fire. The formation stays inside that cylinder and reaches its top. Where it stands on a slope, its foot reaches down into the ground. The gaps a formation shows, under a hoodoo's cap, between a boulder pile's stones or along a split boulder's crack, are still solid rock to the simulation.
 
 ## Lakes, rivers and the sea (confirmed November 26, 2026)
 
