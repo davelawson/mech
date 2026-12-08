@@ -20,8 +20,6 @@ Unimplemented ideas and known issues.
 
 - Routes ignore woods on a clear straight line; consider making route straightening weigh trees so mechs skirt woods when a clearing is close.
 
-- Trees felled by undetected enemies topple visibly and audibly; decide whether to hide them.
-
 - The ground and minimap woodland shade doesn't update as trees fall.
 
 - Add a proper tree crack-and-crash sound (it currently reuses the ground-impact clips).
