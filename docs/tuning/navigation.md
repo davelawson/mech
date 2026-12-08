@@ -1,0 +1,15 @@
+# Navigation
+
+Numerical defaults.
+
+## Natural terrain
+
+Move orders resolve inaccessible destinations to the nearest reachable navigation point in the unit's connected component. A unit held up by an obstacle for 1.5 seconds replans its route from where it stands. Steering checks the first half metre of each heading as well as its look-ahead, so a sliver of steep ground between the look-ahead's samples cannot wedge a mech. Paths detour around rocks, buildings and steep slopes, with terrain speed weighting for detours; direct clear routes remain direct. Waypoints feed the existing acceleration, braking, turning, and occupied-space avoidance. A unit nearing the end of its route while its goal has moved replans to the current goal, so a moving Follow leader cannot strand it short. Both sides seek a reachable clear firing position when a detected attack target is behind terrain, reconsidering at most once per simulated second. A unit whose last route search found no route, or a route ending where it already stands, searches again at most once a second, sooner only for a goal moved more than 22.5 m. A unit already on a route replans it, for a moving goal or after being held up, at most every half second. At most two route searches run in one simulation step; units over the budget keep their current route and search in a later step, so a few stranded or wedged mechs cannot slow the battle. A point's own navigation point is the nearest walkable one it can walk straight to within 4 grid cells (60 m); ground with none is stranded, and has no route. Mechs keep their radius plus 1 m clear of steep footing, and ledges and notches of gentle ground that steep ground encloses away from every navigation point count as steep, so no walk or jump ends where no route can start. A jump never lands on stranded ground. An enemy mech with no route on toward its goal may jump toward it. There is no deliberate cover-seeking AI. Shared detection cannot authorize a shot through solid terrain.
+
+## Calculation reuse
+
+Navigation stores immutable per-edge movement costs alongside the terrain's connectivity graph. A* rents its cost and predecessor buffers per query and returns independent waypoint lists; concurrent queries share no writable search state. Firing-position searches limit candidates to the weapon-range bounding box and reuse a pooled sorting buffer. Equal scores still favor the original row-major node order.
+
+The weapon sidebar evaluates each distinct main/rear target pair's heat volley once per refresh, sharing it across weapon statuses. Preview-only targets retain the existing mount-specific fallback. Results are discarded after that refresh so paused edits, cooldowns, contacts, heat and damage are reflected immediately; previews never consume random draws.
+
+The terrain and heat checks cover stable route/firing choices, concurrent searches, allocation budgets, batched status equivalence and unchanged firing events. Allocation checks warm the buffer pools first and avoid wall-clock timing assertions.

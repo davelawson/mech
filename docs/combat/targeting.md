@@ -1,0 +1,45 @@
+# Targeting
+
+Behavior owner for this topic. Related: [Hit defaults](../tuning/weapons.md) · [Camera/ranges](../ui/camera-ranges.md).
+
+## Automatic targeting
+
+Prefer engageable AI Attack target, then priority target, retained current target and nearest detected enemy reachable by an enabled weapon. Higher-priority availability or invalidity changes the target. Targeting never redirects a Move destination; [torso/rear targeting](#torso-twisting) supplies arc details.
+
+## Sensors and pilot budgets
+
+Current pilot generation/skill budgets are specified in [Generated MechWarriors](../campaign/personnel.md#generated-mechwarriors); they supersede the original fixed three-skill catalog allocations.
+
+`identification radius = 1500 m × (1 + (6 − Sensors) / 4) × (0.5 + (target tonnage − 20) / 160)`; Detailed radius is half. Clamp signature mass to 20–100 t; effective Sensors extends from 2 through Untrained 7 plus stress penalties. Use continuous planar distance, boundaries included. Sensors 6 identifies 20/100 t targets at 750/1,500 m; Sensors 2 at 1,500/3,000 m. Require clear terrain sight and share each side's best active observation; disabled/destroyed observers contribute none but remain observable.
+
+Identified exposes chassis model and physical clues (lost limbs, wrecks, movement); Detailed exposes live armor/rear armor/structure and effective equipment state, including lost bins/locations, but never ammo depletion. Leaving Detailed hides live condition immediately; losing all detection leaves a stationary last-known marker. Shared identification permits in-range shots with the shooter's own sight (or legal indirect fire). Post-battle reports remain fully detailed. Piloting sets knockdown target numbers and stand-up duration.
+
+## Torso twisting
+
+Player and AI mechs share independent leg facing and an upper-body waist angle bounded to ±90°. Waist rotation is measured relative to the legs: Light 90°/s, Medium 75°/s, Heavy 60°/s, Assault 45°/s. Leg turns carry the torso in world space; tracking compensates within the waist speed and angle limits. Moving mechs preserve their route even when their target cannot be reached by forward weapons. Stopped mechs turn their legs toward the target while their torso tracks independently. With no aim target, the torso recenters at its class rate. Pause freezes simulation facing exactly.
+
+Track a detected (enemy AI) Attack target first, then a detected priority target, including outside range, behind cover and under Hold Fire. Otherwise retain the existing ordinary acquisition rules: an enabled usable forward or leg weapon must reach a detected target through clear sight; Attack, priority, retained current target and nearest target establish precedence. Firing alignment is not an acquisition condition, so turning never causes target-selection deadlock. An unreachable main target is retained while the torso clamps; movement orders are not diverted. Lost detection never supplies a live aiming position.
+
+Every weapon fires through a 120° arc, boundaries included. Forward head and torso weapons fire within ±60° of torso facing. Arm weapons use the same arc extended 60° further toward their own arm's side: a right-arm weapon covers 60° left to 120° right of torso facing, a left-arm weapon the mirror. Leg-mounted weapons use ±60° of leg facing, unaffected by torso twist, and the main target. Rear-mounted weapons, found only in torsos, use ±60° directly behind torso facing and select a separate rear target: eligible Attack target, priority, retained rear target, then nearest enemy. Rear eligibility requires detection, own clear sight, range and rear arc. Rear targeting never steers the torso. Individual weapons still require enabled/usable state and readiness. Hold Fire suppresses opportunistic shots; an enemy's Attack permits shots only at its ordered target.
+
+The rear armor arc is 120° centered directly behind torso facing, including its boundaries; all other incoming bearings use front armor. Hit-location probabilities remain unchanged. Head, arms and legs use ordinary armor. Transfers into any torso reevaluate the original incoming bearing against torso facing, including transfers from limbs. Depleted rear armor exposes structure without consuming front armor. All torsos update before shots are captured, and all shots resolve before casualties, retaining simultaneous return fire.
+
+The existing team-colored ground line indicates legs; a longer gold line and tip dot indicate torso direction. Weapon readouts label rear mounts, explain turning or outside-arc restrictions, and identify independently selected rear targets. Existing rear armor paperdolls update live, and damage totals include front plus rear armor loss.
+
+## Smooth accuracy
+
+Accuracy has no whole-number steps for range, minimum range, heat, the shooter's movement or the target's evasiveness: each is a continuous modifier on the [target number](../tuning/weapons.md#weapons-and-hit-rolls), and a fractional target number has its own chance on the bell curve of 2d6. Vegetation, indirect fire, stress, interference and damage keep whole modifiers, and Gunnery whole levels. Other rolls (nerve checks, Piloting checks, critical hits and hit locations) still use whole 2d6.
+
+- **Range.** A weapon has only a minimum and a maximum range. It has no range penalty at its minimum range, or within 50 m without one, and the penalty grows evenly to +4 at maximum range. Lasers (not PPCs) take half of it, up to +2, and LRMs none. No weapon can fire beyond its maximum range.
+
+- **Minimum range.** Inside it the penalty grows evenly, to +3 at no distance.
+
+- **Shooter.** A stationary mech gains a point of accuracy (−1), as soon as it stops, even while turning in place or twisting. A moving one has a penalty that grows evenly from 0 to +1 at its full walk and +2 at its full run. Reversing costs 0 to +2 at its full walk. The walk and run are the mech's own at that moment, after damage, heat and the ground, so a full walk or run always costs the same. Jumping costs a flat +3.
+
+- **Target.** Since December 2, 2026 a target adds its [evasiveness](../evasiveness.md): up to +3 for its average speed over the last 5 seconds and up to +3 for jank, how far it is from where its speed and heading 5 seconds ago predicted, with a jumping target's +1 inside the jank part. It replaced 1 per 30 km/h of instantaneous ground speed, up to +5, plus 1 when jumping.
+
+- **Heat.** See [heat buildup](heat-stress.md#heat-buildup-and-dissipation).
+
+- **Slim chances.** A weapon may fire at any chance above zero.
+
+- **Preferred distance.** A mech's default distance weighs a third of each weapon's maximum range, but no less than its minimum range.

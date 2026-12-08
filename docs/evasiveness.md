@@ -6,7 +6,7 @@ Confirmed and implemented December 2, 2026 (`Scripts/Evasiveness.cs`). It replac
 
 ## Definition and scope
 
-**Evasiveness (EV)** is the part of a shot's [target number](combat-tuning.md#weapons-and-hit-rolls) that comes from the target alone: how hard its recent movement makes it to hit. It is added to every shot at the target, direct or indirect, from any weapon.
+**Evasiveness (EV)** is the part of a shot's [target number](tuning/weapons.md#weapons-and-hit-rolls) that comes from the target alone: how hard its recent movement makes it to hit. It is added to every shot at the target, direct or indirect, from any weapon.
 
 EV does not include:
 
@@ -72,11 +72,11 @@ A manoeuvre's jank lasts until the predictions made after it come due, 5 seconds
 EV = EVS + EVJ
 ```
 
-EV ranges from 0 to 6. It is added unrounded to the target number (`ToHitSource.Evasiveness`, `CombatUnit.Evasiveness`) in place of the old target-movement modifier. Like every other part, it has no rounding before the hit chance; readouts round it to one decimal. EV is part of the shot's penalty for the [ammo economy](combat-design.md#ammo-economy-confirmed-november-18-2026), as target movement is today.
+EV ranges from 0 to 6. It is added unrounded to the target number (`ToHitSource.Evasiveness`, `CombatUnit.Evasiveness`) in place of the old target-movement modifier. Like every other part, it has no rounding before the hit chance; readouts round it to one decimal. EV is part of the shot's penalty for the [ammo economy](combat/weapons.md#ammo-economy), as target movement is today.
 
 ## Display
 
-Each mech still in the fight shows its evasiveness on the battlefield as a row of icons beneath its label's bars: a pale-blue sprinting figure per point of EVS, then an orange zigzag arrow per point of EVJ, each rounded to the nearest whole point (`CombatRules.EvasivenessIcons`), so a mech with less than half a point of either shows none of that kind. Enemies show theirs too, even before their details are known, since their movement is in plain sight. The to-hit tooltip lists EV as one line, *Evasiveness*. See [HUD upgrades](combat-design.md#hud-upgrades-confirmed-december-1-2026).
+Each mech still in the fight shows its evasiveness on the battlefield as a row of icons beneath its label's bars: a pale-blue sprinting figure per point of EVS, then an orange zigzag arrow per point of EVJ, each rounded to the nearest whole point (`CombatRules.EvasivenessIcons`), so a mech with less than half a point of either shows none of that kind. Enemies show theirs too, even before their details are known, since their movement is in plain sight. The to-hit tooltip lists EV as one line, *Evasiveness*. See [HUD upgrades](ui/tactical-hud.md#hud-upgrades).
 
 ## Special cases
 

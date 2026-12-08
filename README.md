@@ -30,7 +30,7 @@ Co-op games connect directly to the leader's computer on UDP port 24525 (changea
 
 ## Controls
 
-Behavior behind each input is specified in [docs/design.md](docs/design.md) (strategy screens) and [docs/combat-design.md](docs/combat-design.md) with [docs/combat-tuning.md](docs/combat-tuning.md) (tactical combat).
+Behavior behind each input is specified in the matching rules, UI and tuning topics in the [documentation index](docs/README.md).
 
 | Input | Action |
 | --- | --- |
@@ -192,7 +192,7 @@ The Compatibility renderer supports the 2D command screens and the procedural 3D
 
 ### Creating a release
 
-A release puts the Windows and Linux archives on [GitHub Releases](https://github.com/davelawson/mech/releases), where the game's [Update](docs/design.md#updates-confirmed-december-1-2026) finds them. It needs `gh` (logged in), `openssl`, `zip` and `sha256sum`. AI assistants publish only when asked.
+A release puts the Windows and Linux archives on [GitHub Releases](https://github.com/davelawson/mech/releases), where the game's [Update](docs/ui/strategy-shell.md#updates) finds them. It needs `gh` (logged in), `openssl`, `zip` and `sha256sum`. AI assistants publish only when asked.
 
 For each release, on `main`:
 
@@ -235,7 +235,7 @@ The native acceptance loop is: launch without a separately installed .NET runtim
 
 ## Voice clips
 
-Offline Python tools render shipped Ogg voice clips; [audio: voice tools](docs/audio.md#voice-tools) owns dependencies, generation settings, cache/manifest behavior and clip registration.
+Offline Python tools render shipped Ogg voice clips; [audio: voice tools](docs/assets/voice-tools.md#voice-tools) owns dependencies, generation settings, cache/manifest behavior and clip registration.
 
 ```sh
 cd scripts/voice
@@ -251,15 +251,8 @@ Requires an NVIDIA GPU, [uv](https://docs.astral.sh/uv/), `ffmpeg` with `rubberb
 
 ## Structure and design
 
-`Scenes/` contains the command shell, office, and map scenes. `Scripts/` contains their C# behavior, native menus/dialogs, shared Control styling, map geometry, the scene-independent campaign model with atomic manual saves, the isolated combat model plus procedural battlefield/UI, and the co-op session, protocol and ENet transport. `Assets/` holds only active runtime artwork, prepared models, their required textures and import settings. Model preparation reads external MW5 source exports directly; see [mech models](docs/mech-models.md). `Tests/` contains the native acceptance scene and campaign/combat checks; `Tests.Unit/` holds the engine-free model checks. There is no browser application or Node.js dependency.
+`Scenes/` contains the command shell, office and map. `Scripts/` holds C# campaign/combat models, UI and ENet co-op. `Assets/` contains active runtime artwork, prepared models and required textures/import settings; preparation reads external MW5 exports. `Tests/` contains acceptance/model checks, and `Tests.Unit/` runs the engine-free suites. There is no browser application or Node.js runtime dependency.
 
-- [Confirmed design](docs/design.md)
-- [Tactical combat design](docs/combat-design.md) and [implementation defaults](docs/combat-tuning.md)
-- [Mech models and condition display](docs/mech-models.md)
-- [Domain glossary](CONTEXT.md)
-- [Strategy and combat boundary](docs/adr/0001-strategy-and-combat-boundary.md) and [continuous combat timing](docs/adr/0002-continuous-combat-timing.md), and [cooperative multiplayer](docs/adr/0003-cooperative-multiplayer.md)
-- [Artwork sources, image-edit prompts, and measured display regions](docs/artwork.md)
-- [Sound cues, music and CC0 audio sources](docs/audio.md)
-- [Classic stock unit data, source revision and attribution](Data/README.md)
+Start with the [task-to-document index](docs/README.md) for the relevant rules, UI, tuning, asset recipes and test coverage. Consult the [domain glossary](CONTEXT.md) for terms and [stock-data provenance](Data/README.md) for source revisions and attribution.
 
-Godot Engine is distributed under the [MIT license](https://godotengine.org/license/). The third-party BattleTech map retains its original rights and attribution.
+Godot Engine is distributed under the [MIT license](https://godotengine.org/license/). Third-party BattleTech assets retain their recorded rights and attribution.

@@ -1,0 +1,19 @@
+name: Documentation context
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /*
+            !/Assets/
+            !/generated/
+          sparse-checkout-cone-mode: false
+      - run: python3 docs/tools/check-context.py

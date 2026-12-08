@@ -1,6 +1,6 @@
 # Contract negotiation
 
-**Status:** confirmed December 1, 2026. How the phone presents it is in [Mission offers](design.md#mission-offers). The numbers live in `NegotiationTuning`.
+**Status:** confirmed December 1, 2026. How the phone presents it is in [Mission offers](campaign/missions.md#mission-offers). The numbers live in `NegotiationTuning`.
 
 This document defines the rules of contract negotiation: what can be negotiated, how the employer answers, and how a negotiation ends. It leaves out implementation and presentation, except for what the player is allowed to know. Any change to the negotiation rules is recorded here.
 
@@ -31,7 +31,7 @@ A changed payment or insurance limit must be a multiple of 10,000 C-bills. Offer
 
 The location, opposition, deadline, contract kind, employer and opponent are fixed.
 
-Salvage picks have no upper bound. A battle can leave fewer items on the field than the contract allows, and the picks left over go unused. The existing rule for taking up to 6 picks over the allotment, at a reputation cost (see [Salvage and insurance](design.md#salvage-and-insurance-confirmed-november-17-2026)), applies on top of the negotiated allotment.
+Salvage picks have no upper bound. A battle can leave fewer items on the field than the contract allows, and the picks left over go unused. The existing rule for taking up to 6 picks over the allotment, at a reputation cost (see [Salvage and insurance](campaign/settlement.md#salvage-and-insurance)), applies on top of the negotiated allotment.
 
 ### Value of a set of terms
 
