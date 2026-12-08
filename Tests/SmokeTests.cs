@@ -405,15 +405,48 @@ public partial class SmokeTests : Node
         {
             _app.Missions.MissionButtons[i].EmitSignal(BaseButton.SignalName.Pressed);
             var offer = board.Available[i]; var terms = _app.Missions.TermsText;
-            Check(_app.Missions.MissionName.Text == offer.Name && !terms.Contains($"{offer.OppositionTonnage} t")
-                && offer.Opposition.All(item => !terms.Contains(DraftCatalog.Mech(item.MechId).DisplayName) && !terms.Contains($"{item.Rank}")),
+            var visibleText = string.Join("\n", _app.Missions.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => label.IsVisibleInTree()).Select(label => label.Text));
+            Check(_app.Missions.MissionName.Text == offer.Name && !terms.Contains($"{offer.OppositionTonnage} t") && !visibleText.Contains($"{offer.OppositionTonnage} t")
+                && offer.Opposition.All(item => !terms.Contains(DraftCatalog.Mech(item.MechId).DisplayName) && !terms.Contains($"{item.Rank}")
+                    && !visibleText.Contains(DraftCatalog.Mech(item.MechId).DisplayName) && !visibleText.Contains($"{item.Rank}")),
                 $"the offer does not tell the mechs, pilot ranks or tonnage to be faced:\n{terms}");
         }
         _app.Missions.MissionButtons[0].EmitSignal(BaseButton.SignalName.Pressed);
         Check(_app.Missions.ReputationLabels.Select(label => label.Text).SequenceEqual(Factions.All.Select(faction => $"{faction.Name} · Neutral 0")),
             "the phone lists a neutral standing with each faction");
+        Check(Factions.All.All(faction => Ui.LoadTexture(MissionsPanel.EmblemPath(faction.Faction)) is not null)
+            && Ui.LoadTexture(MissionsPanel.EmblemPath(Party.Pirates)) is not null
+            && Ui.LoadTexture(MissionsPanel.EmblemPath(new Party(PartyKind.LocalForces, null, "Galatea Planetary Guard"))) is not null,
+            "every tracked faction, pirate and local-force emblem loads");
+        var cards = _app.Missions.MissionButtons.OfType<MissionsPanel.MissionOfferCard>().ToArray();
         Check(_app.Missions.TermsText.StartsWith($"EMPLOYER  {oldest.Employer.Name}") && _app.Missions.TermsText.Contains($"\nOPPONENT  {oldest.Opponent.Name}")
-            && _app.Missions.MissionButtons.All(button => button.Text.Contains(" vs. ")), "offers show the employer and opponent");
+            && cards.Length == MissionTuning.BoardSize && cards.All(card => card.SidesText.Contains(" vs. ") && card.MetaText.Length > 0),
+            "offers show the employer, opponent and summary telemetry");
+        // Filter and sort controls organize the dispatch feed without altering the underlying board.
+        var filterKind = oldest.Kind;
+        await Click(_app.Missions.FilterButton(filterKind));
+        var expectedFiltered = board.Available.Where(item => item.Kind == filterKind).Select(item => item.Id).ToArray();
+        Check(_app.Missions.MissionButtons.OfType<MissionsPanel.MissionOfferCard>().Select(card => card.OfferId).SequenceEqual(expectedFiltered),
+            "contract kind filter narrows the dispatch list to matching offers");
+        await Click(_app.Missions.FilterButton(null));
+        Check(_app.Missions.MissionButtons.Count == MissionTuning.BoardSize, "All filter restores every offer on the board");
+        _app.Missions.SelectSort(MissionSort.Payment);
+        var byPay = board.Available.OrderByDescending(item => item.Payment).Select(item => item.Id).ToArray();
+        Check(_app.Missions.MissionButtons.OfType<MissionsPanel.MissionOfferCard>().Select(card => card.OfferId).SequenceEqual(byPay),
+            "payment sort orders offers from highest to lowest payment");
+        _app.Missions.SelectSort(MissionSort.Posted);
+        // Interactive sector radar selects an offer when its system pin is clicked.
+        var radarTarget = board.Available.FirstOrDefault(item => item.SystemId != oldest.SystemId);
+        if (radarTarget is not null && _app.Missions.Radar.PinGlobalPosition(radarTarget.Id) is { } pin)
+        {
+            MouseMotion(pin, Vector2.Zero);
+            MouseButton(pin, Godot.MouseButton.Left, true);
+            MouseButton(pin, Godot.MouseButton.Left, false);
+            await Frames();
+            var picked = board.Find(_app.Missions.ViewedButton is MissionsPanel.MissionOfferCard pickedCard ? pickedCard.OfferId : "");
+            Check(picked is not null && picked.SystemId == radarTarget.SystemId, "clicking a sector radar pin selects an offer at that system");
+            _app.Missions.MissionButtons[0].EmitSignal(BaseButton.SignalName.Pressed);
+        }
         Check(_app.Missions.GetGlobalRect().Encloses(_app.Missions.NegotiateButton.GetGlobalRect()), "first-open mission action stays inside the window");
         await Click(office.SafeButton);
         Check(!_app.Dialog.Visible && _app.Missions.Visible, "mission overlay blocks office clicks and does not dismiss on backdrop click");
@@ -454,7 +487,7 @@ public partial class SmokeTests : Node
         Check(_app.State.Missions.Current?.Id == oldest.Id && !office.PhoneFlashing, "manual load restores current mission and seen state");
         await Click(office.PhoneButton);
         var other = _app.State.Missions.Available[1];
-        await Click(_app.Missions.MissionButtons.First(button => button.TooltipText.StartsWith($"Posted {_app.State.DateText}\n") && button.Text.StartsWith(other.Name + "\n")));
+        await Click(_app.Missions.MissionButtons.OfType<MissionsPanel.MissionOfferCard>().First(card => card.TooltipText.StartsWith($"Posted {_app.State.DateText}\n") && card.OfferTitle == other.Name));
         Check(_app.Missions.MissionName.Text == other.Name && _app.Missions.NegotiateButton.Visible && _app.Missions.NegotiateButton.Disabled
             && !_app.Missions.AbandonButton.Visible && _app.State.Missions.Current?.Id == oldest.Id, "other offers can be perused without replacing current mission");
         await Capture("missions-other-offer");

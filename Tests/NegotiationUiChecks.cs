@@ -90,7 +90,7 @@ public partial class SmokeTests
         // Holding a contract, no offer can be negotiated.
         await Click(office.PhoneButton);
         var other = board.Available.First(item => !board.WalkedAway(item.Id));
-        missions.MissionButtons.First(button => button.Text.StartsWith(other.Name + "\n")).EmitSignal(BaseButton.SignalName.Pressed);
+        missions.MissionButtons.OfType<MissionsPanel.MissionOfferCard>().First(card => card.OfferId == other.Id).EmitSignal(BaseButton.SignalName.Pressed);
         Check(missions.NegotiateButton.Disabled, "no negotiating while a mission is held");
         await Click(missions.CloseButton);
 

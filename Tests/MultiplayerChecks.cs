@@ -297,9 +297,11 @@ public partial class SmokeTests
         await Exchange(() => _app.State.Missions.Find(oldest.Id) is null, "the leader's day reaches the joined player", host);
         await Frames();
         Check(!_app.Dialog.Visible && _app.Missions.MissionName.Text == viewed.Name
-            && _app.Missions.MissionButtons.Select(button => button.Text).SequenceEqual(board.Available.Select(item => $"{item.Name}\n{item.Employer.ShortName} vs. {item.Opponent.ShortName}")),
+            && _app.Missions.MissionButtons.OfType<MissionsPanel.MissionOfferCard>().Select(card => (card.OfferTitle, card.SidesText))
+                .SequenceEqual(board.Available.Select(item => (item.Name, $"{item.Employer.ShortName} vs. {item.Opponent.ShortName}"))),
             "another offer leaving the board redraws the joined player's list without a notice");
-        Check(_app.Missions.MissionButtons.Count(button => button.ButtonPressed) == 1 && _app.Missions.ViewedButton!.Text.StartsWith(viewed.Name + "\n"),
+        Check(_app.Missions.MissionButtons.Count(button => button.ButtonPressed) == 1
+            && _app.Missions.ViewedButton is MissionsPanel.MissionOfferCard viewedCard && viewedCard.OfferId == viewed.Id,
             "the offer being read stays selected");
         while (board.Find(viewed.Id) is not null) host.Campaign.AdvanceOneDay();
         host.MarkDirty();

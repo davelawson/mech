@@ -140,3 +140,19 @@ Final prompt:
 ```text
 Use case: precise-object-edit. Asset type: painted point-and-click game office backdrop. Input image 1 is the edit target. Add ONE compact old industrial olive-green corded desk telephone with a clearly visible small dark amber notification lamp on its front face, resting on the rear edge of the desk just to the right of the captain chair and left of the existing lamp, approximately x=1110..1285, y=545..655 in this 1672x940 source. Handset resting on cradle, coiled cord, recognizable physical telephone; lamp unlit so the game can animate it. Match the existing painted retro-futurist industrial style, worn metal, warm amber lighting and perspective. Preserve the exact image dimensions 1672x940 and all existing scene geometry and objects, especially the rolodex at x695..819 y552..656, map frame and blank opening, calendar and post-it, safe and its blank screen, filing cabinet, porthole repair bay, chair, CRT, papers, and desk. Change only the small region needed for this phone; no new lettering, no other props, no people, no red launch button, no UI, no watermark.
 ```
+
+## Faction emblems
+
+`Assets/Factions/{davion,kurita,liao,marik,steiner,comstar,pirates,local-forces}.png` are 256 × 256 transparent RGBA PNG emblems displayed in the mission offers panel (`MissionsPanel`) for the five Great Houses, ComStar, pirates and local forces.
+
+- **Sources (retrieved December 8, 2026 from Sarna.net):**
+  - `davion.png`: `File:Federated_Suns_Logo.png`
+  - `kurita.png`: `File:Draccombine.gif`
+  - `liao.png`: `File:Capellan_Confederation_logo.png`
+  - `marik.png`: `File:Free_Worlds_League_logo.png`
+  - `steiner.png`: `File:House_Steiner_Logo.jpg`
+  - `comstar.png`: `File:WOT_Comstar_icon_COLOR_clear.png`
+  - `pirates.png`: `File:Tortugan_Phalanx_logo.png`
+  - `local-forces.png`: `File:Periphery_March_Militia_-Brigade_logo.png`
+- Each source image was trimmed of empty alpha padding and downscaled cleanly with Lanczos resampling into a 256 × 256 transparent square with lossless Godot import and mipmaps.
+- Third-party BattleTech faction artwork retains its original rights; this project does not assert ownership or a new license over it.
