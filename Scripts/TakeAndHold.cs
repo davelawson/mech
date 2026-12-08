@@ -28,14 +28,16 @@ public static partial class CombatRules
 public sealed record TakeAndHoldLayout(ArenaEdge DropEdge, Vector2 Objective, int Buildings)
 {
     /// <summary>Lays out a Take and Hold and generates its terrain, so every co-op player's replica rebuilds the same battlefield.</summary>
-    public static (TakeAndHoldLayout Layout, BattlefieldTerrain Terrain) Create(int terrainSeed, Biome biome)
+    public static (TakeAndHoldLayout Layout, BattlefieldTerrain Terrain) Create(int terrainSeed, Biome biome) => Create(terrainSeed, biome, null);
+
+    internal static (TakeAndHoldLayout Layout, BattlefieldTerrain Terrain) Create(int terrainSeed, Biome biome, BattlefieldTerrain? terrainOverride)
     {
         var random = new Random(terrainSeed ^ 0x4B1D7A3);
         var edge = DropZone.StandardEdge(terrainSeed);
         var buildings = CombatRules.MinObjectiveBuildings + random.Next(CombatRules.MaxObjectiveBuildings - CombatRules.MinObjectiveBuildings + 1);
         var center = Vector2.FromAngle(random.NextSingle() * Mathf.Tau) * (CombatRules.ObjectiveOffset * MathF.Sqrt(random.NextSingle()));
         center = new(MathF.Round(center.X), MathF.Round(center.Y));
-        var terrain = BattlefieldTerrain.Generate(terrainSeed, biome, dropEdge: edge, objective: new(center, buildings));
+        var terrain = terrainOverride ?? BattlefieldTerrain.Generate(terrainSeed, biome, dropEdge: edge, objective: new(center, buildings));
         return (new(edge, center, buildings), terrain);
     }
 }
@@ -96,11 +98,11 @@ public sealed partial class CombatSimulation
     public IReadOnlyList<PatrolEvent> ObjectiveEvents => Patrol?.Events ?? TakeAndHold?.Events ?? (IReadOnlyList<PatrolEvent>)[];
 
     private static CombatSimulation DeployTakeAndHold(IReadOnlyList<DeployedMech> friendly, IReadOnlyList<DeployedMech> enemy, int seed, int terrainSeed,
-        Biome biome, bool dropPhase)
+        Biome biome, bool dropPhase, BattlefieldTerrain? terrainOverride = null)
     {
         if (enemy.Any(mech => mech.Wave is not { } wave || wave < 0) || !enemy.Any(mech => mech.Wave == 0))
             throw new ArgumentException("A Take and Hold's opposition must be a garrison and its waves.");
-        var (layout, terrain) = TakeAndHoldLayout.Create(terrainSeed, biome);
+        var (layout, terrain) = TakeAndHoldLayout.Create(terrainSeed, biome, terrainOverride);
         var drop = DropZone.Standard(layout.DropEdge);
         var component = terrain.Component(drop.Anchor);
         var random = new Random(terrainSeed ^ 0x6C8E9CF5);

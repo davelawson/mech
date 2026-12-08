@@ -137,7 +137,7 @@ internal static class CatalogChecks
         ReadOnly(TestPilots.Warriors, "warrior catalog"); ReadOnly(DraftCatalog.PoolNames, "pool labels");
         var roster = ForceRoster.Create("Shared definitions", [stock, stock], TestPilots.Warriors.Take(2));
         for (var i = 0; i < 2; i++) roster.Assign(roster.Mechs[i].Id, roster.Warriors[i].Id);
-        var sim = CombatSimulation.Deploy(roster, roster.Mechs.Select(m => m.Id), seed: 41, terrainSeed: 41);
+        var sim = CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(m => m.Id), BattlefieldTerrain.Flat, seed: 41);
         var changed = stock with { Weapons = stock.Weapons.SetItem(0, originalWeapon with
             { DamageProfile = originalWeapon.DamageProfile with { PerProjectile = 999 } }) };
         sim.Units[0].ApplyDamage(MechLocation.LeftArm, 10000);
@@ -183,7 +183,10 @@ internal static class CatalogChecks
     }
     private static void CheckValidation(Action<bool, string> check)
     {
-        var json = CatalogJson();
+        var template = JsonNode.Parse(CatalogJson())!;
+        var mechs = template["Mechs"]!.AsArray();
+        while (mechs.Count > 2) mechs.RemoveAt(mechs.Count - 1);
+        var json = template.ToJsonString();
         void Reject(string label, Action<JsonNode> change, string diagnostic)
         {
             var node = JsonNode.Parse(json)!; change(node); var rejected = false;

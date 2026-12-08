@@ -136,7 +136,7 @@ public partial class SmokeTests
             tactical.TerrainSeedInput.Text = "183";
             tactical.TerrainSeedInput.EmitSignal(LineEdit.SignalName.TextChanged, "183");
             tactical.ChooseBiome(Biome.Valley);
-            tactical.LaunchButton.EmitSignal(BaseButton.SignalName.Pressed); await Land(tactical);
+            tactical.Begin(CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat)); await Frames();
             var sim = tactical.Simulation!;
             var friendly = sim.Units.Single(unit => unit.Side == CombatSide.Friendly);
             var enemy = sim.Units.Single(unit => unit.Side == CombatSide.Enemy);
@@ -159,7 +159,7 @@ public partial class SmokeTests
             {
                 enemy.Position = PositionAt(distance);
                 sim.RefreshDetection();
-                await Delay(.15);
+                tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             }
             string[] VisibleText() => tactical.FindChildren("*", "Label", true, false).OfType<Label>()
                 .Where(label => label.IsVisibleInTree()).Select(label => label.Text).ToArray();

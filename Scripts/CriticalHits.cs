@@ -225,19 +225,23 @@ public sealed partial class CombatSimulation
         return log;
     }
 
+    internal Func<int>? CriticalRollOverride { get; set; }
+    internal Func<bool>? AmmoExplosionOverride { get; set; }
+    internal Func<int, int>? CriticalSlotOverride { get; set; }
+
     private void RollCriticals(CombatUnit target, MechLocation location, List<CombatCritical> log)
     {
-        var count = CombatRules.CriticalHits(_criticalRandom.Next(1, 7) + _criticalRandom.Next(1, 7));
+        var count = CombatRules.CriticalHits(CriticalRollOverride?.Invoke() ?? (_criticalRandom.Next(1, 7) + _criticalRandom.Next(1, 7)));
         for (var i = 0; i < count && target.Intact(location); i++)
         {
             // Rerolling a slot already struck until a fresh one comes up is an even draw among the fresh slots.
             var slots = target.UnstruckSlots(location);
             if (slots.Count == 0) return;
-            var (slot, block) = slots[_criticalRandom.Next(slots.Count)];
+            var (slot, block) = slots[CriticalSlotOverride?.Invoke(slots.Count) ?? _criticalRandom.Next(slots.Count)];
             target.StrikeSlot(location, slot);
             if (block.ItemId is not { } id || target.CriticalHit(location, id, out var shots) is not { } text) continue;
             log.Add(new(location, id, text, Destroyed: target.ItemHits(id) >= Repairs.Levels(target.Spec, id)));
-            if (shots <= 0 || _criticalRandom.NextDouble() >= CombatRules.AmmoExplosionChance) continue;
+            if (shots <= 0 || !(AmmoExplosionOverride?.Invoke() ?? (_criticalRandom.NextDouble() < CombatRules.AmmoExplosionChance))) continue;
             var kind = target.Spec.Ammo.Single(item => item.Id == id).AmmoKind;
             var damage = CombatRules.AmmoExplosionDamage(kind, shots);
             target.Injuries++; target.InjuryCauses.Add(InjuryCause.AmmoExplosion);

@@ -114,23 +114,25 @@ internal static partial class CombatChecks
         var logs = Enumerable.Range(0, 20).SelectMany(_ => sim.DamageWithCriticals(unit, MechLocation.LeftArm, 1)).ToArray();
         check(logs.Length == 0 && unit.Intact(MechLocation.LeftArm), "once every slot is struck, rolls find nothing more to hit");
 
-        // Rolls happen only when structure is damaged, at about the 2d6 rate.
-        var rolled = 0; var any = 0;
-        for (var seed = 0; seed < 400; seed++)
+        // Every 2d6 total is checked directly; armor damage must never consume a critical roll.
+        for (var roll = 2; roll <= 12; roll++)
         {
-            var trial = Battle(1, "griffin", seed); var target = Friendly(trial);
-            if (trial.DamageWithCriticals(target, MechLocation.CenterTorso, 10).Count > 0) any++;
+            var trial = Battle(1, "griffin"); var target = Friendly(trial); var called = false;
+            trial.CriticalRollOverride = () => { called = true; return roll; }; trial.CriticalSlotOverride = _ => 0;
+            check(trial.DamageWithCriticals(target, MechLocation.CenterTorso, 10).Count == 0 && !called,
+                "armor-only damage never rolls for critical hits");
             target.Locations[MechLocation.CenterTorso].Armor = 0;
-            if (trial.DamageWithCriticals(target, MechLocation.CenterTorso, 1).Count > 0) rolled++;
+            var available = target.UnstruckSlots(MechLocation.CenterTorso).Count;
+            trial.DamageWithCriticals(target, MechLocation.CenterTorso, 1);
+            check(called && available - target.UnstruckSlots(MechLocation.CenterTorso).Count == CombatRules.CriticalHits(roll),
+                $"structure damage rolls {CombatRules.CriticalHits(roll)} critical slots for {roll}");
         }
-        check(any == 0, "armor-only damage never rolls for critical hits");
-        check(rolled is > 190 and < 275, $"structure damage finds a critical hit, at the 21-in-36 rate of a full location ({rolled} of 400)");
 
         // Ammunition explosions: half the time, straight into structure, injuring the MechWarrior.
         var exploded = 0; var held = 0;
-        for (var seed = 0; seed < 300 && (exploded == 0 || held == 0); seed++)
+        foreach (var explode in new[] { false, true })
         {
-            var trial = Battle(1, "griffin", seed); var target = Friendly(trial);
+            var trial = Battle(1, "griffin"); trial.CriticalRollOverride = () => 7; trial.AmmoExplosionOverride = () => explode; var target = Friendly(trial);
             var store = target.Spec.Ammo.First();
             foreach (var (slot, block) in target.UnstruckSlots(store.Location)) if (block.ItemId != store.Id) target.StrikeSlot(store.Location, slot);
             target.Locations[store.Location].Armor = 0;
@@ -187,7 +189,10 @@ internal static partial class CombatChecks
 
         // A fought battle produces critical hits through its shots.
         var fight = Battle(1, "griffin", 7); Arrange(fight, 300); fight.EnemyAiEnabled = true; fight.Paused = false;
-        for (var step = 0; step < 6000 && fight.Outcome == CombatOutcome.Ongoing; step++) fight.Advance(CombatRules.StepSeconds);
+        fight.HitRollOverride = () => 0; fight.HitLocationOverride = () => MechLocation.CenterTorso;
+        fight.CriticalRollOverride = () => 12;
+        foreach (var target in fight.Units) target.Locations[MechLocation.CenterTorso].Armor = 0;
+        fight.Advance(2);
         check(fight.History.Any(item => item.Shot.Criticals.Count > 0), "shots that reach structure cause critical hits in a fought battle");
         check(fight.History.SelectMany(item => item.Shot.Criticals).All(critical => critical.Destroyed
                 == (critical.Explosion == 0 && (critical.Text.EndsWith(" destroyed") || critical.Text.EndsWith(" critically damaged")))),

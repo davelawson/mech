@@ -245,14 +245,20 @@ run_tests() {
   [[ $# -eq 0 ]] && filters=''
   if [[ $# -eq 0 || -n "$filters" ]]; then jobs+=(unit); fi
   for group in $slow_groups; do
-    for named in "${godot[@]}"; do [[ "$named" == "$group" ]] && jobs+=("$group"); done
+    for named in "${godot[@]}"; do
+      if [[ "$named" == "$group" ]]; then
+        # Keep capture's composite group and order; headless jobs cover each check exactly once in parallel.
+        if [[ "$group" == combat-ui ]]; then jobs+=(combat-core combat-missions combat-layout shot-effects shoulder-view rocks)
+        else jobs+=("$group"); fi
+      fi
+    done
   done
   for group in "${godot[@]}"; do [[ " $slow_groups " == *" $group "* ]] || jobs+=("$group"); done
   rm -rf TestResults/test-logs; mkdir -p TestResults/test-logs
   if [[ " ${jobs[*]} " == *' unit '* ]]; then dotnet build Tests.Unit --nologo -v q >TestResults/test-logs/unit-build.log 2>&1 \
     || { cat TestResults/test-logs/unit-build.log; return 1; }; fi
   local start=$SECONDS status=0
-  printf '%s\n' "${jobs[@]}" | MECH_UNIT_FILTERS="$filters" GODOT_BIN="$engine" xargs -P "${MECH_TEST_JOBS:-4}" -n 1 "$PWD/scripts/mech" _job || status=$?
+  printf '%s\n' "${jobs[@]}" | MECH_UNIT_FILTERS="$filters" GODOT_BIN="$engine" xargs -P "${MECH_TEST_JOBS:-8}" -n 1 "$PWD/scripts/mech" _job || status=$?
   if [[ $status -eq 0 ]]; then echo "PASS: ${jobs[*]} in $((SECONDS - start))s"; else echo "FAIL: logs in TestResults/test-logs/"; return 1; fi
 }
 

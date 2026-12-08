@@ -53,7 +53,9 @@ public sealed record PatrolLayout(ArenaEdge StartEdge, ArenaEdge ExtractionEdge,
 
     /// <summary>Lays out a patrol and generates its terrain. Everything follows from the terrain seed, so every co-op player's
     /// replica rebuilds the same battlefield.</summary>
-    public static (PatrolLayout Layout, BattlefieldTerrain Terrain) Create(int terrainSeed, Biome biome, int locations, int friendlyCount)
+    public static (PatrolLayout Layout, BattlefieldTerrain Terrain) Create(int terrainSeed, Biome biome, int locations, int friendlyCount) => Create(terrainSeed, biome, locations, friendlyCount, null);
+
+    internal static (PatrolLayout Layout, BattlefieldTerrain Terrain) Create(int terrainSeed, Biome biome, int locations, int friendlyCount, BattlefieldTerrain? terrainOverride)
     {
         if (locations is < MissionTuning.MinPatrolLocations or > MissionTuning.MaxPatrolLocations) throw new ArgumentOutOfRangeException(nameof(locations));
         var random = new Random(terrainSeed ^ 0x2F6A3C1);
@@ -95,7 +97,7 @@ public sealed record PatrolLayout(ArenaEdge StartEdge, ArenaEdge ExtractionEdge,
         var clearings = starts.Append(start).Select(point => new BattlefieldTerrain.Clearing(point, CombatRules.PatrolClearing))
             .Concat(points.Select(point => new BattlefieldTerrain.Clearing(point, CombatRules.PatrolClearing)))
             .Append(new BattlefieldTerrain.Clearing(extraction, CombatRules.ExtractionClearing)).ToArray();
-        var terrain = BattlefieldTerrain.Generate(terrainSeed, biome, clearings, startEdge);
+        var terrain = terrainOverride ?? BattlefieldTerrain.Generate(terrainSeed, biome, clearings, startEdge);
         var ordered = ShortestOrder(terrain, start, points, extraction).Append(extraction).ToArray();
         var posts = Enumerable.Range(0, ordered.Length - 1).Select(group =>
         {
@@ -186,9 +188,9 @@ public sealed partial class CombatSimulation
     public bool Passive(CombatUnit unit) => Patrol is not null && unit.Group is { } group && Patrol.Groups[group].Passive;
 
     private static CombatSimulation DeployPatrol(IReadOnlyList<DeployedMech> friendly, IReadOnlyList<DeployedMech> enemy, int seed, int terrainSeed,
-        Biome biome, int locations, bool dropPhase)
+        Biome biome, int locations, bool dropPhase, BattlefieldTerrain? terrainOverride = null)
     {
-        var (layout, terrain) = PatrolLayout.Create(terrainSeed, biome, locations, friendly.Count);
+        var (layout, terrain) = PatrolLayout.Create(terrainSeed, biome, locations, friendly.Count, terrainOverride);
         var random = new Random(terrainSeed ^ 0x51ED270B);
         var inward = PatrolLayout.Inward(layout.StartEdge);
         var units = friendly.Select((mech, i) => new CombatUnit(mech.Id, mech.Spec, mech.Pilot, CombatSide.Friendly, mech.Locations, mech.Equipment,

@@ -17,11 +17,11 @@ public partial class SmokeTests
             tactical.Open(roster, roster.Mechs[0].Id);
             tactical.MirrorMatchButton.EmitSignal(BaseButton.SignalName.Pressed);
             foreach (var choice in tactical.ForceChoices) choice.ButtonPressed = true;
-            tactical.LaunchButton.EmitSignal(BaseButton.SignalName.Pressed); await Land(tactical);
+            tactical.Begin(CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat)); await Frames();
             var sim = tactical.Simulation!; sim.Paused = true; sim.NerveChecksEnabled = false;
             foreach (var unit in sim.Units) unit.Firing = FiringMode.HoldFire;
             var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
-            await Delay(.15);
+            tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             var cards = tactical.UnitButtons;
             Check(cards.Select((card, i) => card.Text == $"{friends[i].Warrior.Callsign} · {friends[i].Spec.Chassis}").All(item => item)
                 && cards[0].Text.EndsWith(" · Locust"), "each card reads callsign · chassis on one line: " + string.Join(" | ", cards.Select(card => card.Text)));
@@ -47,13 +47,13 @@ public partial class SmokeTests
                 && tactical.UnitReadouts[0].Text.StartsWith("Hold position\nHold fire\nHeat 0 · 100%"), $"each card shows its hotkey, order, target and condition: {tactical.UnitReadouts[0].Text}");
             Check(cards.Select((card, i) => card.GetGlobalRect().Encloses(tactical.UnitReadouts[i].GetGlobalRect()) && tactical.UnitReadouts[i].GetGlobalRect().Position.X >= tactical.UnitDolls[i].GetGlobalRect().End.X).All(item => item),
                 "the readouts sit beside the doll, inside the card");
-            sim.Move([friends[0].Id], friends[0].Position + new Vector2(0, -400)); sim.QueueMove([friends[0].Id], friends[0].Position); await Delay(.15);
+            sim.Move([friends[0].Id], friends[0].Position + new Vector2(0, -400)); sim.QueueMove([friends[0].Id], friends[0].Position); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             Check(tactical.UnitReadouts[0].Text.StartsWith("Move\n") && tactical.UnitReadouts[0].Text.Contains("+1 queued"), $"a moving mech's card says how far, and what waits: {tactical.UnitReadouts[0].Text}");
             sim.Hold([friends[0].Id]);
             Check(tactical.UnitStatusIcons.All(icon => !icon.Visible), "an active mech on its feet shows no status glyph");
             await Capture("combat-unit-cards");
 
-            friends[0].AddHeat(65); friends[1].Prone = true; friends[1].StandUpRemaining = 5; friends[2].Fleeing = true; await Delay(.15);
+            friends[0].AddHeat(65); friends[1].Prone = true; friends[1].StandUpRemaining = 5; friends[2].Fleeing = true; tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             void CheckIcon(int i, string name)
             {
                 var icon = tactical.UnitStatusIcons[i]; var status = CombatPaperdoll.StatusIcon(friends[i]);
@@ -66,7 +66,7 @@ public partial class SmokeTests
             CheckIcon(0, "shutdown"); CheckIcon(1, "prone"); CheckIcon(2, "fleeing");
             Check(cards[0].TooltipText.Contains("Shutdown") && cards[1].TooltipText.Contains("Prone · stands in") && cards[2].TooltipText.Contains("Fleeing"),
                 "the card tooltip keeps the full status text");
-            friends[1].ApplyDamage(MechLocation.CenterTorso, 1000); friends[2].Surrendered = true; await Delay(.15);
+            friends[1].ApplyDamage(MechLocation.CenterTorso, 1000); friends[2].Surrendered = true; tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             CheckIcon(1, "destroyed"); CheckIcon(2, "surrendered");
             Check(new[] { "shutdown", "prone", "fleeing", "disabled", "destroyed", "surrendered", "fled", "extracted" }
                 .All(name => ResourceLoader.Exists($"res://Assets/Icons/status-{name}.svg")), "every status has its own glyph");

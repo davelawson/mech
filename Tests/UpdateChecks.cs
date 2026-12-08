@@ -131,16 +131,16 @@ internal static class UpdateChecks
         }
         using (var box = new Sandbox(platform))
         {
-            var archive = UpdateServer.GameArchive(platform, "new");
+            var archive = UpdateServer.GameArchive(platform, "new", 400_000);
             var manifest = server.Publish("0.01.05", archive, platform: platform);
-            var updater = new Updater(box.Settings(server)) { Patience = TimeSpan.FromMilliseconds(600) };
+            var updater = new Updater(box.Settings(server)) { Patience = TimeSpan.FromMilliseconds(80) };
             server.CutAfter = 100_000;
             check((await Refused(updater.PrepareAsync(manifest, none)))?.Message.Contains("interrupted") == true && new FileInfo(box.Folder.Partial(manifest)).Length == 100_000,
                 "a dropped connection keeps what arrived");
             server.Stalls = true;
             check((await Refused(updater.PrepareAsync(manifest, none)))?.Message.Contains("stopped answering") == true && server.Requests[^1].From == 100_000
                 && new FileInfo(box.Folder.Partial(manifest)).Length == 200_000, "a silent server times out, and the download went on from where it stopped");
-            using var cancel = new CancellationTokenSource(150);
+            using var cancel = new CancellationTokenSource(50);
             var patient = new Updater(box.Settings(server));
             var cancelled = false;
             try { await patient.PrepareAsync(manifest, cancel.Token); } catch (OperationCanceledException) { cancelled = true; }
@@ -225,7 +225,7 @@ internal static class UpdateChecks
             var moves = 0;
             var installer = new UpdateInstaller(box.Folder, box.Log)
             {
-                FilePatience = TimeSpan.Zero,
+                FilePatience = TimeSpan.Zero, FileRetryInterval = TimeSpan.Zero,
                 Move = (from, to) =>
                 {
                     if (++moves == step) throw new IOException("in use");
@@ -253,7 +253,7 @@ internal static class UpdateChecks
             // A swap that cannot be undone either keeps the backup and the instructions.
             box.WriteGame(box.Folder.Staged, "new");
             var moves = 0;
-            new UpdateInstaller(box.Folder, box.Log) { FilePatience = TimeSpan.Zero, Move = (from, to) =>
+            new UpdateInstaller(box.Folder, box.Log) { FilePatience = TimeSpan.Zero, FileRetryInterval = TimeSpan.Zero, Move = (from, to) =>
             {
                 if (++moves > 2) throw new IOException("stuck");
                 if (Directory.Exists(from)) Directory.Move(from, to); else File.Move(from, to);
@@ -316,13 +316,13 @@ internal static class UpdateChecks
     /// <summary>An exited game whose launcher has not collected it is still listed as a process.</summary>
     private static void CheckUncollectedGame(Action<bool, string> check)
     {
-        using var launcher = Process.Start(new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", "sleep 0.5 & echo $!; exec sleep 30" }, RedirectStandardOutput = true })!;
+        using var launcher = Process.Start(new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", "sleep 0.05 & echo $!; exec sleep 30" }, RedirectStandardOutput = true })!;
         try
         {
             var pid = int.Parse(launcher.StandardOutput.ReadLine()!);
             using var box = new Sandbox(UpdatePlatform.Linux);
             box.WriteGame(box.Folder.Staged, "new");
-            var installer = new UpdateInstaller(box.Folder, box.Log) { ExitPatience = TimeSpan.FromSeconds(10) };
+            var installer = new UpdateInstaller(box.Folder, box.Log) { ExitPatience = TimeSpan.FromSeconds(10), ExitPollInterval = TimeSpan.FromMilliseconds(10) };
             check(installer.Run(pid, Guid.NewGuid().ToString("N"), Version("0.01.05")) && box.Holds("new") && Directory.Exists($"/proc/{pid}"), "an exited game its launcher has not collected is not waited for");
         }
         finally { launcher.Kill(); }

@@ -32,24 +32,25 @@ public partial class SmokeTests
     private sealed record GaitMeasure(float Single, float Double, float Airborne, float FootfallRate, float ExpectedRate, float Spacing,
         float Bounce, float FootfallDip, float Height, float Sink);
 
-    /// <summary>Runs a chassis at a steady walk or run and measures foot support, cadence and body bounce at 1/600 s.</summary>
+    /// <summary>Runs a chassis at a steady walk or run and measures foot support, cadence and body bounce at 1/150 s.</summary>
     private GaitMeasure Gait(string id, MovementMode mode)
     {
         var spec = DraftCatalog.Mech(id);
         var model = MechModel.Create(spec, CombatSide.Friendly); AddChild(model);
         var feet = model.FindChildren("Foot", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
+        var footBounds = feet.ToDictionary(foot => foot, foot => foot.Mesh.GetAabb());
         var body = (Node3D)model.FindChild("BodyMotion", true, false);
         var walk = CombatRules.MovementSpeed(spec, MovementMode.Walk); var run = CombatRules.MovementSpeed(spec, MovementMode.Run);
         var speed = mode == MovementMode.Run ? run : walk;
-        const float delta = 1f / 600; const int samples = 6000;
-        for (var sample = 0; sample < 1200; sample++) model.AnimateLocomotion(delta, speed, walk, run);
+        const float delta = 1f / 150; const int samples = 1500;
+        for (var sample = 0; sample < 300; sample++) model.AnimateLocomotion(delta, speed, walk, run);
         int single = 0, both = 0, none = 0; var footfalls = model.Footfalls;
         var heights = new List<float>(); var landings = new List<float>(); var sink = 0f;
         for (var sample = 0; sample < samples; sample++)
         {
             var before = model.Footfalls;
             model.AnimateLocomotion(delta, speed, walk, run);
-            var bottoms = feet.Select(foot => Enumerable.Range(0, 8).Min(i => (foot.GlobalTransform * foot.Mesh.GetAabb().GetEndpoint(i)).Y)).ToArray();
+            var bottoms = feet.Select(foot => Enumerable.Range(0, 8).Min(i => (foot.GlobalTransform * footBounds[foot].GetEndpoint(i)).Y)).ToArray();
             var grounded = bottoms.Count(bottom => Math.Abs(bottom) < .002f * CombatRules.BodyScale);
             sink = Math.Min(sink, bottoms.Min());
             if (grounded == 1) single++; else if (grounded == 0) none++; else both++;

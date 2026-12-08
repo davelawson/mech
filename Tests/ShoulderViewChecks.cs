@@ -24,7 +24,7 @@ public partial class SmokeTests
             tactical.MirrorMatchButton.EmitSignal(BaseButton.SignalName.Pressed);
             foreach (var choice in tactical.ForceChoices) choice.ButtonPressed = true;
             tactical.TerrainSeedInput.Text = "183"; tactical.ChooseBiome(Biome.Valley);
-            tactical.LaunchButton.EmitSignal(BaseButton.SignalName.Pressed); await Frames();
+            tactical.Begin(CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat, dropPhase: true)); await Frames();
             bool KeyPress(Key key) => tactical.HandleKey(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
             KeyPress(Key.T); await Frames();
             Check(field.ShoulderMech is null, "no shoulder view before the mechs have dropped");
@@ -33,7 +33,7 @@ public partial class SmokeTests
             foreach (var unit in sim.Units) unit.Firing = FiringMode.HoldFire;
             var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
             string[] Ids(params int[] slots) => [.. slots.Select(slot => friends[slot].Id)];
-            await Delay(.15);
+            tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
 
             var overhead = (field.Camera.Transform, field.Camera.Size, field.Camera.Near, field.Camera.Projection);
             bool Overhead() => field.ShoulderMech is null && field.Camera.Transform.IsEqualApprox(overhead.Transform)
@@ -66,7 +66,7 @@ public partial class SmokeTests
             await Capture("shoulder-view");
             mech.TorsoTwist = Mathf.DegToRad(-40); await Frames();
             Check(Math.Abs(Heading()) is > 1 and < 80, $"the view turns after the torso without jumping: {Heading()}° off");
-            await Delay(1.5);
+            tactical._Process(1.5); tactical.Battlefield._Process(1.5); await Frames();
             Check(Math.Abs(Heading()) < 2, $"and settles on it: {Heading()}° off");
 
             // Looking around and the wheel stay in the view.
@@ -117,7 +117,7 @@ public partial class SmokeTests
             await Leaves("backtick", () => KeyPress(Key.Quoteleft));
             await Leaves("a card focus", () => tactical.PressUnitCard(friends[0].Id, false));
             Check(field.Gliding, "and the card focus glides as usual");
-            await Delay(CombatViewport.FocusSeconds + .2);
+            tactical._Process(CombatViewport.FocusSeconds + .2); tactical.Battlefield._Process(CombatViewport.FocusSeconds + .2); await Frames();
 
             // A mech out of the fight drops the view.
             tactical.SelectUnits(Ids(0, 1), false); KeyPress(Key.T); await Frames();
@@ -184,7 +184,7 @@ public partial class SmokeTests
                 var camera = field.Camera.Position;
                 Check(new Vector2(camera.X, camera.Z).DistanceTo(new Vector2(0, 230)) > 20 && camera.Y > field.ModelOf(backed.Id).Height,
                     $"the camera stays out of a rock behind the mech: {camera}");
-                await Delay(.1); await Capture($"shoulder-wall-{biome.ToString().ToLowerInvariant()}");
+                await Frames(); await Capture($"shoulder-wall-{biome.ToString().ToLowerInvariant()}");
             }
         }
         finally { field.QueueFree(); await Frames(); }

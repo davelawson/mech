@@ -18,7 +18,7 @@ public partial class SmokeTests
             tactical.MirrorMatchButton.EmitSignal(BaseButton.SignalName.Pressed);
             foreach (var choice in tactical.ForceChoices) choice.ButtonPressed = true;
             tactical.ChooseBiome(Biome.Valley);
-            tactical.LaunchButton.EmitSignal(BaseButton.SignalName.Pressed); await Land(tactical);
+            tactical.Begin(CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat)); await Frames();
             var sim = tactical.Simulation!; sim.Paused = true;
             var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
             var energy = friends.Single(unit => !unit.HasAmmoWeapons);
@@ -58,7 +58,7 @@ public partial class SmokeTests
             tactical.MirrorMatchButton.EmitSignal(BaseButton.SignalName.Pressed);
             foreach (var choice in tactical.ForceChoices) choice.ButtonPressed = true;
             tactical.ChooseBiome(Biome.Valley);
-            tactical.LaunchButton.EmitSignal(BaseButton.SignalName.Pressed); await Land(tactical);
+            tactical.Begin(CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat)); await Frames();
             var sim = tactical.Simulation!; sim.Paused = true;
             var unit = sim.Units.First(item => item.Side == CombatSide.Friendly); var enemy = sim.Units.First(item => item.Side == CombatSide.Enemy);
             unit.Facing = Vector2.Right; enemy.Position = unit.Position + new Vector2(400, 0); sim.RefreshDetection();
@@ -112,7 +112,7 @@ public partial class SmokeTests
             tactical.MirrorMatchButton.EmitSignal(BaseButton.SignalName.Pressed);
             foreach (var choice in tactical.ForceChoices) choice.ButtonPressed = true;
             tactical.ChooseBiome(Biome.Valley);
-            tactical.LaunchButton.EmitSignal(BaseButton.SignalName.Pressed); await Land(tactical);
+            tactical.Begin(CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat)); await Frames();
             var sim = tactical.Simulation!;
             var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
             tactical.SelectUnits(friends.Select(unit => unit.Id).ToArray(), false);
@@ -174,12 +174,12 @@ public partial class SmokeTests
             Check(!toggle.Disabled && toggle.Summary.Contains("Thermal shutdown"), "shutdown weapon readout explains firing restriction while allowing configuration");
             toggle.ButtonPressed = false;
             Check(!friends[0].Weapons[0].Enabled, "weapon configuration remains editable during shutdown");
-            friends[0].Weapons[0].Enabled = true; await Delay(1.2);
+            friends[0].Weapons[0].Enabled = true; tactical._Process(1.2); tactical.Battlefield._Process(1.2); await Frames();
             Check(toggle.ButtonPressed, "a weapon's switch follows the weapon, whoever changed it");
             Check(toggle.Size.Y <= WeaponToggle.RowHeight + 1 && WeaponToggle.ShortStatus("Thermal shutdown") == "Shutdown"
                 && WeaponToggle.ShortStatus("Ready in 1.2s") is null && WeaponToggle.ShortStatus("Saving ammo (+4.3 over +2)") == "Saving ammo",
                 $"a weapon's row is one line, its status shortened to fit: {toggle.Size}");
-            friends[0].Weapons[0].Remaining = CombatRules.Cooldown(friends[0].Weapons[0].Spec) / 2; await Delay(.15);
+            friends[0].Weapons[0].Remaining = CombatRules.Cooldown(friends[0].Weapons[0].Spec) / 2; tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             Check(Math.Abs(toggle.Loaded - .5f) < .05f, $"the reload bar shows the cooldown recovered: {toggle.Loaded}");
             tactical.Size = new Vector2(900, 500); await Frames();
             Check(tactical.UnitButtons.All(button => tactical.GetGlobalRect().Encloses(button.GetGlobalRect())),

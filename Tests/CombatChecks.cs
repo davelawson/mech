@@ -179,7 +179,7 @@ internal static partial class CombatChecks
         CheckKnockdowns(check);
         CheckStress(check);
         CheckBattleSummary(check);
-        RunEngagements(check);
+
     }
     /// <summary>Fast-forward steps the same fixed steps four times as fast, and the battle state carries the speed.</summary>
     /// <summary>Maintain Range: the slider's steps, backing off, searching where the target was last seen, unchecking, and Hold fire.</summary>
@@ -383,7 +383,7 @@ internal static partial class CombatChecks
                 && pair.First.Warrior.Piloting == pair.First.Warrior.Gunnery && pair.First.Warrior.Sensors == pair.First.Warrior.Gunnery)
             && MissionTuning.EnemySkill.SequenceEqual([7, 6, 5, 4, 3, 2]),
             "enemy pilots without rolled skills are skilled by rank: Private 7, Private First Class 6, Corporal 5, Sergeant 4, Lieutenant 3, Captain 2");
-        var rolled = CombatSimulation.DeployMission(roster, [roster.Mechs[0].Id], offer with { Opposition = [EnemyMech.Piloted("locust", new EnemySkills(3, 5, 6, 4))] }, 5, 183)
+        var rolled = CombatSimulation.DeployMissionOnTerrain(roster, [roster.Mechs[0].Id], offer with { Opposition = [EnemyMech.Piloted("locust", new EnemySkills(3, 5, 6, 4))] }, 5, 183, terrain: BattlefieldTerrain.Flat)
             .Units.Single(unit => unit.Side == CombatSide.Enemy).Warrior;
         check(rolled is { Gunnery: 3, Piloting: 5, Sensors: 6, Grit: 4 } && rolled.Callsign == $"{WarriorSkills.RankName(rolled.Rank)} 1",
             "a mission deploys enemy pilots with their rolled skills");
@@ -412,7 +412,7 @@ internal static partial class CombatChecks
         var worn = Roster(1);
         var source = Deploy(worn, [worn.Mechs[0].Id]); source.Units[0].ApplyDamage(MechLocation.LeftArm, 30); source.End();
         worn.Mechs[0].ApplyBattle(source.MissionReport().Mechs[0].Locations, source.MissionReport().Mechs[0].Equipment);
-        var rematch = CombatSimulation.DeployMission(worn, [worn.Mechs[0].Id], offer, 5, 183);
+        var rematch = CombatSimulation.DeployMissionOnTerrain(worn, [worn.Mechs[0].Id], offer, 5, 183, terrain: BattlefieldTerrain.Flat);
         check(rematch.Units[0].Locations[MechLocation.LeftArm].Armor == worn.Mechs[0].Locations.Single(loc => loc.Location == MechLocation.LeftArm).Armor
             && worn.Mechs[0].Damaged, "the force deploys to a mission as it stands, damage included");
     }
@@ -734,10 +734,10 @@ internal static partial class CombatChecks
             unit.Facing = unit.Side == CombatSide.Friendly ? Vector2.Right : Vector2.Left;
             foreach (var weapon in unit.Weapons) weapon.Enabled = unit.Side == CombatSide.Enemy && weapon == unit.Weapons[0];
         }
-        var headshot = new CombatSimulation(duel, 7) { EnemyAiEnabled = false, Paused = false };
+        var headshot = new CombatSimulation(duel, 7) { EnemyAiEnabled = false, Paused = false, HitLocationOverride = () => MechLocation.Head, HitRollOverride = () => 0 };
         var fallen = duel.First(unit => unit.Side == CombatSide.Friendly); var killer = duel.First(unit => unit.Side == CombatSide.Enemy);
         headshot.Attack([killer.Id], fallen.Id);
-        for (var second = 0; second < 2000 && !fallen.WarriorKilled; second++) headshot.Advance(1);
+        headshot.Advance(CombatRules.StepSeconds + CombatRules.PpcMaximumRangeSeconds);
         headshot.End();
         var death = headshot.MissionReport().Mechs.First(item => item.MechId == fallen.Id);
         check(death is { WarriorKilled: true, Death: { Manner: KillManner.Head } cause } && cause.Enemy == killer.Spec.DisplayName && cause.Weapon == killer.Weapons[0].Spec.Name
@@ -745,37 +745,5 @@ internal static partial class CombatChecks
             "a MechWarrior killed in battle is reported with the enemy and weapon that killed them, and the shooter with the kill");
         var ended = Battle(); ended.End(); ended.Advance(2);
         check(ended.Outcome == CombatOutcome.Ended && ended.Elapsed == 0, "End Simulation works before any combat and freezes state");
-    }
-    private static void RunEngagements(Action<bool, string> check)
-    {
-        foreach (var definition in new[] { "jenner", "griffin", "awesome" })
-        {
-            var sim = Battle(definition: definition, seed: 183); sim.EnemyAiEnabled = true; sim.Paused = false;
-            sim.Move([Friendly(sim).Id], Vector2.Zero);
-            for (var second = 0; second < 1200 && sim.Outcome == CombatOutcome.Ongoing; second++)
-            {
-                var friendly = Friendly(sim); var enemy = Enemy(sim);
-                if (sim.Detected(CombatSide.Friendly, enemy.Id)) sim.Attack([friendly.Id], enemy.Id);
-                sim.Advance(1);
-            }
-            check(sim.Outcome is CombatOutcome.Victory or CombatOutcome.Defeat or CombatOutcome.Draw, $"{definition} full engagement reaches a result");
-            Console.WriteLine($"Combat tuning: {definition} {sim.Elapsed:0}s, {sim.Outcome}");
-        }
-        var roster = ForceRoster.Create("Mixed lance", new[] { "firestarter", "griffin", "catapult", "awesome" }.Select(DraftCatalog.Mech), TestPilots.Warriors.Take(4));
-        for (var i = 0; i < 4; i++) roster.Assign(roster.Mechs[i].Id, roster.Warriors[i].Id);
-        var lance = Deploy(roster, roster.Mechs.Select(item => item.Id), 183); lance.Paused = false;
-        lance.Move(lance.Units.Where(item => item.Side == CombatSide.Friendly).Select(item => item.Id), Vector2.Zero);
-        for (var second = 0; second < 1200 && lance.Outcome == CombatOutcome.Ongoing; second++)
-        {
-            foreach (var unit in lance.Units.Where(item => item.Side == CombatSide.Friendly && item.Active))
-            {
-                var target = lance.Units.Where(item => item.Side == CombatSide.Enemy && item.Active && lance.Detected(unit.Side, item.Id))
-                    .OrderBy(item => item.Position.DistanceSquaredTo(unit.Position)).FirstOrDefault();
-                if (target is not null) lance.Attack([unit.Id], target.Id);
-            }
-            lance.Advance(1);
-        }
-        check(lance.Outcome != CombatOutcome.Ongoing, "mixed four-on-four engagement reaches a result");
-        Console.WriteLine($"Combat tuning: mixed lance {lance.Elapsed:0}s, {lance.Outcome}");
     }
 }

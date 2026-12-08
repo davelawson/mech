@@ -106,9 +106,11 @@ public sealed class InitialDraft
     private readonly MechSpec?[,] _mechs = new MechSpec?[4, Candidates];
     private readonly WarriorSpec?[,] _warriors = new WarriorSpec?[4, Candidates];
 
-    public InitialDraft(StartingScenario scenario = StartingScenario.Established)
+    public InitialDraft(StartingScenario scenario = StartingScenario.Established) : this(scenario, true) { }
+    private InitialDraft(StartingScenario scenario, bool placeholders)
     {
         Scenario = scenario;
+        if (!placeholders) return;
         // Fixed placeholder candidates: mechs in catalog order, and MechWarriors generated from a fixed seed.
         var mechs = Scenarios.MechPools(scenario).Distinct().ToDictionary(weight => weight,
             weight => new Queue<MechSpec>(scenario == StartingScenario.Established ? DraftCatalog.Mechs.Where(m => m.WeightClass == weight) : DraftCatalog.AllMechs.Where(m => m.WeightClass == weight)));
@@ -215,7 +217,7 @@ public sealed class InitialDraft
     public static InitialDraft CreateRandom(Random? random = null, StartingScenario scenario = StartingScenario.Established, PilotsInUse? inUse = null)
     {
         random ??= Random.Shared;
-        var draft = new InitialDraft(scenario)
+        var draft = new InitialDraft(scenario, false)
         {
             ForceName = $"{NamePrefixes[random.Next(NamePrefixes.Length)]} {NameSuffixes[random.Next(NameSuffixes.Length)]}"
         };

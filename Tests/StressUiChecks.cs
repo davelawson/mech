@@ -17,7 +17,7 @@ public partial class SmokeTests
             tactical.Open(roster, roster.Mechs[0].Id);
             tactical.MirrorMatchButton.EmitSignal(BaseButton.SignalName.Pressed);
             foreach (var choice in tactical.ForceChoices) choice.ButtonPressed = true;
-            tactical.LaunchButton.EmitSignal(BaseButton.SignalName.Pressed); await Land(tactical);
+            tactical.Begin(CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat)); await Frames();
             var sim = tactical.Simulation!;
             Check(sim.PromptSurrender, "a battle on screen waits for the leader to answer a surrender");
             sim.NerveChecksEnabled = false;
@@ -25,7 +25,7 @@ public partial class SmokeTests
             var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
             var enemies = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).ToArray();
             friends[0].Stress = StressLevel.Stressed;
-            tactical.SelectUnits([friends[0].Id], false); await Delay(.15);
+            tactical.SelectUnits([friends[0].Id], false); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             var face = tactical.UnitFaces[0];
             Check(face.IsVisibleInTree() && face.Texture == CombatPaperdoll.StressIcon(StressLevel.Stressed) && !tactical.UnitButtons[0].Text.Contains("Stressed")
                 && face.SelfModulate == CombatPaperdoll.StressColor(StressLevel.Stressed) && tactical.UnitButtons[0].GetGlobalRect().Encloses(face.GetGlobalRect())
@@ -39,13 +39,13 @@ public partial class SmokeTests
 
             // Enemy stress is never shown.
             enemies[0].Position = friends[0].Position + new Vector2(0, -200); enemies[0].Stress = StressLevel.Panicked; sim.RefreshDetection();
-            tactical.Battlefield.InspectedEnemy = enemies[0].Id; await Delay(.15);
+            tactical.Battlefield.InspectedEnemy = enemies[0].Id; tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             Check(!tactical.Paperdoll.ShowsStress && !string.Join("\n", tactical.FindChildren("*", "Label", true, false).OfType<Label>()
                 .Where(label => label.IsVisibleInTree()).Select(label => label.Text)).Contains("Panicked"), "an enemy's stress is hidden");
             tactical.Battlefield.InspectedEnemy = null;
 
             // Eject needs two presses.
-            tactical.SelectUnits([friends[1].Id], false); await Delay(.15);
+            tactical.SelectUnits([friends[1].Id], false); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             tactical.EjectButton.EmitSignal(BaseButton.SignalName.Pressed); await Frames();
             Check(!friends[1].Ejected && tactical.EjectButton.Text == "Confirm Eject", "the first press only arms the Eject button");
             tactical.EjectButton.EmitSignal(BaseButton.SignalName.Pressed); await Frames();
@@ -56,12 +56,12 @@ public partial class SmokeTests
             // A disarmed enemy offers to surrender: the battle pauses and the leader answers.
             foreach (var location in enemies[0].Weapons.Select(item => item.Spec.Location).Distinct().ToArray())
                 enemies[0].ApplyDamage(location, enemies[0].Locations[location].Armor + enemies[0].Locations[location].Structure);
-            sim.Paused = false; await Delay(.3);
+            sim.Paused = false; tactical._Process(.3); tactical.Battlefield._Process(.3); await Frames();
             Check(sim.SurrenderOffers.Contains(enemies[0].Id) && sim.Paused && tactical.SurrenderBanner.Visible
                 && tactical.SurrenderText.Text.Contains("offers to surrender") && tactical.AcceptSurrenderButton.Visible,
                 "a surrender offer pauses the battle and asks the leader to accept or refuse");
             await Capture("combat-surrender");
-            tactical.AcceptSurrenderButton.EmitSignal(BaseButton.SignalName.Pressed); await Delay(.15);
+            tactical.AcceptSurrenderButton.EmitSignal(BaseButton.SignalName.Pressed); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             Check(enemies[0].Surrendered && !tactical.SurrenderBanner.Visible && sim.SurrenderOffers.Count == 0, "accepting takes the pilot hostage and lifts the notice");
             Check(sim.Events.Any(item => item.Public && item.Text.Contains("surrender accepted")), "the battle log records the surrender");
             var panelText = "";

@@ -9,9 +9,12 @@ public partial class SmokeTests
     private async Task TestStandUpVisuals()
     {
         await CaptureStandUp();
-        foreach (var spec in DraftCatalog.AllMechs.DistinctBy(mech => mech.Chassis))
+        var unmarked = new List<string>();
+        foreach (var spec in DraftCatalog.AllMechs)
         {
-            var model = MechModel.Create(spec, CombatSide.Friendly); AddChild(model); await Frames();
+            var model = MechModel.Create(spec, CombatSide.Friendly); AddChild(model);
+            if (model.HasLocomotion) foreach (var weapon in spec.Weapons)
+                if (model.NextFiringMarker(weapon.Id) is null) unmarked.Add($"{spec.Id} {weapon.Id}");
             if (!model.HasLocomotion) { model.QueueFree(); continue; }
             Node3D[] Pivots(string name) => model.FindChildren(name, "Node3D", true, false).OfType<Node3D>().ToArray();
             var (hips, knees, ankles, all) = (Pivots("HipPivot"), Pivots("KneePivot"), Pivots("AnklePivot"), Pivots("*Pivot"));
@@ -27,14 +30,28 @@ public partial class SmokeTests
             }
             var jets = model.FindChildren("JumpJet_*", "Node3D", true, false);
             var meshes = model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()
-                .Where(mesh => mesh.Mesh is not null && !jets.Any(jet => jet.IsAncestorOf(mesh))).Select(mesh => (mesh, Faces: mesh.Mesh.GetFaces())).ToArray();
-            // Every vertex, so the model's sampled contact is checked against the exact geometry.
-            float Lowest() => meshes.Where(item => item.mesh.IsVisibleInTree())
-                .Min(item => { var transform = item.mesh.GlobalTransform; return item.Faces.Min(vertex => (transform * vertex).Y); });
-
-            string LowestMesh() => meshes.Where(item => item.mesh.IsVisibleInTree())
-                .MinBy(item => { var transform = item.mesh.GlobalTransform; return item.Faces.Min(vertex => (transform * vertex).Y); })
-                .mesh?.GetPath().ToString().Split('/')[^3..].Join("/") ?? "";
+                .Where(mesh => mesh.Mesh is not null && !jets.Any(jet => jet.IsAncestorOf(mesh))).Select(mesh => (mesh, Faces: mesh.Mesh.GetFaces().Distinct().ToArray(), Bounds: mesh.Mesh.GetAabb())).ToArray();
+            // A transformed box is a lower bound on its geometry. Only meshes whose boxes can beat the current
+            // contact need their exact vertices transformed; this preserves the independent geometry assertion.
+            (float Height, MeshInstance3D? Mesh) Contact()
+            {
+                var lowest = float.PositiveInfinity; MeshInstance3D? touching = null;
+                var candidates = meshes.Where(item => item.mesh.IsVisibleInTree()).Select(item =>
+                {
+                    var transform = item.mesh.GlobalTransform;
+                    return (Item: item, Transform: transform, Low: Enumerable.Range(0, 8)
+                        .Min(i => (transform * item.Bounds.GetEndpoint(i)).Y));
+                }).OrderBy(item => item.Low);
+                foreach (var candidate in candidates)
+                {
+                    if (candidate.Low > lowest) break;
+                    var heightAt = candidate.Item.Faces.Min(vertex => (candidate.Transform * vertex).Y);
+                    if (heightAt < lowest) { lowest = heightAt; touching = candidate.Item.mesh; }
+                }
+                return (lowest, touching);
+            }
+            float Lowest() => Contact().Height;
+            string LowestMesh() => Contact().Mesh?.GetPath().ToString().Split('/')[^3..].Join("/") ?? "";
             Place(model.AnimateStandUp(1)); var restLowest = Lowest(); var restFeet = ankles.Average(ankle => ankle.GlobalPosition.Z);
             var restAnkles = Height(ankles);
             Place(model.AnimateStandUp(0));
@@ -57,6 +74,8 @@ public partial class SmokeTests
             Check(problems.Count == 0, $"{spec.Chassis} gets up from face down through a kneel and a crouch{(problems.Count > 0 ? ": " + string.Join("; ", problems.Distinct()) : "")}");
             model.QueueFree();
         }
+        Check(unmarked.SequenceEqual(["wolverine weapon-2"]),
+            $"prepared chassis weapons fire from source markers, including off-location visuals ({string.Join(", ", unmarked)})");
         await Frames();
     }
     /// <summary>Side views of the stand-up keys, lying to standing, for forward-kneed and rearward-kneed chassis.</summary>

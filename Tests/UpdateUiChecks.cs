@@ -35,7 +35,7 @@ public partial class SmokeTests
         await Capture("update-current");
         await Click(UpdateButton("Close"));
         Check(!_app.Update.Visible && _app.Navigation.CurrentScreen == CommandScreen.MainMenu && menu.UpdateButton.HasFocus(), "Close returns to the menu and its button");
-        server.Publish("0.01.05", UpdateServer.GameArchive("new"));
+        server.Publish("0.01.05", UpdateServer.GameArchive(UpdatePlatform.Windows, "new", 400_000));
         await Click(menu.UpdateButton); await UpdateReaches(UpdatePhase.Available);
         Check(_app.Update.Body == "Version 0.01.05 is available. This build can't update itself.", "a build that cannot update itself says so");
         await Click(UpdateButton("Open download page"));

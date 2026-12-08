@@ -33,16 +33,17 @@ public partial class SmokeTests
             }
             var ankles = new[] { MechLocation.LeftLeg, MechLocation.RightLeg }.Select(loc => (Node3D)model.Locations[loc].FindChild("AnklePivot", true, false)).ToArray();
             var feet = model.FindChildren("Foot", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
+            var footBounds = feet.ToDictionary(foot => foot, foot => foot.Mesh.GetAabb());
             var walk = CombatRules.MovementSpeed(spec, MovementMode.Walk); var run = CombatRules.MovementSpeed(spec, MovementMode.Run);
             foreach (var gait in new[] { PreviewGait.Walk, PreviewGait.Run })
             {
                 var minimum = new[] { float.PositiveInfinity, float.PositiveInfinity }; var maximum = new[] { float.NegativeInfinity, float.NegativeInfinity }; var grounded = true;
                 var speed = gait == PreviewGait.Walk ? walk : run;
-                for (var sample = 0; sample < 1800; sample++)
+                for (var sample = 0; sample < 450; sample++)
                 {
-                    model.AnimateLocomotion(1f / 600, speed, walk, run);
-                    if (sample < 300) continue;
-                    grounded &= feet.Any(foot => Math.Abs(Enumerable.Range(0, 8).Min(i => (foot.GlobalTransform * foot.Mesh.GetAabb().GetEndpoint(i)).Y)) < .002f);
+                    model.AnimateLocomotion(1f / 150, speed, walk, run);
+                    if (sample < 75) continue;
+                    grounded &= feet.Any(foot => Math.Abs(Enumerable.Range(0, 8).Min(i => (foot.GlobalTransform * footBounds[foot].GetEndpoint(i)).Y)) < .002f);
                     for (var leg = 0; leg < 2; leg++)
                     {
                         var z = (model.GlobalTransform.AffineInverse() * ankles[leg].GlobalPosition).Z;
@@ -61,7 +62,7 @@ public partial class SmokeTests
             for (var frame = 0; frame < 180; frame++)
             {
                 model.AnimateLocomotion(1f / 60, -walk, walk, run);
-                var bottoms = feet.Select(foot => Enumerable.Range(0, 8).Min(i => (foot.GlobalTransform * foot.Mesh.GetAabb().GetEndpoint(i)).Y)).ToArray();
+                var bottoms = feet.Select(foot => Enumerable.Range(0, 8).Min(i => (foot.GlobalTransform * footBounds[foot].GetEndpoint(i)).Y)).ToArray();
                 backwardsGrounded &= bottoms.All(y => y >= -.002f) && bottoms.Any(y => y < .02f);
             }
             if (!backwardsGrounded) failures.Add($"{spec.Id}: reverse grounding");
@@ -76,9 +77,9 @@ public partial class SmokeTests
                 if (!steps) failures.Add($"{spec.Id}: pivot {turn}");
             }
             for (var frame = 0; frame < 180; frame++) model.AnimateLocomotion(1f / 60, 0, walk, run);
-            foreach (var size in new[] { new Vector2I(1440, 900), new Vector2I(900, 500) })
+            foreach (var size in (_screenshots || spec.Id is "annihilator" or "locust-iic" or "mauler") ? new[] { new Vector2I(1440, 900), new Vector2I(900, 500) } : new[] { new Vector2I(1440, 900) })
             {
-                GetWindow().Size = size; await Frames();
+                if (GetWindow().Size != size) { GetWindow().Size = size; await Frames(); }
                 var camera = hangar.Preview.FindChildren("*", "Camera3D", true, false).OfType<Camera3D>().Single();
                 var bounds = new Rect2(Vector2.One, camera.GetViewport().GetVisibleRect().Size - Vector2.One * 2); var fits = true;
                 // The hangar blueprint frames its front view and turns only while dragged.
@@ -92,7 +93,7 @@ public partial class SmokeTests
                 }
                 if (!fits) failures.Add($"{spec.Id}: preview framing {size}");
             }
-            GetWindow().Size = new(1440, 900); await Frames();
+            if (GetWindow().Size != new Vector2I(1440, 900)) { GetWindow().Size = new(1440, 900); await Frames(); }
             foreach (var (location, root) in model.Locations)
             {
                 model.SetCondition(part => part != location);
@@ -102,17 +103,17 @@ public partial class SmokeTests
             await Capture($"additional-{spec.Id}");
         }
         hangar.Hide();
+        var field = new CombatViewport(); stage.AddChild(field); field.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); field.OffsetTop = 72;
         foreach (var group in mechs.Chunk(4))
         {
             var roster = ForceRoster.Create("Additional combat review", group, TestPilots.Warriors.Take(group.Length));
             for (var i = 0; i < group.Length; i++) roster.Assign(roster.Mechs[i].Id, roster.Warriors[i].Id);
-            var field = new CombatViewport(); stage.AddChild(field); field.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); field.OffsetTop = 72;
             var sim = CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat, 183); sim.EnemyAiEnabled = false;
             field.Display(sim); field.SetProcess(false); await Frames();
             var models = field.FindChildren("*", "Node3D", true, false).OfType<MechModel>().ToArray();
             if (models.Length != group.Length * 2 || group.Any(spec => models.Count(model => model.ChassisId == spec.Id && model.HasLocomotion) != 2))
                 failures.Add($"combat model selection: {string.Join(", ", group.Select(spec => spec.Id))}");
-            field.QueueFree(); await Frames();
+
         }
         GD.Print("Additional model audit: " + (failures.Count == 0 ? "all pass" : string.Join("; ", failures)));
         Check(failures.Count == 0, "all additional models retain damage ownership and grounded speed-proportional strides: " + string.Join("; ", failures));

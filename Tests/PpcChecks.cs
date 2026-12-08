@@ -35,7 +35,7 @@ internal static partial class CombatChecks
             "PPC splash follows laser adjacency but never reaches the head");
         check(CombatRules.PpcSplash(100) == 50 && CombatRules.PpcSplash(45) == 22, "PPC splash is half the damage, rounded down");
         // Across many hits, each 10-point splash chunk lands on an adjacent non-head location and the chunks spread between them.
-        var spread = Enumerable.Range(1, 60).Select(seed => { var probe = PpcFixture(seed * 104729); Steps(probe, 1); return probe.History[0].Shot; }).ToArray();
+        var spread = Enumerable.Range(1, 10).Select(seed => { var probe = PpcFixture(seed * 104729); Steps(probe, 1); return probe.History[0].Shot; }).ToArray();
         check(spread.All(shot => shot.Splash == 50 && shot.Splashes.Count == 5 && shot.Splashes.All(splash => splash.Damage == 10
                     && CombatRules.PpcSplashLocations(shot.Location).Contains(splash.Location)))
                 && spread.Any(shot => shot.Splashes.Select(splash => splash.Location).Distinct().Count() > 1)

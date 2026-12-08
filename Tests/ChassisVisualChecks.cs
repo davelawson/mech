@@ -58,6 +58,7 @@ public partial class SmokeTests
             var legs = new[] { model.Locations[MechLocation.LeftLeg], model.Locations[MechLocation.RightLeg] };
             var ankles = legs.Select(root => (Node3D)root.FindChild("AnklePivot", true, false)).ToArray();
             var feet = legs.SelectMany(Meshes).Where(mesh => mesh.Name == "Foot" || mesh.Name.ToString().StartsWith("ToeCap", StringComparison.Ordinal)).ToArray();
+            var footBounds = feet.ToDictionary(foot => foot, foot => foot.Mesh.GetAabb());
             var shoulders = new[] { MechLocation.LeftArm, MechLocation.RightArm }
                 .Select(location => (Node3D)model.Locations[location].FindChild("ShoulderPivot", true, false)).ToArray();
             var maximumArmSwing = new float[2];
@@ -214,6 +215,7 @@ public partial class SmokeTests
         var ankles = new[] { MechLocation.LeftLeg, MechLocation.RightLeg }
             .Select(location => (Node3D)model.Locations[location].FindChild("AnklePivot", true, false)).ToArray();
         var feet = model.FindChildren("Foot", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
+        var footBounds = feet.ToDictionary(foot => foot, foot => foot.Mesh.GetAabb());
         var minimumZ = new[] { float.PositiveInfinity, float.PositiveInfinity };
         var maximumZ = new[] { float.NegativeInfinity, float.NegativeInfinity };
         var supportContact = true;
@@ -221,11 +223,11 @@ public partial class SmokeTests
         var walk = CombatRules.MovementSpeed(spec, MovementMode.Walk);
         var run = CombatRules.MovementSpeed(spec, MovementMode.Run);
         // Fine sampling distinguishes leg-reach clipping from 60 Hz endpoint sampling.
-        for (var sample = 0; sample < 1800; sample++)
+        for (var sample = 0; sample < 450; sample++)
         {
-            model.AnimateLocomotion(1f / 600, gait == PreviewGait.Walk ? walk : run, walk, run);
+            model.AnimateLocomotion(1f / 150, gait == PreviewGait.Walk ? walk : run, walk, run);
             supportContact &= feet.Any(foot => Math.Abs(Enumerable.Range(0, 8)
-                .Min(i => (foot.GlobalTransform * foot.Mesh.GetAabb().GetEndpoint(i)).Y)) < .03f);
+                .Min(i => (foot.GlobalTransform * footBounds[foot].GetEndpoint(i)).Y)) < .03f);
             for (var leg = 0; leg < 2; leg++)
             {
                 var z = (model.GlobalTransform.AffineInverse() * ankles[leg].GlobalPosition).Z;

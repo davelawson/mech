@@ -24,7 +24,7 @@ public partial class SmokeTests
         var flashed = false; var steady = false;
         for (var i = 0; i < 20 && !(flashed && steady); i++)
         {
-            await Delay(.1);
+            tactical._Process(.1); tactical.Battlefield._Process(.1); await Frames();
             var yellow = Flashing(tactical.PauseButton);
             flashed |= yellow; steady |= !yellow;
         }
@@ -51,10 +51,11 @@ public partial class SmokeTests
         Check(sim.Paused && GetViewport().GuiGetFocusOwner() is not BaseButton, "clicked time buttons never take keyboard focus");
         await PressKey(Key.Period);
         Check(!sim.Paused && sim.TimeScale == 4 && tactical.TimeMode == "4x", ". resumes the battle at 4x right after clicking Pause");
-        var from = sim.Elapsed; var started = Time.GetTicksMsec();
-        await Delay(.3);
-        var rate = (sim.Elapsed - from) / ((Time.GetTicksMsec() - started) / 1000d);
-        Check(rate > 2.5, $"fast-forward runs the battle about four times as fast ({rate:0.0}x)");
+        var from = sim.Elapsed;
+        tactical._Process(.3); var advanced = sim.Elapsed - from;
+        tactical.Battlefield._Process(.3); await Frames();
+        Check(Math.Abs(advanced - 1.2) < CombatRules.StepSeconds + .001,
+            $"fast-forward advances four simulation seconds per supplied second ({advanced:0.00}s in 0.3s)");
         await PressKey(Key.Space);
         Check(sim.Paused && sim.TimeScale == 4 && tactical.TimeMode == "Pause", "Space pauses a fast-forwarding battle and keeps its speed");
         await PressKey(Key.Comma);

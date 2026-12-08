@@ -11,9 +11,11 @@ public partial class SmokeTests
     /// <summary>Lets the app and the test's own session exchange packets until a condition holds.</summary>
     private async Task Exchange(Func<bool> until, string message, CoopHost? host = null, CoopClient? client = null)
     {
+        if (_app.Host is { } appHost) appHost.TerrainFactory = TestTerrains.Flat;
+        if (_app.Client is { } appClient) appClient.TerrainFactory = TestTerrains.Flat;
         for (var i = 0; i < 300 && !until(); i++)
         {
-            host?.Update(CoopHost.SyncInterval); client?.Update();
+            _app.Host?.Update(CoopHost.SyncInterval); host?.Update(CoopHost.SyncInterval); client?.Update();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
         Check(until(), message);
@@ -58,7 +60,7 @@ public partial class SmokeTests
         await Frames();
         Check(forwarded == port && lobby.AddressLabel.Text.EndsWith($"UDP port {port} is open on your router."), "hosting opens the chosen port on the router");
 
-        var sam = new CoopClient(ENetTransport.Connect("127.0.0.1", port), "Sam");
+        var sam = new CoopClient(ENetTransport.Connect("127.0.0.1", port), "Sam") { TerrainFactory = TestTerrains.Flat };
         try
         {
             await Exchange(() => sam.Seats.Count == 2, "a player connects to the leader's lobby", client: sam);
@@ -106,7 +108,7 @@ public partial class SmokeTests
                 && _app.Calendar.Note.Text.StartsWith("Time cannot advance until Sam"), "the calendar lists events but cannot advance while a player is away");
             await Click(_app.Calendar.CloseButton);
 
-            var back = new CoopClient(ENetTransport.Connect("127.0.0.1", port), "Sam");
+            var back = new CoopClient(ENetTransport.Connect("127.0.0.1", port), "Sam") { TerrainFactory = TestTerrains.Flat };
             try
             {
                 await Exchange(() => back.Seats.Count == 2, "the player reconnects", client: back);
@@ -147,7 +149,7 @@ public partial class SmokeTests
         await Click(lobby.ConfirmButton); await Click(SlotButton(0));
         Check(!_app.Saves.Visible && _app.Host is { Players: 2 } && lobby.SeatsShown && lobby.SeatLabels[1].Text.Contains("saved for Sam") && _app.SlotId == autosave.Id,
             "choosing a co-op save opens its lobby");
-        var sam = new CoopClient(ENetTransport.Connect("127.0.0.1", port), "Sam");
+        var sam = new CoopClient(ENetTransport.Connect("127.0.0.1", port), "Sam") { TerrainFactory = TestTerrains.Flat };
         try
         {
             await Exchange(() => sam.Seats.Count == 2, "the player joins the resumed lobby", client: sam);
@@ -194,7 +196,7 @@ public partial class SmokeTests
         await Exchange(() => tactical.WaitingBanner.Visible, "the battle shows who it is waiting for");
         Check(tactical.WaitingText.Text == "Waiting for Sam to reconnect…" && tactical.StopWaitingButton.Visible && tactical.Simulation!.Paused,
             "the battle waits for the disconnected player, and the leader may stop waiting");
-        var again = new CoopClient(ENetTransport.Connect("127.0.0.1", port), "Sam");
+        var again = new CoopClient(ENetTransport.Connect("127.0.0.1", port), "Sam") { TerrainFactory = TestTerrains.Flat };
         try
         {
             await Exchange(() => again.Seats.Count == 2, "the player reconnects during the battle", client: again);
@@ -443,7 +445,7 @@ public partial class SmokeTests
         await Click(_app.Lobby.BackButton);
         await TestRouterPortFailures();
         var port = FreePort();
-        using var host = new CoopHost(ENetTransport.Host(port, 1), "Dave", 2);
+        using var host = new CoopHost(ENetTransport.Host(port, 1), "Dave", 2) { TerrainFactory = TestTerrains.Flat };
         await Click(_app.MainMenu.JoinButton);
         var lobby = _app.Lobby;
         Check(lobby.Visible && !lobby.Hosting && lobby.AddressInput.IsVisibleInTree(), "Join Co-op asks for the leader's address");
@@ -505,7 +507,7 @@ public partial class SmokeTests
         host.Dispose();
         await Exchange(() => _app.MainMenu.Visible && _app.UnsavedDialog.Visible && !_app.InSession, "the joined player returns to the menu when the connection drops");
         Check(_app.UnsavedDialog.Body.Contains("lost") && _app.State.RequiresDraft, "the joined player is told why, and keeps no copy of the campaign");
-        using var resumed = new CoopHost(ENetTransport.Host(port, 1), "Dave", 2, saved);
+        using var resumed = new CoopHost(ENetTransport.Host(port, 1), "Dave", 2, saved) { TerrainFactory = TestTerrains.Flat };
         await Click(DialogButton("Rejoin"));
         await Exchange(() => resumed.CanStart && _app.LocalSlot == 1, "Rejoin reconnects to the leader and retakes the same seat", resumed);
         resumed.Start();

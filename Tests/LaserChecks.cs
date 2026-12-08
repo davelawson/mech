@@ -116,14 +116,10 @@ internal static partial class CombatChecks
     private static void CheckWindDown(Action<bool, string> check)
     {
         // A burn landing during the wind-down can turn the result into a draw.
-        var seed = Enumerable.Range(1, 400).First(candidate =>
-        {
-            var probe = LaserFixture(candidate); Steps(probe, 1);
-            var shot = probe.History.Single().Shot;
-            return shot.Hit && shot.Location is not (MechLocation.CenterTorso or MechLocation.Head)
-                && shot.SecondLocation == MechLocation.CenterTorso;
-        });
-        var sim = LaserFixture(seed); var friendly = Friendly(sim); var enemy = Enemy(sim);
+        var sim = LaserFixture(); sim.HitRollOverride = () => 0;
+        sim.HitLocationOverride = () => MechLocation.LeftTorso;
+        sim.LaserSecondLocationOverride = _ => MechLocation.CenterTorso;
+        var friendly = Friendly(sim); var enemy = Enemy(sim);
         var center = enemy.Locations[MechLocation.CenterTorso]; center.Armor = center.RearArmor = 0; center.Structure = 2;
         Steps(sim, 1);
         var friendlyArm = friendly.Locations[MechLocation.RightArm];

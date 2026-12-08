@@ -78,7 +78,7 @@ internal static partial class CombatChecks
 
         // A fought battle: autocannon hits knock mechs down; laser hits never make the check.
         sim = Battle(1, "hunchback", 11); Arrange(sim); sim.PilotingRollOverride = () => 2; sim.Paused = false;
-        for (var step = 0; step < 2000 && !sim.History.Any(item => item.Shot.Piloting is not null); step++) sim.Advance(CombatRules.StepSeconds);
+        sim.HitRollOverride = () => 0; sim.HitLocationOverride = () => MechLocation.CenterTorso; sim.Advance(2);
         var knock = sim.History.FirstOrDefault(item => item.Shot.Piloting is not null);
         check(knock is not null && knock.Shot.Weapon.StartsWith("AC") && sim.Unit(knock.Shot.TargetId).Prone
             && knock.CombatText!.Contains("Piloting check") && knock.CombatText.Contains("KNOCKED DOWN"),

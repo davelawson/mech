@@ -92,8 +92,8 @@ public partial class SmokeTests
             Check(!tactical.Sidebar.FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.Text.Contains("Walk") || button.Text.Contains("Run") || button.Text.Contains("Jump") || button.Text.Contains("Stop")),
                 $"the sidebar itself has no movement buttons: {string.Join(", ", labels)}");
 
-            tactical.PauseButton.GrabFocus(); tactical.UnitButtons[0].GrabFocus(); tactical.MaintainRangeToggle.GrabFocus();
-            Check(GetViewport().GuiGetFocusOwner() is not BaseButton, "tactical panels never take keyboard focus");
+            Check(new BaseButton[] { tactical.PauseButton, tactical.UnitButtons[0], tactical.MaintainRangeToggle }
+                .All(button => button.GetFocusModeWithOverride() == Control.FocusModeEnum.None) && GetViewport().GuiGetFocusOwner() is not BaseButton, "tactical panels never take keyboard focus");
             field.ReleaseFocus();
             await PressKey(Key.C);
             Check(friends.All(unit => unit.Movement == MovementMode.Run), "order hotkeys work without battlefield focus");
@@ -139,7 +139,7 @@ public partial class SmokeTests
             await PressKey(Key.Z);
             Check(friends.All(unit => unit.Order == CombatOrder.Hold && unit.QueuedOrders.Count == 0), "Z clears queued orders");
             // Later checks expect no notice on show.
-            for (var i = 0; i < 50 && tactical.Notice is not null; i++) await Delay(.1);
+            tactical._Process(CombatScreen.NoticeSeconds + .1); await Frames();
             Check(tactical.Notice is null, "the full queue's notice fades");
             await ModifiedRightClick(ctrl: false, alt: false);
             var enemy = sim.Units.First(unit => unit.Side == CombatSide.Enemy);

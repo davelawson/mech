@@ -91,13 +91,13 @@ public sealed class UpdateFolder(string install, UpdatePlatform platform)
 
     /// <summary>Virus scanners and exiting processes hold files open for a moment, so file operations are tried again until
     /// <paramref name="patience"/> runs out.</summary>
-    public static void Retry(Action action, TimeSpan patience)
+    public static void Retry(Action action, TimeSpan patience, TimeSpan? interval = null)
     {
         var until = DateTime.UtcNow + patience;
         while (true)
         {
             try { action(); return; }
-            catch (Exception error) when (IsFileError(error) && DateTime.UtcNow < until) { Thread.Sleep(200); }
+            catch (Exception error) when (IsFileError(error) && DateTime.UtcNow < until) { Thread.Sleep(interval ?? TimeSpan.FromMilliseconds(200)); }
         }
     }
 }

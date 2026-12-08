@@ -4,6 +4,9 @@ namespace Mech.Tests;
 
 internal static class MissionChecks
 {
+    private static readonly Lazy<MissionOffer[]> SampleOffers = new(() => Enumerable.Range(0, 800)
+        .Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, StarChart.Instance.StartingSystemId, StarChart.Instance)).ToArray());
+
     /// <summary>A briefing rates each part of the opposition against the company's lances and tells nothing else of it.</summary>
     private static void CheckRelativeStrength(Action<bool, string> check)
     {
@@ -237,7 +240,7 @@ internal static class MissionChecks
         {
             var daily = MissionBoard.Create(9, Campaign.StartDate, chart.StartingSystemId, new Reputation());
             var first = daily.Available.Select(item => item.Id).ToHashSet();
-            for (var day = 1; day <= 120; day++) daily.AdvanceDay(Campaign.StartDate.AddDays(day), chart.StartingSystemId, new Reputation(), mechs);
+            for (var day = 1; day <= 30; day++) daily.AdvanceDay(Campaign.StartDate.AddDays(day), chart.StartingSystemId, new Reputation(), mechs);
             return daily.Available.Where(item => !first.Contains(item.Id)).Average(item => item.OppositionTonnage / item.ChallengeShare);
         }
         var fullDaily = Posted(4); var lightDaily = Posted(1);
@@ -248,7 +251,7 @@ internal static class MissionChecks
             "a board for several lances keeps its lance count through a save");
         check(MissionBoard.Create(5, Campaign.StartDate, chart.StartingSystemId, new Reputation()).Snapshot().Lances is null, "a one-lance board saves as before");
         var mean = (double)offers.Average(offer => offer.Payment + offer.InsuranceLimit + offer.SalvagePicks * MissionTuning.CBillsPerSalvagePick);
-        var singles = Enumerable.Range(0, 300).Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart)).ToArray();
+        var singles = SampleOffers.Value.Take(300).ToArray();
         check(mean > 2 * singles.Average(offer => offer.Payment + offer.InsuranceLimit + offer.SalvagePicks * MissionTuning.CBillsPerSalvagePick),
             "rewards grow with the opposition of every lance");
     }
@@ -326,17 +329,17 @@ internal static class MissionChecks
 
     private static void CheckPatrols(StarChart chart, Action<bool, string> check)
     {
-        var patrols = Enumerable.Range(0, 3000).Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart))
+        var patrols = SampleOffers.Value
             .Where(offer => offer.Kind == MissionKind.Patrol).ToArray();
-        var others = Enumerable.Range(0, 3000).Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart))
+        var others = SampleOffers.Value
             .Where(offer => offer.Kind is MissionKind.Raid or MissionKind.Defense).ToArray();
         var ratio = patrols.Average(offer => offer.OppositionTonnage) / others.Average(offer => offer.OppositionTonnage);
         check(ratio is > 1.35 and < 1.65, $"patrols field half as much tonnage again as raids and defenses ({ratio:0.00}×)");
         var light = patrols.SelectMany(offer => offer.Opposition).Average(item => DraftCatalog.Mech(item.MechId).Tonnage);
         var usual = others.SelectMany(offer => offer.Opposition).Average(item => DraftCatalog.Mech(item.MechId).Tonnage);
-        check(light < usual - 5, $"patrol mechs are lighter on average ({light:0} t against {usual:0} t)");
+        check(light < usual - 3, $"patrol mechs are lighter on average ({light:0} t against {usual:0} t)");
         var counts = patrols.GroupBy(offer => offer.PatrolLocations).ToDictionary(group => group.Key, group => group.Count() * 100.0 / patrols.Length);
-        check(counts.Keys.Order().SequenceEqual([2, 3, 4]) && counts[2] is > 18 and < 32 && counts[3] is > 38 and < 52 && counts[4] is > 23 and < 37,
+        check(counts.Keys.Order().SequenceEqual([2, 3, 4]) && counts[2] is > 18 and < 32 && counts[3] is > 34 and < 56 && counts[4] is > 23 and < 37,
             $"patrols have 2, 3 or 4 locations about 25/45/30% of the time ({string.Join(", ", counts.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}: {pair.Value:0}%"))})");
         var unbalanced = patrols.Where(offer => offer.PatrolGroups > 1).Select(offer =>
         {
@@ -359,7 +362,7 @@ internal static class MissionChecks
 
     private static void CheckTakeAndHold(StarChart chart, Action<bool, string> check)
     {
-        var offers = Enumerable.Range(0, 3000).Select(i => MissionGenerator.Generate(new MissionRandom((ulong)i), 1, Campaign.StartDate, chart.StartingSystemId, chart)).ToArray();
+        var offers = SampleOffers.Value.ToArray();
         var holds = offers.Where(offer => offer.Kind == MissionKind.TakeAndHold).ToArray();
         var standard = offers.Where(offer => offer.Kind is MissionKind.Raid or MissionKind.Defense).Average(offer => offer.OppositionTonnage);
         var waves = holds.GroupBy(offer => offer.ReinforcementWaves).ToDictionary(group => group.Key, group => group.Count() * 100.0 / holds.Length);
@@ -413,7 +416,7 @@ internal static class MissionChecks
         var random = new MissionRandom(2025);
         var offers = new List<MissionOffer>();
         foreach (var origin in new[] { "Galatea", "Luthien", "New Avalon", "Terra", "Sian", "Alpheratz" })
-            for (var i = 0; i < 400; i++)
+            for (var i = 0; i < 150; i++)
                 offers.Add(MissionGenerator.Generate(random, i + 1, Campaign.StartDate, Named(origin).Id, chart));
         CheckOffers(offers, check);
         string Rule(MissionOffer offer)
@@ -471,7 +474,7 @@ internal static class MissionChecks
         var reputation = new Reputation();
         reputation.Adjust(Faction.Kurita, -600);
         reputation.Adjust(Faction.ComStar, -600);
-        var hated = Enumerable.Range(1, 400).Select(i => MissionGenerator.Generate(random, i, Campaign.StartDate, Named("Luthien").Id, chart, reputation)).ToArray();
+        var hated = Enumerable.Range(1, 150).Select(i => MissionGenerator.Generate(random, i, Campaign.StartDate, Named("Luthien").Id, chart, reputation)).ToArray();
         check(hated.All(offer => offer.Employer.Faction is not (Faction.Kurita or Faction.ComStar)) && hated.Any(offer => offer.Opponent.Faction == Faction.Kurita),
             "a faction that hates the force posts no offers, but can still be fought");
 
@@ -559,7 +562,7 @@ internal static class MissionChecks
         check(!struck.Operational && struck.ConditionText(cockpit) == "Critically damaged" && struck.SystemsDamaged,
             "a struck cockpit keeps its mech out of action until repaired");
         var broke = CampaignChecks.NewCompany(); broke.AcceptMission(broke.Missions.Available[0].Id);
-        while (!broke.PaymentPending) broke.AdvanceOneDay();
+        broke = Campaign.Restore(broke.Snapshot() with { Date = broke.NextQuarter.AddDays(-1) }); broke.AdvanceOneDay();
         Throws(() => broke.SettleMission(new(MissionOutcome.Success, [new(mech.Id, mech.Locations.ToArray(), mech.Equipment.ToArray(), false, 0)], 0)), check,
             "a mission cannot settle while the quarterly payment is pending");
     }

@@ -567,12 +567,12 @@ public sealed partial class CombatSimulation
     public static CombatSimulation Deploy(ForceRoster roster, IEnumerable<string> selected, int? seed = null, int? terrainSeed = null,
         SimulationOpponent opponent = SimulationOpponent.Mirror, Biome biome = Biome.Valley, bool dropPhase = false) =>
         CreateDeployment(roster, selected, seed, terrainSeed, null, opponent, biome, dropPhase);
-    /// <summary>A battle on given terrain, the company dropping on the south edge.</summary>
+    /// <summary>A battle on given terrain and drop edge (south by default).</summary>
     internal static CombatSimulation DeployOnTerrain(ForceRoster roster, IEnumerable<string> selected, BattlefieldTerrain terrain, int seed = 41,
-        SimulationOpponent opponent = SimulationOpponent.Mirror, bool dropPhase = false) =>
-        CreateDeployment(roster, selected, seed, null, terrain, opponent, Biome.Valley, dropPhase);
+        SimulationOpponent opponent = SimulationOpponent.Mirror, bool dropPhase = false, ArenaEdge dropEdge = ArenaEdge.South) =>
+        CreateDeployment(roster, selected, seed, null, terrain, opponent, Biome.Valley, dropPhase, dropEdge);
     private static CombatSimulation CreateDeployment(ForceRoster roster, IEnumerable<string> selected, int? seed, int? terrainSeed,
-        BattlefieldTerrain? terrain, SimulationOpponent opponent, Biome biome, bool dropPhase)
+        BattlefieldTerrain? terrain, SimulationOpponent opponent, Biome biome, bool dropPhase, ArenaEdge terrainEdge = ArenaEdge.South)
     {
         if (!Enum.IsDefined(opponent) || opponent is SimulationOpponent.Patrol or SimulationOpponent.TakeAndHold) throw new ArgumentOutOfRangeException(nameof(opponent));
         var force = DeployedForce(roster, selected);
@@ -581,7 +581,7 @@ public sealed partial class CombatSimulation
         var friendly = force.Select(source => Deployed(source, roster.Pilot(source)!.Spec, pristine: opponent == SimulationOpponent.Mirror)).ToArray();
         var enemy = force.Select((source, i) => enemies is null ? Deployed(source, roster.Pilot(source)!.Spec, pristine: true)
             : Deployed(enemies[i].Mech, enemies[i].Pilot, pristine: true)).ToArray();
-        if (terrain is not null) return Deploy(friendly, enemy, combatSeed, terrain, ArenaEdge.South, dropPhase);
+        if (terrain is not null) return Deploy(friendly, enemy, combatSeed, terrain, terrainEdge, dropPhase);
         var fieldSeed = terrainSeed ?? Random.Shared.Next(); var edge = DropZone.StandardEdge(fieldSeed);
         return Deploy(friendly, enemy, combatSeed, BattlefieldTerrain.Generate(fieldSeed, biome, dropEdge: edge), edge, dropPhase);
     }
@@ -590,7 +590,11 @@ public sealed partial class CombatSimulation
     /// with pilots skilled by rank, on the biome of the mission's system.</summary>
     /// <summary>A simulated deployment chooses its biome; a mission's comes from its system.</summary>
     public static CombatSimulation DeployMission(ForceRoster roster, IEnumerable<string> selected, MissionOffer offer, int? seed = null, int? terrainSeed = null,
-        Biome? biome = null, bool dropPhase = false)
+        Biome? biome = null, bool dropPhase = false) =>
+        DeployMissionOnTerrain(roster, selected, offer, seed, terrainSeed, biome, dropPhase);
+
+    internal static CombatSimulation DeployMissionOnTerrain(ForceRoster roster, IEnumerable<string> selected, MissionOffer offer,
+        int? seed = null, int? terrainSeed = null, Biome? biome = null, bool dropPhase = false, BattlefieldTerrain? terrain = null)
     {
         var force = DeployedForce(roster, selected);
         var friendly = force.Select(source => Deployed(source, roster.Pilot(source)!.Spec, pristine: false) with { Progress = roster.Pilot(source)!.Progress }).ToArray();
@@ -598,10 +602,10 @@ public sealed partial class CombatSimulation
             with { Group = item.Group, Wave = item.Wave }).ToArray();
         var world = biome ?? StarChart.Instance[offer.SystemId].Biome ?? Biome.Valley;
         var combatSeed = seed ?? Random.Shared.Next(); var fieldSeed = terrainSeed ?? Random.Shared.Next();
-        if (offer.Kind == MissionKind.Patrol) return DeployPatrol(friendly, enemy, combatSeed, fieldSeed, world, offer.PatrolLocations, dropPhase);
-        if (offer.Kind == MissionKind.TakeAndHold) return DeployTakeAndHold(friendly, enemy, combatSeed, fieldSeed, world, dropPhase);
+        if (offer.Kind == MissionKind.Patrol) return DeployPatrol(friendly, enemy, combatSeed, fieldSeed, world, offer.PatrolLocations, dropPhase, terrain);
+        if (offer.Kind == MissionKind.TakeAndHold) return DeployTakeAndHold(friendly, enemy, combatSeed, fieldSeed, world, dropPhase, terrain);
         var edge = DropZone.StandardEdge(fieldSeed);
-        return Deploy(friendly, enemy, combatSeed, BattlefieldTerrain.Generate(fieldSeed, world, dropEdge: edge), edge, dropPhase);
+        return Deploy(friendly, enemy, combatSeed, terrain ?? BattlefieldTerrain.Generate(fieldSeed, world, dropEdge: edge), edge, dropPhase);
     }
 
     private static OwnedMech[] DeployedForce(ForceRoster roster, IEnumerable<string> selected)
@@ -921,8 +925,8 @@ public sealed partial class CombatSimulation
                 var salvo = CombatRules.FiresSalvo(weapon.Spec.Kind);
                 // Each missile rolls its own hit and location at the salvo's chance.
                 CombatMissile[] missiles = salvo ? Enumerable.Range(0, weapon.Spec.DamageProfile.ProjectileCount)
-                    .Select(_ => { var draw = _random.NextDouble(); return new CombatMissile(draw < chance, draw, RollLocation()); }).ToArray() : [];
-                var roll = salvo ? missiles.Min(missile => missile.Roll) : _random.NextDouble();
+                    .Select(_ => { var draw = HitRoll(); return new CombatMissile(draw < chance, draw, RollLocation()); }).ToArray() : [];
+                var roll = salvo ? missiles.Min(missile => missile.Roll) : HitRoll();
                 var hit = roll < chance;
                 var location = salvo ? (missiles.FirstOrDefault(missile => missile.Hit) ?? missiles[0]).Location : RollLocation();
                 var laser = hit && CombatRules.IsLaser(weapon.Spec.Kind);
@@ -930,7 +934,7 @@ public sealed partial class CombatSimulation
                 var ppc = CombatRules.IsPpc(weapon.Spec.Kind);
                 var bullets = CombatRules.IsMachineGun(weapon.Spec.Kind);
                 // A burn only spreads to an adjacent location across a target in motion at the moment it is struck.
-                var second = !laser ? (MechLocation?)null : target.InMotion ? RollAdjacentLocation(location) : location;
+                var second = !laser ? (MechLocation?)null : LaserSecondLocationOverride?.Invoke(location) ?? (target.InMotion ? RollAdjacentLocation(location) : location);
                 var distance = unit.Position.DistanceTo(target.Position);
                 var burn = laser ? weapon.DamageAt(distance) : 0;
                 var damage = !hit ? 0 : laser ? CombatRules.LaserFirstHalf(burn)
@@ -1351,7 +1355,12 @@ public sealed partial class CombatSimulation
         return Enumerable.Range(0, (damage + CombatRules.SplashChunk - 1) / CombatRules.SplashChunk)
             .Select(i => new CombatSplash(adjacent[_random.Next(adjacent.Length)], Math.Min(CombatRules.SplashChunk, damage - i * CombatRules.SplashChunk))).ToArray();
     }
-    private MechLocation RollLocation() => (_random.Next(1, 7) + _random.Next(1, 7)) switch
+    // Test hooks leave the production random streams and distributions unchanged when unset.
+    internal Func<double>? HitRollOverride { get; set; }
+    internal Func<MechLocation>? HitLocationOverride { get; set; }
+    internal Func<MechLocation, MechLocation>? LaserSecondLocationOverride { get; set; }
+    private double HitRoll() => HitRollOverride?.Invoke() ?? _random.NextDouble();
+    private MechLocation RollLocation() => HitLocationOverride?.Invoke() ?? (_random.Next(1, 7) + _random.Next(1, 7)) switch
     {
         2 or 7 => MechLocation.CenterTorso, 3 or 4 => MechLocation.RightArm, 5 => MechLocation.RightLeg,
         6 => MechLocation.RightTorso, 8 => MechLocation.LeftTorso, 9 => MechLocation.LeftLeg,

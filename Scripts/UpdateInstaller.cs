@@ -16,6 +16,8 @@ public sealed class UpdateInstaller(UpdateFolder folder, UpdateLog log)
     /// <summary>How long the old game may take to exit.</summary>
     public TimeSpan ExitPatience { get; init; } = TimeSpan.FromSeconds(60);
     public TimeSpan FilePatience { get; init; } = TimeSpan.FromSeconds(10);
+    internal TimeSpan ExitPollInterval { get; init; } = TimeSpan.FromMilliseconds(100);
+    internal TimeSpan FileRetryInterval { get; init; } = TimeSpan.FromMilliseconds(200);
     /// <summary>Moves a file or folder of the game. Tests substitute failures.</summary>
     public Action<string, string> Move { get; init; } = MoveAny;
 
@@ -71,7 +73,7 @@ public sealed class UpdateInstaller(UpdateFolder folder, UpdateLog log)
         {
             if (UpdateFolder.ReadText($"/proc/{old.Id}/stat") is not { Length: > 0 } stat || stat[(stat.LastIndexOf(')') + 1)..].TrimStart() is ['Z' or 'X', ..]) return true;
             if (DateTime.UtcNow >= until) return false;
-            Thread.Sleep(100);
+            Thread.Sleep(ExitPollInterval);
         }
     }
 
@@ -94,12 +96,12 @@ public sealed class UpdateInstaller(UpdateFolder folder, UpdateLog log)
             {
                 var installed = Path.Combine(folder.Install, name);
                 if (!Exists(installed)) continue;
-                UpdateFolder.Retry(() => Move(installed, Path.Combine(folder.Backup, name)), FilePatience);
+                UpdateFolder.Retry(() => Move(installed, Path.Combine(folder.Backup, name)), FilePatience, FileRetryInterval);
                 saved.Add(name);
             }
             foreach (var name in folder.Platform.GameFiles)
             {
-                UpdateFolder.Retry(() => Move(Path.Combine(folder.Incoming, name), Path.Combine(folder.Install, name)), FilePatience);
+                UpdateFolder.Retry(() => Move(Path.Combine(folder.Incoming, name), Path.Combine(folder.Install, name)), FilePatience, FileRetryInterval);
                 placed.Add(name);
             }
             File.WriteAllText(folder.InstalledMarker, version.ToString());
@@ -107,8 +109,8 @@ public sealed class UpdateInstaller(UpdateFolder folder, UpdateLog log)
         catch (Exception error)
         {
             log.Write($"Putting the old files back: {error.Message}");
-            foreach (var name in placed) UpdateFolder.Retry(() => Move(Path.Combine(folder.Install, name), Path.Combine(folder.Incoming, name)), FilePatience);
-            foreach (var name in saved) UpdateFolder.Retry(() => Move(Path.Combine(folder.Backup, name), Path.Combine(folder.Install, name)), FilePatience);
+            foreach (var name in placed) UpdateFolder.Retry(() => Move(Path.Combine(folder.Install, name), Path.Combine(folder.Incoming, name)), FilePatience, FileRetryInterval);
+            foreach (var name in saved) UpdateFolder.Retry(() => Move(Path.Combine(folder.Backup, name), Path.Combine(folder.Install, name)), FilePatience, FileRetryInterval);
             // Nothing is left to recover by hand.
             File.Delete(folder.Readme); UpdateFolder.DeleteDirectory(folder.Backup); UpdateFolder.DeleteDirectory(folder.Incoming);
             throw;

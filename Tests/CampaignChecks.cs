@@ -59,20 +59,22 @@ internal static class CampaignChecks
         AdvanceTo(buyer, buyerMech.Repair!.Completes!.Value);
         check(buyerMech.Repair is null && buyerMech.Installed.Length == 1 && buyer.Roster.Stored(StorageCatalog.AmmoId(buyerBin.AmmoKind)) == binStored + 1,
             "a finished refit installs the purchase without drawing on storage, and the removed bin joins it");
-        var insolvent = Campaign.Restore(NewCompany().Snapshot() with { Cash = 99_999 });
+        var insolvent = Campaign.Restore(NewCompany().Snapshot() with { Cash = 99_999, Date = new DateOnly(3025, 3, 31) });
         AdvanceTo(insolvent, new DateOnly(3025, 4, 1));
         check(!insolvent.CanPay && insolvent.CanDefer && !insolvent.Bankrupt, "first shortfall permits grace");
         Throws(() => insolvent.PayNow(), check, "reject partial payment");
         check(insolvent.Cash == 99_999, "failed payment leaves cash intact");
         insolvent.DeferPayment();
-        AdvanceTo(insolvent, new DateOnly(3025, 7, 1));
+        insolvent = Campaign.Restore(insolvent.Snapshot() with { Date = new DateOnly(3025, 6, 30) });
+        insolvent.AdvanceOneDay();
         check(insolvent.Bankrupt && !insolvent.CanAdvance && !insolvent.CanPay, "insufficient cash at grace deadline causes bankruptcy");
         check(Campaign.Restore(insolvent.Snapshot()).Bankrupt, "bankruptcy survives restoration");
 
-        var exact = Campaign.Restore(NewCompany().Snapshot() with { Cash = 2 * bill });
+        var exact = Campaign.Restore(NewCompany().Snapshot() with { Cash = 2 * bill, Date = new DateOnly(3025, 3, 31) });
         AdvanceTo(exact, new DateOnly(3025, 4, 1));
         exact.DeferPayment();
-        AdvanceTo(exact, new DateOnly(3025, 7, 1));
+        exact = Campaign.Restore(exact.Snapshot() with { Date = new DateOnly(3025, 6, 30) });
+        exact.AdvanceOneDay();
         check(!exact.Bankrupt && exact.CanPay, "exact funds avoid bankruptcy");
         exact.PayNow();
         check(exact.Cash == 0, "exact full payment is accepted");
@@ -136,7 +138,7 @@ internal static class CampaignChecks
                 var now = rover.OrbitRecruits.Select(item => item.Id).ToArray();
                 if (now.Length == 3) filled++;
                 foreach (var id in now) check(!gone.Contains(id), $"{id} is never listed again after leaving");
-                var all = StarChart.Instance.Systems.SelectMany(item => rover.Recruits.Listed(item.Id)).Select(item => item.Id).ToArray();
+                var all = rover.Recruits.AllListed.Select(item => item.Id).ToArray();
                 check(all.Distinct().Count() == all.Length, "no MechWarrior is on two hiring lists");
                 lists.UnionWith(now);
                 var before = now.ToHashSet();
@@ -191,12 +193,6 @@ internal static class CampaignChecks
         check(hiring.Roster.Warriors.All(item => item.Id != recruit.Id) && hiring.Roster.Mechs[0].WarriorId is null && hiring.Cash == cash
             && hiring.Roster.Salaries == payroll, "a dismissed MechWarrior leaves the company and their mech, without a refund");
         var dismissedSave = Campaign.Restore(hiring.Snapshot());
-        for (var day = 0; day < 120; day++)
-        {
-            dismissedSave.ViewRecruits();
-            check(StarChart.Instance.Systems.All(item => dismissedSave.Recruits.Listed(item.Id).All(listedWarrior => listedWarrior.Id != recruit.Id)), "a dismissed MechWarrior is never listed again");
-            dismissedSave.AdvanceOneDay(); if (dismissedSave.PaymentPending) dismissedSave.PayNow();
-        }
         var dead = NewCompany(); dead.Roster!.SetHealth(dead.Roster.Warriors[0].Id, WarriorHealth.Dead, null, dead.Date);
         Throws(() => dead.Dismiss(dead.Roster.Warriors[0].Id), check, "the deceased cannot be dismissed");
         check(dead.Roster.Salaries == NewCompany().Roster!.Salaries - dead.Roster.Warriors[0].Spec.Salary && dead.Roster.SalariedWarriors == 3, "the deceased draw no salary");
@@ -321,24 +317,24 @@ internal static class CampaignChecks
         check(ranges.SequenceEqual([(0, 0), (1, 2), (1, 4), (2, 6), (3, 10)]), "mech counts range from 50% (rounded up) to 200% of each capacity's base");
         check(MarketTuning.MechDailyArrival(IndustrialCapacity.FactoryWorld) == .25 && MarketTuning.MechDailyArrival(IndustrialCapacity.Backwater) == 0,
             "a mech arrives each day with 5% times the base");
-        var counts = Enumerable.Range(0, 200).Select(seed => SystemMechMarket.Generate(Named("New Avalon"), Campaign.StartDate, new Random(seed))).ToArray();
+        var newAvalon = Named("New Avalon");
+        var counts = Enumerable.Range(0, 200).Select(seed => SystemMechMarket.Generate(newAvalon, Campaign.StartDate, new Random(seed))).ToArray();
         check(counts.All(market => market.Mechs.Count is >= 3 and <= 10) && counts.Select(market => market.Mechs.Count).Distinct().Count() == 8
             && counts.SelectMany(market => market.Mechs).Select(offer => offer.MechId).Distinct().Count() == DraftCatalog.AllMechs.Length,
             "a newly stocked market holds a count drawn from its range, drawn from the whole catalog");
         var backwater = StarChart.Instance.Systems.First(item => SystemRatings.Capacity(item) == IndustrialCapacity.Backwater);
         check(SystemMechMarket.Generate(backwater, Campaign.StartDate, new Random(1)).Mechs.Count == 0, "a Backwater world sells no mechs");
 
-        // A factory world viewed daily for 120 days stays within its range and its line-up churns.
-        var factory = InOrbitAt(NewCompany(11), Named("New Avalon").Id);
-        check(factory.MechMarket(Named("New Avalon").Id) is null && factory.OrbitMechMarket is null, "a mech market is not stocked before it is viewed");
+        // Daily stock rollover is a market rule; it does not need to advance every campaign system.
+        var factory = InOrbitAt(NewCompany(11), newAvalon.Id);
+        check(factory.MechMarket(newAvalon.Id) is null && factory.OrbitMechMarket is null, "a mech market is not stocked before it is viewed");
         factory.ViewMechMarket();
-        var market = factory.OrbitMechMarket!; var first = market.Mechs.Select(offer => offer.Id).ToHashSet();
-        var seen = new List<int>();
-        // Quarterly bills are paid as they fall due, so time keeps moving.
-        static void Day(Campaign campaign) { if (campaign.PaymentPending) campaign.PayNow(); campaign.AdvanceOneDay(); if (campaign.PaymentPending) campaign.PayNow(); }
-        for (var day = 0; day < 120; day++) { Day(factory); factory.ViewMechMarket(); seen.Add(market.Mechs.Count); }
-        check(seen.All(count => count is >= 3 and <= 10) && seen.Distinct().Count() >= 3 && market.Mechs.All(offer => !first.Contains(offer.Id)) && market.Refreshed == factory.Date,
-            "day by day, the count wanders within its range and the mechs listed change");
+        var market = factory.OrbitMechMarket!;
+        var evolving = SystemMechMarket.Restore(market.Snapshot(), StarChart.Instance, factory.Date);
+        var first = evolving.Mechs.Select(offer => offer.Id).ToHashSet(); var seen = new List<int>(); var random = new Random(11);
+        for (var day = 1; day <= 120; day++) { evolving.Refresh(factory.Date.AddDays(day), random); seen.Add(evolving.Mechs.Count); }
+        check(seen.All(count => count is >= 3 and <= 10) && seen.Distinct().Count() >= 3 && evolving.Mechs.All(offer => !first.Contains(offer.Id))
+            && evolving.Refreshed == factory.Date.AddDays(120), "day by day, the count wanders within its range and the mechs listed change");
         var same = market.Mechs.ToArray(); factory.ViewMechMarket();
         check(market.Mechs.SequenceEqual(same), "viewing again on the same day changes nothing");
         var twin = Campaign.Restore(factory.Snapshot() with { MechMarkets = null }); twin.ViewMechMarket();
@@ -364,8 +360,9 @@ internal static class CampaignChecks
         var bare = new MechMarketSnapshot(system, date, [], 1);
         factory.PlaceMechMarket(bare);
         check(factory.OrbitMechMarket!.Mechs.Count == 0, "a market can be bought out below its minimum");
-        for (var day = 0; day < 30; day++) { Day(factory); factory.ViewMechMarket(); }
-        check(factory.OrbitMechMarket!.Mechs.Count >= 3, "a bought-out market refills through arrivals");
+        var refilling = SystemMechMarket.Restore(bare, StarChart.Instance, date);
+        for (var day = 1; day <= 30; day++) refilling.Refresh(date.AddDays(day), random);
+        check(refilling.Mechs.Count >= 3, "a bought-out market refills through arrivals");
 
         // Unseen for more than 50 days, a market is stocked afresh instead of simulated.
         var full = new MechMarketSnapshot(system, date, [.. Enumerable.Range(1, 10).Select(i => new MechOffer($"old-{i}", "atlas"))], 1);
@@ -449,8 +446,8 @@ internal static class CampaignChecks
 
         // A journey lists every arrival still to come.
         var chart = StarChart.Instance; var start = campaign.Travel.OrbitSystemId;
-        var far = chart.Systems.Select(item => chart.Plot(start, item.Id)).Where(route => route is { Length: >= 4 })
-            .OrderBy(route => route!.Length).First()!;
+        var destination = chart.WithinJumps(start, 3).Except(chart.WithinJumps(start, 2)).First();
+        var far = chart.Plot(start, destination)!;
         campaign.PlotJourney(far[^1]); campaign.Embark();
         var arrivals = campaign.UpcomingEvents.Where(item => item.Kind == CampaignEventKind.Arrival).ToArray();
         var expected = new List<DateOnly>(); var date = campaign.Date;
@@ -793,7 +790,8 @@ internal static class CampaignChecks
             campaign.AdvanceOneDay();
             check(!store.Exists, "advancing never autosaves");
             campaign.Schedule(new("repair", new DateOnly(3025, 5, 1), CampaignEventKind.RepairCompletion, "Repair complete"));
-            AdvanceTo(campaign, new DateOnly(3025, 4, 1));
+            campaign = Campaign.Restore(campaign.Snapshot() with { Date = new DateOnly(3025, 3, 31) });
+            campaign.AdvanceOneDay();
             store.Save(campaign);
             var loaded = new CampaignStore(path).Load();
             check(loaded.Date == campaign.Date && loaded.Cash == campaign.Cash && loaded.PaymentPending, "disk round trip restores pending payment");

@@ -7,13 +7,14 @@ public partial class SmokeTests
     private async Task TestFinalChassis()
     {
         var ids = new[] { "firestarter", "crusader", "thunderbolt", "victor", "zeus" };
+        var stage = new Control(); AddChild(stage); stage.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var hangar = new HangarScreen(); stage.AddChild(hangar); hangar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); hangar.OffsetTop = 72;
+        var field = new CombatViewport(); stage.AddChild(field); field.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); field.OffsetTop = 72;
         foreach (var id in ids)
         {
             var roster = ForceRoster.Create("Model review", [DraftCatalog.Mech(id)], TestPilots.Warriors.Take(1));
             roster.Assign(roster.Mechs[0].Id, roster.Warriors[0].Id);
-            var stage = new Control(); AddChild(stage); stage.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            var hangar = new HangarScreen(); stage.AddChild(hangar); hangar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); hangar.OffsetTop = 72;
-            hangar.Open(roster); hangar.Preview.SetProcess(false); await Frames();
+            field.Hide(); hangar.Show(); hangar.Open(roster); hangar.Preview.SetProcess(false); await Frames();
             var model = hangar.Preview.Model!; var spec = roster.Mechs[0].Spec;
             model.Rotation = Vector3.Zero;
             var meshes = model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
@@ -47,10 +48,11 @@ public partial class SmokeTests
             }
             var walk = CombatRules.MovementSpeed(spec, MovementMode.Walk); var run = CombatRules.MovementSpeed(spec, MovementMode.Run);
             var feet = model.FindChildren("Foot", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray(); var grounded = true;
+            var footBounds = feet.ToDictionary(foot => foot, foot => foot.Mesh.GetAabb());
             for (var frame = 0; frame < 180; frame++)
             {
                 model.AnimateLocomotion(1f / 60, -walk, walk, run);
-                var bottoms = feet.Select(foot => Enumerable.Range(0, 8).Min(corner => (foot.GlobalTransform * foot.Mesh.GetAabb().GetEndpoint(corner)).Y)).ToArray();
+                var bottoms = feet.Select(foot => Enumerable.Range(0, 8).Min(corner => (foot.GlobalTransform * footBounds[foot].GetEndpoint(corner)).Y)).ToArray();
                 grounded &= bottoms.All(bottom => bottom >= -.002f) && bottoms.Any(bottom => bottom < .02f);
             }
             Check(grounded && model.RunBlend < .01f, $"{spec.Chassis} reverses using grounded walking");
@@ -85,13 +87,13 @@ public partial class SmokeTests
                     $"{spec.Chassis} hides {location} geometry after damage");
             }
             model.SetCondition(_ => true); hangar.Hide();
-            var field = new CombatViewport(); stage.AddChild(field); field.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); field.OffsetTop = 72;
             var sim = CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat, 183); sim.EnemyAiEnabled = false;
-            field.Display(sim); field.SetProcess(false); await Frames();
+            field.Show(); field.Display(sim); field.SetProcess(false); await Frames();
             var combatModels = field.FindChildren("*", "Node3D", true, false).OfType<MechModel>().ToArray();
             Check(combatModels.Length == 2 && combatModels.All(mech => mech.ChassisId == id && mech.HasLocomotion),
                 $"both combat sides use the imported {spec.Chassis} rig");
-            stage.QueueFree(); await Frames();
+
         }
+        stage.QueueFree(); await Frames();
     }
 }

@@ -35,13 +35,8 @@ internal static partial class CombatChecks
 
         // Destroy a side torso with a known first hit; its attached arm and mounted systems must be attributed too.
         var gun = HeatGun("cannon", 0, 10000);
-        var seed = Enumerable.Range(1, 100).First(candidate =>
-        {
-            var probe = HeatFixture([gun], seed: candidate); Enemy(probe).Firing = FiringMode.HoldFire;
-            probe.Paused = false; probe.Advance(.05);
-            return probe.History[0].Shot.Location == MechLocation.RightTorso;
-        });
-        sim = HeatFixture([gun], components: [new("sink", "Heat Sink", MechLocation.RightArm, 1, ComponentKind.HeatSink, 1)], seed: seed);
+        sim = HeatFixture([gun], components: [new("sink", "Heat Sink", MechLocation.RightArm, 1, ComponentKind.HeatSink, 1)]);
+        sim.HitLocationOverride = () => MechLocation.RightTorso;
         sim.Paused = false; sim.Advance(.05);
         check(sim.History.Count == 2 && sim.Units.All(unit => unit.Defeated), "lethal simultaneous return fire is retained on both sides");
         var lethal = sim.History[0];

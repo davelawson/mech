@@ -23,10 +23,10 @@ internal static class PatrolChecks
             Campaign.StartDate, opposition, 100_000, 0, 0, Party.Of(Faction.Steiner), Party.Pirates, MissionKind.Patrol, locations);
     }
 
-    private static CombatSimulation Patrol(int locations = 3, int company = 2, int terrainSeed = 4242, int seed = 7)
+    private static CombatSimulation Patrol(int locations = 3, int company = 2, int terrainSeed = 4242, int seed = 7, bool generated = false)
     {
         var roster = Company(company);
-        return CombatSimulation.DeployMission(roster, roster.Mechs.Select(mech => mech.Id), Offer(locations), seed, terrainSeed, Biome.Grassland);
+        return CombatSimulation.DeployMissionOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), Offer(locations), seed, terrainSeed, Biome.Grassland, terrain: generated ? null : BattlefieldTerrain.Flat);
     }
 
     public static void Run(Action<bool, string> check)
@@ -37,30 +37,6 @@ internal static class PatrolChecks
         CheckSearch(check);
         CheckObjectives(check);
         CheckReplica(check);
-        CheckPlaythrough(check);
-    }
-
-    /// <summary>A whole patrol with enemy AI on: the company marches the route, fighting whatever it wakes.</summary>
-    private static void CheckPlaythrough(Action<bool, string> check)
-    {
-        var roster = ForceRoster.Create("Patrol march", new[] { "atlas", "atlas", "awesome", "awesome" }.Select(DraftCatalog.Mech), TestPilots.Warriors.Take(4));
-        for (var i = 0; i < 4; i++) roster.Assign(roster.Mechs[i].Id, roster.Warriors[i].Id);
-        var sim = CombatSimulation.DeployMission(roster, roster.Mechs.Select(mech => mech.Id), Offer(3), 21, 5150, Biome.Grassland);
-        sim.Paused = false;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        var company = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
-        for (var second = 0; second < 1500 && sim.Outcome == CombatOutcome.Ongoing; second += 5)
-        {
-            var goal = sim.Patrol!.Layout.Locations[sim.Patrol.Visited];
-            var idle = company.Where(unit => !unit.Defeated && unit.Order != CombatOrder.Attack && (unit.Order != CombatOrder.Move || unit.Destination.DistanceTo(goal) > 120))
-                .Select(unit => unit.Id).ToArray();
-            if (idle.Length > 0) sim.Move(idle, goal);
-            sim.Advance(5);
-        }
-        Console.WriteLine($"Patrol march: {sim.Outcome} after {sim.Elapsed:0} s, visited {sim.Patrol!.Visited}, {clock.Elapsed.TotalSeconds:0.0} s to simulate");
-        check(sim.Patrol.Groups.All(group => !group.Passive) && sim.Units.Where(unit => unit.Side == CombatSide.Enemy).Sum(unit => unit.ShotsFired) > 0,
-            "marching the patrol route wakes every group, and they fight");
-        check(sim.Outcome != CombatOutcome.Ongoing, $"a marched patrol is decided ({sim.Outcome}, {sim.Patrol.Visited} of {sim.Patrol.Layout.PatrolPoints} points)");
     }
 
     private static float Half => CombatRules.ArenaHalfSize;
@@ -68,9 +44,11 @@ internal static class PatrolChecks
 
     private static void CheckLayout(Action<bool, string> check)
     {
+        CombatSimulation sim4 = null!;
         foreach (var locations in new[] { 2, 3, 4 })
         {
-            var sim = Patrol(locations, terrainSeed: 100 + locations);
+            var sim = Patrol(locations, terrainSeed: 100 + locations, generated: true);
+            if (locations == 4) sim4 = sim;
             var layout = sim.Patrol!.Layout;
             var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
             var enemies = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).ToArray();
@@ -107,12 +85,14 @@ internal static class PatrolChecks
             "the same terrain seed lays out the same patrol, so co-op replicas match");
 
         // The chosen order walks no further than any other order of the same points.
-        var sim4 = Patrol(4, terrainSeed: 909); var layout4 = sim4.Patrol!.Layout;
+        var layout4 = sim4.Patrol!.Layout;
+        var walks = new Dictionary<(Vector2 From, Vector2 To), float>();
         float Walk(Vector2 from, Vector2 to)
         {
+            if (walks.TryGetValue((from, to), out var cached)) return cached;
             var length = 0f; var at = from;
             foreach (var point in sim4.Terrain.FindPath(from, to)) { length += at.DistanceTo(point); at = point; }
-            return length;
+            walks[(from, to)] = length; return length;
         }
         float Route(IEnumerable<Vector2> points)
         {

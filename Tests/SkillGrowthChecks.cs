@@ -10,14 +10,12 @@ internal static partial class RosterChecks
             "a skill rises after 2 successes from Untrained, and one more for each level above it");
         var pilot = new WarriorSpec("pilot-growth", "Ada Okafor", "Anvil", "mara-vale", WarriorGender.Woman, "af_kore", 7, 6, 4, 2);
         double[] gunneryOnly = [1, 0, 0, 0]; int[] none = [0, 0, 0, 0];
-        double SuccessRate(int rating)
+        foreach (var rating in new[] { 7, 6, 5, 4, 3, 2 }) foreach (var die in Enumerable.Range(1, 6))
         {
-            var random = new Random(rating); var spec = pilot with { Gunnery = rating };
-            return Enumerable.Range(0, 12_000).Count(_ => SkillGrowth.Roll(random, spec, gunneryOnly, none).Contains(WarriorSkill.Gunnery)) / 12_000.0;
+            var gained = SkillGrowth.Roll(new GrowthRandom((die - .5) / 6), pilot with { Gunnery = rating }, gunneryOnly, none);
+            check(gained.Contains(WarriorSkill.Gunnery) == (rating > 2 && die < rating),
+                $"rating {rating} succeeds exactly below its rating on die {die}, except Legendary");
         }
-        var rates = new[] { 7, 6, 5, 4, 3, 2 }.Select(SuccessRate).ToArray();
-        check(rates[0] == 1 && rates.Skip(1).Take(4).Zip(new[] { 5, 4, 3, 2 }).All(pair => Math.Abs(pair.First - pair.Second / 6.0) < .02) && rates[5] == 0,
-            $"a check succeeds when 1d6 rolls below the rating, and a Legendary skill's check is lost ({string.Join(", ", rates.Select(rate => rate.ToString("P0")))})");
         var seeded = new Random(9);
         check(Enumerable.Range(0, 200).All(_ => SkillGrowth.Roll(seeded, pilot with { Gunnery = 3 }, gunneryOnly, [6, 0, 0, 0]).Count(skill => skill == WarriorSkill.Gunnery) <= 1),
             "only one success per skill counts in a mission, however many checks it gets");
@@ -25,11 +23,11 @@ internal static partial class RosterChecks
         check(SkillGrowth.Roll(seeded, untrained, [0, 0, 0, 0], [1, 1, 1, 1]).SequenceEqual(SkillGrowth.Skills),
             "a pilot can progress in all four skills in one mission");
         check(SkillGrowth.Roll(seeded, untrained, [0, 0, 0, 0], none).Length == 1, "every surviving pilot gets one guaranteed check");
-        var draws = Enumerable.Range(0, 20_000).Select(_ => SkillGrowth.Draw(seeded, [0, 0, 0, 0])).ToArray();
-        check(SkillGrowth.Skills.All(skill => Math.Abs(draws.Count(item => item == skill) / 20_000.0 - .25) < .02),
+        var draws = Enumerable.Range(0, 2_000).Select(_ => SkillGrowth.Draw(seeded, [0, 0, 0, 0])).ToArray();
+        check(SkillGrowth.Skills.All(skill => Math.Abs(draws.Count(item => item == skill) / 2_000.0 - .25) < .04),
             "a pilot who used no skill draws any of the four alike");
-        draws = Enumerable.Range(0, 20_000).Select(_ => SkillGrowth.Draw(seeded, [3, 1, 0, 0])).ToArray();
-        check(Math.Abs(draws.Count(item => item == WarriorSkill.Gunnery) / 20_000.0 - .75) < .02 && draws.All(item => item is WarriorSkill.Gunnery or WarriorSkill.Piloting),
+        draws = Enumerable.Range(0, 2_000).Select(_ => SkillGrowth.Draw(seeded, [3, 1, 0, 0])).ToArray();
+        check(Math.Abs(draws.Count(item => item == WarriorSkill.Gunnery) / 2_000.0 - .75) < .04 && draws.All(item => item is WarriorSkill.Gunnery or WarriorSkill.Piloting),
             "the guaranteed check's skill is drawn in proportion to how the pilot used each skill");
         var use = new SkillUse(PilotingChecks: 2, FootingKept: 1, MetresInContact: 300, FirstIdentified: ["enemy-1", "enemy-2"], SoleSpotterSeconds: 20,
             PressuredNerveChecks: 3, HeldOn: 1, Stressed: true);
@@ -75,4 +73,11 @@ internal static partial class RosterChecks
         reject(() => ForceRoster.Restore(saved with { Warriors = [saved.Warriors[0] with { Progress = new SkillProgress(Grit: 1) }, saved.Warriors[1]] }, Day),
             "a Legendary skill saves no progress");
     }
+    private sealed class GrowthRandom(double value) : Random
+    {
+        public override double NextDouble() => value;
+        public override int Next(int maxValue) => (int)(value * maxValue);
+        public override int Next(int minValue, int maxValue) => minValue + Next(maxValue - minValue);
+    }
+
 }

@@ -83,7 +83,7 @@ internal static class TacticsChecks
         EnemyMech[] six = [.. new[] { "locust", "jenner", "griffin", "wolverine", "catapult", "awesome" }.Select(mech => new EnemyMech(mech, WarriorExperience.Sergeant))];
         var offer = new MissionOffer("offer-1", "Raid", "Briefing.", "Destroy", StarChart.Instance.StartingSystemId, Campaign.StartDate, six, 100_000, 0, 0,
             Party.Of(Faction.Steiner), Party.Pirates, MissionKind.Raid);
-        var raid = CombatSimulation.DeployMission(roster, [roster.Mechs[0].Id], offer, 5, 183, Biome.Grassland);
+        var raid = CombatSimulation.DeployMissionOnTerrain(roster, [roster.Mechs[0].Id], offer, 5, 183, Biome.Grassland, terrain: BattlefieldTerrain.Flat);
         var landed = raid.Units.Where(unit => unit.Side == CombatSide.Enemy).GroupBy(unit => unit.TacticalGroup).ToArray();
         check(landed.Length == 2 && landed.All(lance => lance.All(unit => lance.All(other => other.Position.DistanceTo(unit.Position) <= CombatRules.DropSiteRadius * 2 + 1))),
             "each lance of a mission's opposition lands together on its own drop site");
@@ -325,6 +325,7 @@ internal static class TacticsChecks
         losing.Advance(CombatRules.WindDownSeconds * 5);
         check(losing.Outcome == CombatOutcome.Ongoing && !losing.WindingDown && beaten.Fleeing && losing.OnlyFleeingLeft,
             "the last enemy fleeing does not end the battle");
+        beaten.Position = new(0, CombatRules.ArenaHalfSize - 30); beaten.Facing = Vector2.Down;
         Escapes(check, losing, beaten);
         var report = losing.MissionReport();
         check(Salvage.Pool(report).All(option => option.UnitId != beaten.Id) && report.EnemyWarriorsSpared == 1,
@@ -377,8 +378,8 @@ internal static class TacticsChecks
             "ending the battle on the last enemy's unanswered offer wins it, and the mech escapes");
 
         // A wall of rock along the edge it runs toward: it leaves by the nearest stretch it can reach.
-        var wall = new BattlefieldTerrain(1, [.. Enumerable.Range(-8, 17).Select(i => new TerrainPatch(TerrainKind.Rock, new(i * 100, 2840), 90, 120))], []);
-        var cornered = Enemy("jenner", new(0, 2000));
+        var wall = new BattlefieldTerrain(1, [.. Enumerable.Range(-2, 5).Select(i => new TerrainPatch(TerrainKind.Rock, new(i * 100, 2840), 90, 120))], []);
+        var cornered = Enemy("jenner", new(0, 2700));
         var barred = BattleOn(wall, cornered, Friend("awesome", new(0, 600)));
         cornered.Fleeing = true;
         check(!wall.Passable(new(0, CombatRules.ArenaHalfSize - CombatRules.UnitRadius)), "the rock bars the edge straight away from the company");
@@ -386,7 +387,7 @@ internal static class TacticsChecks
         check(cornered.FleeExit is { } exit && wall.Passable(exit), "a mech whose way off the map is barred finds another");
 
         // A wall across its way that leaves the edge beyond reachable: it walks around, without jumping.
-        var across = new BattlefieldTerrain(1, [.. Enumerable.Range(-5, 11).Select(i => new TerrainPatch(TerrainKind.Rock, new(i * 100, 2600), 90, 40))], []);
+        var across = new BattlefieldTerrain(1, [.. Enumerable.Range(-2, 5).Select(i => new TerrainPatch(TerrainKind.Rock, new(i * 100, 2600), 90, 40))], []);
         var walker = Enemy("griffin", new(0, 2450));
         var around = BattleOn(across, walker, Friend("awesome", new(0, 600)));
         walker.Fleeing = true;

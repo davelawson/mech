@@ -19,7 +19,7 @@ public partial class SmokeTests
             foreach (var choice in screen.ForceChoices) choice.ButtonPressed = true;
             screen.TerrainSeedInput.Text = "183";
             screen.ChooseBiome(Biome.Valley);
-            screen.LaunchButton.EmitSignal(BaseButton.SignalName.Pressed); await Land(screen);
+            screen.Begin(CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat)); await Frames();
             await Frames();
             var sim = screen.Simulation!; var field = screen.Battlefield;
             var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();

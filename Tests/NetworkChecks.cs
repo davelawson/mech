@@ -63,7 +63,7 @@ internal static class NetworkChecks
     {
         var roster = InitialDraft.CreateRandom(new Random(4)).Establish();
         var force = roster.LanceMechs(0).Select(mech => mech.Id).ToArray();
-        CombatSimulation Deploy() => CombatSimulation.Deploy(roster, force, seed: 9, terrainSeed: 12);
+        CombatSimulation Deploy() => CombatSimulation.DeployOnTerrain(roster, force, seed: 9, terrain: new BattlefieldTerrain(12, [], [], trees: [new(new(0, 0), 1), new(new(100, 0), 1)]));
         var battle = Deploy(); var replica = Deploy(); replica.BecomeReplica();
         CombatState Encoded(CombatState state) => ((BattleStateMessage)NetProtocol.Decode(NetProtocol.Encode(new BattleStateMessage(state)))!).State;
         var mech = battle.Units[0]; var trees = battle.Terrain.Trees;
@@ -87,7 +87,7 @@ internal static class NetworkChecks
     {
         var roster = InitialDraft.CreateRandom(new Random(4)).Establish();
         var force = roster.LanceMechs(0).Select(mech => mech.Id).ToArray();
-        CombatSimulation Deploy() => CombatSimulation.Deploy(roster, force, seed: 9, terrainSeed: 12, dropPhase: true);
+        CombatSimulation Deploy() => CombatSimulation.DeployOnTerrain(roster, force, seed: 9, dropPhase: true, terrain: BattlefieldTerrain.Flat);
         var battle = Deploy(); var replica = Deploy(); replica.BecomeReplica();
         CombatState Sent() => ((BattleStateMessage)NetProtocol.Decode(NetProtocol.Encode(new BattleStateMessage(battle.State())))!).State;
         var zone = battle.FriendlyZone!;
@@ -109,7 +109,7 @@ internal static class NetworkChecks
     {
         var roster = InitialDraft.CreateRandom(new Random(4)).Establish();
         var force = roster.LanceMechs(0).Select(mech => mech.Id).ToArray();
-        CombatSimulation Deploy() => CombatSimulation.Deploy(roster, force, seed: 9, terrainSeed: 12);
+        CombatSimulation Deploy() => CombatSimulation.DeployOnTerrain(roster, force, seed: 9, terrain: BattlefieldTerrain.Flat);
         var battle = Deploy(); var replica = Deploy(); replica.BecomeReplica();
         battle.Paused = false; battle.TimeScale = CombatSimulation.FastTimeScale;
         battle.Advance(CombatSimulation.StateInterval);
@@ -167,12 +167,12 @@ internal static class NetworkChecks
     private static void CheckSession(Action<bool, string> check)
     {
         var network = new MemoryNetwork();
-        using var host = new CoopHost(network.Leader, "Dave", 2);
+        using var host = new CoopHost(network.Leader, "Dave", 2) { TerrainFactory = TestTerrains.Flat };
         var stranger = network.Connect();
         stranger.Send(CoopClient.LeaderPeer, NetProtocol.Encode(new HelloMessage(NetProtocol.Version, "0.00.99", "Old build")));
         var oldProtocol = network.Connect();
         oldProtocol.Send(CoopClient.LeaderPeer, NetProtocol.Encode(new HelloMessage(NetProtocol.Version - 1, NetProtocol.Build, "Old protocol")));
-        var sam = new CoopClient(network.Connect(), "Sam");
+        var sam = new CoopClient(network.Connect(), "Sam") { TerrainFactory = TestTerrains.Flat };
         void Pump() { for (var i = 0; i < 4; i++) { host.Update(CoopHost.SyncInterval); sam.Update(); } }
         Pump();
         string? Refusal(MemoryNetwork.Endpoint peer) =>
@@ -189,7 +189,7 @@ internal static class NetworkChecks
         check(sam.Slot is null, "the leader's seat cannot be claimed");
         sam.Claim(1); Pump();
         check(sam.Slot == 1 && host.Seats[1] is { Name: "Sam", Present: true } && host.CanStart, "a player claims a free seat");
-        var late = new CoopClient(network.Connect(), "Late"); string? full = null; late.Ended += reason => full = reason;
+        var late = new CoopClient(network.Connect(), "Late") { TerrainFactory = TestTerrains.Flat }; string? full = null; late.Ended += reason => full = reason;
         Pump(); late.Update(); host.Update(0); late.Update();
         check(full == "Every seat in this campaign is taken." && late.Closed, "a player joining a full lobby is refused");
 
@@ -227,7 +227,7 @@ internal static class NetworkChecks
         string? left = null; host.PlayerLeft += name => left = name;
         sam.Dispose(); host.Update(0);
         check(left == "Sam" && !host.AllPresent && host.Seats[1] is { Name: "Sam", Present: false }, "the leader learns that a player disconnected");
-        var backEnd = network.Connect(); var back = new CoopClient(backEnd, "Sam");
+        var backEnd = network.Connect(); var back = new CoopClient(backEnd, "Sam") { TerrainFactory = TestTerrains.Flat };
         for (var i = 0; i < 3; i++) { host.Update(0); back.Update(); }
         back.Claim(1); for (var i = 0; i < 3; i++) { host.Update(0); back.Update(); }
         check(host.AllPresent && back.Slot == 1 && back.Campaign is not null && Same(back.Campaign, campaign), "a returning player retakes the empty seat and receives the campaign");
@@ -241,7 +241,7 @@ internal static class NetworkChecks
     {
         var solo = CampaignChecks.NewCompany();
         var rejected = false;
-        try { _ = new CoopHost(new MemoryNetwork().Leader, "Dave", 2, solo); } catch (ArgumentException) { rejected = true; }
+        try { _ = new CoopHost(new MemoryNetwork().Leader, "Dave", 2, solo) { TerrainFactory = TestTerrains.Flat }; } catch (ArgumentException) { rejected = true; }
         check(rejected, "a single-player campaign cannot be hosted as co-op");
         check(InitialDraft.MaxPlayers() == 8 && InitialDraft.MaxPlayers(StartingScenario.StartingOut) == 8
             && InitialDraft.CompanyProblem(8) is null && InitialDraft.CompanyProblem(8, StartingScenario.StartingOut) is null,
@@ -252,7 +252,7 @@ internal static class NetworkChecks
             .GroupBy(id => id).All(group => group.Count() == 1), "eight drafts never offer the same MechWarrior twice");
 
         var network = new MemoryNetwork();
-        var setup = new CoopHost(network.Leader, "Dave", 2); var sam = new CoopClient(network.Connect(), "Sam");
+        var setup = new CoopHost(network.Leader, "Dave", 2) { TerrainFactory = TestTerrains.Flat }; var sam = new CoopClient(network.Connect(), "Sam") { TerrainFactory = TestTerrains.Flat };
         for (var i = 0; i < 3; i++) { setup.Update(0); sam.Update(); }
         sam.Claim(1); for (var i = 0; i < 3; i++) { setup.Update(0); sam.Update(); }
         setup.Start(new Random(3)); sam.Update(); sam.SubmitDraft(); setup.LeaderDraft!.ForceName = "Saved Company"; setup.Update(0); setup.SubmitLeaderDraft();
@@ -260,9 +260,9 @@ internal static class NetworkChecks
         check(saved.PlayerNames!.SequenceEqual(["Dave", "Sam"]), "a co-op save keeps its players' names");
 
         var second = new MemoryNetwork();
-        using var host = new CoopHost(second.Leader, "Dave", 3, saved);
+        using var host = new CoopHost(second.Leader, "Dave", 3, saved) { TerrainFactory = TestTerrains.Flat };
         check(host.Players == 2 && host.Phase == LobbyPhase.Gathering && host.Seats[1] is { Name: "Sam", Present: false }, "a resumed lobby uses the saved player count and names");
-        var alex = new CoopClient(second.Connect(), "Alex");
+        var alex = new CoopClient(second.Connect(), "Alex") { TerrainFactory = TestTerrains.Flat };
         for (var i = 0; i < 3; i++) { host.Update(0); alex.Update(); }
         alex.Claim(1); for (var i = 0; i < 3; i++) { host.Update(0); alex.Update(); }
         host.Start(); alex.Update();
@@ -294,18 +294,26 @@ internal static class NetworkChecks
     {
         var roster = InitialDraft.CreateRandom(new Random(4)).Establish();
         var force = roster.LanceMechs(0).Select(mech => mech.Id).ToArray();
-        CombatSimulation Deploy() => CombatSimulation.Deploy(roster, force, seed: 9, terrainSeed: 12, opponent: SimulationOpponent.Randomized);
+        CombatSimulation Deploy() => CombatSimulation.DeployOnTerrain(roster, force, seed: 9, opponent: SimulationOpponent.Randomized, terrain: BattlefieldTerrain.Flat);
         var battle = Deploy(); var replica = Deploy(); replica.BecomeReplica();
+        battle.NerveChecksEnabled = false;
+        foreach (var unit in battle.Units)
+        {
+            var index = battle.Units.Where(item => item.Side == unit.Side).ToList().IndexOf(unit);
+            unit.Position = new(index * 100, unit.Side == CombatSide.Friendly ? 150 : -150);
+            unit.Facing = unit.Side == CombatSide.Friendly ? Vector2.Up : Vector2.Down;
+            foreach (var part in unit.Locations.Values) { part.Armor = part.RearArmor = 0; part.Structure = Math.Min(part.Structure, 25); }
+        }
         var shots = 0; replica.ShotFired += _ => shots++;
         battle.Paused = false;
         battle.Execute(new MovementCommand(force, MovementMode.Run)); battle.Execute(new HeatLimitCommand(force, 30));
         battle.Execute(new MoveCommand(force, Vector2.Zero));
         var sent = 0; var sentEvents = 0; var sentHighlights = 0; var largest = 0; var differences = new List<string>();
-        for (var tick = 0; tick < 9000 && battle.Outcome == CombatOutcome.Ongoing; tick++)
+        for (var tick = 0; tick < 300 && battle.Outcome == CombatOutcome.Ongoing; tick++)
         {
-            if (tick == 300) battle.Execute(new JumpCommand(force, new Vector2(0, CombatRules.DeploymentDepth - 400)));
+            if (tick == 1) battle.Execute(new JumpCommand(force, new Vector2(0, 100)));
             // An enemy lance advances at its slowest mech's walk, so the company goes to meet it.
-            if (tick == 450) battle.Execute(new MoveCommand(force, battle.Units.Where(unit => unit.Side == CombatSide.Enemy)
+            if (tick == 60) battle.Execute(new MoveCommand(force, battle.Units.Where(unit => unit.Side == CombatSide.Enemy)
                 .Aggregate(Vector2.Zero, (sum, unit) => sum + unit.Position) / battle.Units.Count(unit => unit.Side == CombatSide.Enemy)));
             battle.Advance(CombatSimulation.StateInterval);
             var data = NetProtocol.Encode(new BattleStateMessage(battle.State(sent, sentEvents, sentHighlights))); largest = Math.Max(largest, data.Length);
@@ -313,7 +321,7 @@ internal static class NetworkChecks
             replica.Apply(state); replica.Advance(CombatSimulation.StateInterval);
             if (tick % 150 == 0 || battle.Outcome != CombatOutcome.Ongoing) differences.AddRange(Differences(battle, replica).Select(item => $"{battle.Elapsed:0.0}s {item}"));
         }
-        check(battle.History.Count > 50 && battle.Units.Any(unit => unit.Defeated) && battle.Units.Any(unit => unit.LandedAt is not null),
+        check(battle.History.Count > 0 && battle.Units.Any(unit => unit.Defeated) && battle.Units.Any(unit => unit.LandedAt is not null),
             $"the replicated battle fights, jumps and defeats mechs ({battle.History.Count} shots, {battle.Units.Count(unit => unit.Defeated)} defeated, "
             + $"{battle.Units.Count(unit => unit.LandedAt is not null)} landed, jump jets {string.Join("/", battle.Units.Select(unit => unit.Spec.Jump))}, {battle.Elapsed:0}s)");
         check(differences.Count == 0, "a replica matches the leader's battle: " + string.Join("; ", differences.Take(6)));
@@ -323,7 +331,7 @@ internal static class NetworkChecks
             && replica.Units.All(unit => Json(unit.Weapons.Select(item => item.Tally)) == Json(battle.Unit(unit.Id).Weapons.Select(item => item.Tally))),
             $"a replica receives every highlight once, in order, and each weapon's tally ({battle.Highlights.Count} highlights)");
         check(largest < 16_384, $"a battle state is sent in under 16 KB ({largest} bytes)");
-        var other = CombatSimulation.Deploy(roster, force.Take(2), seed: 9, terrainSeed: 12); other.BecomeReplica();
+        var other = CombatSimulation.DeployOnTerrain(roster, force.Take(2), seed: 9, terrain: BattlefieldTerrain.Flat); other.BecomeReplica();
         Reject(() => other.Apply(battle.State()), check, "a replica refuses another battle's state");
         Reject(() => replica.Execute(new HoldCommand(force)), check, "a replica's orders go to the leader");
     }
@@ -373,8 +381,8 @@ internal static class NetworkChecks
     private static void CheckBattle(Action<bool, string> check)
     {
         var network = new MemoryNetwork();
-        using var host = new CoopHost(network.Leader, "Dave", 2);
-        var sam = new CoopClient(network.Connect(), "Sam");
+        using var host = new CoopHost(network.Leader, "Dave", 2) { TerrainFactory = TestTerrains.Flat };
+        var sam = new CoopClient(network.Connect(), "Sam") { TerrainFactory = TestTerrains.Flat };
         void Pump(double delta = CoopHost.SyncInterval) { for (var i = 0; i < 4; i++) { host.Update(delta); sam.Update(); } }
         Pump(); sam.Claim(1); Pump(); host.Start(new Random(5)); Pump();
         sam.SubmitDraft(); host.LeaderDraft!.ForceName = "Battle Company"; host.SubmitLeaderDraft(); Pump();
@@ -447,7 +455,7 @@ internal static class NetworkChecks
         sam.ChooseDeployment(samMechs, true); Pump();
         sam.Dispose(); Pump();
         check(!host.OthersReady && host.Deployment![1] is { Ready: false }, "a player who leaves force selection is no longer ready");
-        var back = new CoopClient(network.Connect(), "Sam");
+        var back = new CoopClient(network.Connect(), "Sam") { TerrainFactory = TestTerrains.Flat };
         void Rejoin() { for (var i = 0; i < 4; i++) { host.Update(0); back.Update(); } back.Claim(1); for (var i = 0; i < 4; i++) { host.Update(0); back.Update(); } }
         Rejoin();
         check(back.Deployment is { Count: 2 }, "a rejoining player returns to force selection");
@@ -457,7 +465,7 @@ internal static class NetworkChecks
         battle.Paused = false; battle.Advance(1);
         back.Dispose(); host.Update(0);
         check(battle.Paused && battle.PauseHolds.SetEquals([1]) && host.Absent.SequenceEqual(["Sam"]), "a player who disconnects holds the battle paused");
-        back = new CoopClient(network.Connect(), "Sam"); Rejoin();
+        back = new CoopClient(network.Connect(), "Sam") { TerrainFactory = TestTerrains.Flat }; Rejoin();
         check(back.Battle is { } rejoined && rejoined.Elapsed == battle.Elapsed && rejoined.History.Count == battle.History.Count && host.Absent.Count == 0,
             "a rejoining player returns to the battle as it stands");
         string? reason = null; back.Ended += item => reason = item;

@@ -82,8 +82,7 @@ internal static class TreeChecks
 
     private static void CheckGeneration(Action<bool, string> check)
     {
-        var valley = BattlefieldTerrain.Generate(183); var repeat = BattlefieldTerrain.Generate(183);
-        check(valley.Trees.SequenceEqual(repeat.Trees), "the terrain seed recreates every tree");
+        var valley = TestTerrains.Generated(183);
         check(valley.Trees.Count is > 9000 and < 11000, $"valley maps hold about 10,000 trees: {valley.Trees.Count}");
         var misplaced = valley.Trees.Where(tree => valley.OnRoad(tree.Position) || valley.LiquidAt(tree.Position) is not null || valley.Cliff(tree.Position)
             || valley.Patches.Any(rock => rock.Center.DistanceTo(tree.Position) < rock.Radius + 3)
@@ -92,9 +91,14 @@ internal static class TreeChecks
         check(misplaced.Length == 0, "trees keep off roads, streets, liquid, cliffs, rocks, buildings and the arena's edge: " + string.Join("; ", misplaced));
         check(valley.Trees.All(tree => valley.TreesWithin(tree.Position, 5.9f) == 1 && tree.Scale is >= .8f and <= 1.35f),
             "trees stand at least 6 m apart, at 0.8–1.35 of the standard size");
-        var lone = valley.Trees.Count(tree => valley.TreesWithin(tree.Position, BattlefieldTerrain.VegetationRadius) < BattlefieldTerrain.LightVegetation);
-        var heavy = valley.Trees.Count(tree => valley.VegetationAt(tree.Position) == VegetationLevel.Heavy);
-        var light = valley.Trees.Count(tree => valley.VegetationAt(tree.Position) == VegetationLevel.Light);
+        int lone = 0, heavy = 0, light = 0;
+        foreach (var tree in valley.Trees)
+        {
+            var count = valley.TreesWithin(tree.Position, BattlefieldTerrain.VegetationRadius);
+            if (count < BattlefieldTerrain.LightVegetation) lone++;
+            else if (count >= BattlefieldTerrain.HeavyVegetation) heavy++;
+            else light++;
+        }
         check(lone > valley.Trees.Count / 20 && heavy > valley.Trees.Count / 4 && light > valley.Trees.Count / 10,
             $"trees scatter as lone trees, thin edges and dense woods: {lone} lone, {light} in light and {heavy} in heavy vegetation");
         var shore = valley.Trees.Where(tree => Enumerable.Range(0, 8).Any(i => valley.LiquidAt(tree.Position + Vector2.FromAngle(i * Mathf.Tau / 8) * 20) is not null)).Count();

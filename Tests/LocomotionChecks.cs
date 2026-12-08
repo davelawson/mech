@@ -109,7 +109,7 @@ internal static partial class CombatChecks
         sim = MovementBattle(count: 2); f = Friendly(sim); var wreck = Enemy(sim);
         wreck.Position = new(0, -120); wreck.ApplyDamage(MechLocation.CenterTorso, 10000);
         sim.Move([f.Id], new(0, -240)); var crossed = false; var aligned = true;
-        for (var i = 0; i < 1200; i++)
+        for (var i = 0; i < 1200 && f.Order != CombatOrder.Hold; i++)
         {
             position = f.Position; sim.Advance(.05);
             crossed |= f.Position.DistanceTo(wreck.Position) < 6;
@@ -123,7 +123,7 @@ internal static partial class CombatChecks
         foreach (var location in new[] { MechLocation.LeftLeg, MechLocation.RightLeg })
             disabled.ApplyDamage(location, disabled.Locations[location].Armor + disabled.Locations[location].Structure);
         sim.Move([f.Id], new(0, -240)); var separated = true;
-        for (var i = 0; i < 1200; i++)
+        for (var i = 0; i < 1200 && f.Order != CombatOrder.Hold; i++)
         {
             sim.Advance(.05);
             separated &= f.Position.DistanceTo(disabled.Position) >= CombatRules.UnitRadius * 2 - .003f;
@@ -189,10 +189,11 @@ internal static partial class CombatChecks
         {
             foreach (var mode in new[] { MovementMode.Walk, MovementMode.Run })
             {
-                var sim = MovementBattle(spec.Id); var unit = Friendly(sim);
                 var expected = spec.Walk * (mode == MovementMode.Walk ? 1 : 1.5f) * CombatRules.MovementScale;
-                check(sim.Units.All(item => Math.Abs((mode == MovementMode.Walk ? item.WalkingSpeed : item.RunningSpeed) - expected) < .003f),
+                check(Math.Abs(CombatRules.MovementSpeed(spec, mode) - expected) < .003f,
                     $"{spec.Id} {mode} has walk MP × movement scale limits, half as fast again running, on both sides");
+                if (spec.Id is not ("jenner" or "griffin" or "awesome")) continue;
+                var sim = MovementBattle(spec.Id); var unit = Friendly(sim);
                 unit.Movement = mode; sim.Move([unit.Id], new(0, -900)); sim.Advance(9d / spec.Walk + 1);
                 var before = unit.Position; sim.Advance(1);
                 check(Math.Abs(unit.CurrentSpeed - expected) < .03f

@@ -11,7 +11,7 @@ internal static partial class CombatChecks
         var roster = ForceRoster.Create("Drop checks", Enumerable.Repeat(DraftCatalog.Mech("jenner"), count), TestPilots.Warriors.Take(count), lances: lances);
         for (var i = 0; i < count; i++) roster.Assign(roster.Mechs[i].Id, roster.Warriors[i].Id);
         foreach (var (mech, i) in roster.Mechs.Select((mech, i) => (mech, i))) roster.SetLance(mech.Id, i / 2);
-        return CombatSimulation.Deploy(roster, roster.Mechs.Select(mech => mech.Id), seed, terrainSeed, dropPhase: true);
+        return CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(mech => mech.Id), BattlefieldTerrain.Flat, seed, dropPhase: true);
     }
     private static IEnumerable<CombatUnit> Lance(CombatSimulation sim, int slot) => sim.Units.Where(unit => unit.Side == CombatSide.Friendly && unit.Lance == slot);
     /// <summary>Every mech of a lance stands inside its site, apart from its lancemates, on passable ground, facing into the arena, holding.</summary>

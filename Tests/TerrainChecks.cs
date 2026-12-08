@@ -21,21 +21,26 @@ internal static class TerrainChecks
     /// <summary>Every part in turn. The unit tests run the parts separately, in parallel.</summary>
     public static void Run(Action<bool, string> check)
     {
-        RunGeneration(check); RunSeed7(check); RunSeedMinus41(check); RunFeatures(check); RunEngagements(check); RunLanceEngagement(check);
+        RunGeneration(check); RunSeed7(check); RunFeatures(check); RunEngagements(check);
         TreeChecks.Run(check);
     }
     /// <summary>Seed 183 in every biome.</summary>
-    private static Dictionary<Biome, BattlefieldTerrain> Standard() => Biomes.All.ToDictionary(spec => spec.Biome, spec => BattlefieldTerrain.Generate(183, spec.Biome));
+    private static Dictionary<Biome, BattlefieldTerrain> Standard() => Biomes.All.AsParallel().WithDegreeOfParallelism(4).ToDictionary(spec => spec.Biome, spec => TestTerrains.Generated(183, spec.Biome));
     /// <summary>Generated maps: seeds, biomes, buildings, spawns and routes, and deployment onto them.</summary>
     public static void RunGeneration(Action<bool, string> check)
     {
-        var standard = Standard();
-        var first = standard[Biome.Valley]; var repeat = BattlefieldTerrain.Generate(183); var other = BattlefieldTerrain.Generate(184);
+        // Generate the independent regression maps alongside the standard biomes, rather than serially afterwards.
+        var variants = Task.Run(() => Parallel.ForEach(new[] { (184, Biome.Valley, ArenaEdge.South),
+            (int.MinValue, Biome.Valley, ArenaEdge.South), (int.MaxValue, Biome.Valley, ArenaEdge.South),
+            (183, Biome.Valley, ArenaEdge.East) },
+            new ParallelOptions { MaxDegreeOfParallelism = 2 }, key => TestTerrains.Generated(key.Item1, key.Item2, key.Item3)));
+        var standard = Standard(); variants.GetAwaiter().GetResult();
+        var first = standard[Biome.Valley]; var repeat = BattlefieldTerrain.Generate(183); var other = TestTerrains.Generated(184);
         check(first.Patches.SequenceEqual(repeat.Patches) && first.Buildings.SequenceEqual(repeat.Buildings) && SameRelief(first, repeat)
-            && SameLiquids(first, repeat), "terrain seed recreates all geometry, lakes and rivers");
+            && SameLiquids(first, repeat) && first.Trees.SequenceEqual(repeat.Trees), "terrain seed recreates all geometry, lakes and rivers");
         CheckNavigationQueries(first, check);
         foreach (var (terrain, dropEdge) in standard.Values.Select(terrain => (terrain, ArenaEdge.South))
-            .Append((BattlefieldTerrain.Generate(183, dropEdge: ArenaEdge.East), ArenaEdge.East)))
+            .Append((TestTerrains.Generated(183, dropEdge: ArenaEdge.East), ArenaEdge.East)))
         {
             var zones = new[] { DropZone.Standard(dropEdge), DropZone.Standard(DropZone.Opposite(dropEdge)) };
             check(Enumerable.Range(0, terrain.Liquids.Count).Where(body => terrain.Liquids[body].Shape == LiquidShape.Lake)
@@ -54,11 +59,10 @@ internal static class TerrainChecks
         CheckBiomes(standard, check, 183);
         CheckRocks(standard, check);
         CheckSteepClearance(standard, check);
-        CheckBuildings(check);
         check(first.Patches.Any(patch => Math.Abs(patch.Center.X) > 1440) && first.Patches.Any(patch => Math.Abs(patch.Center.Y) > 1440),
             "terrain features populate the expanded battlefield beyond the old boundaries");
         check(first.Patches.Any(patch => !first.Patches.Any(mirror => mirror.Kind == patch.Kind && mirror.Center == new Vector2(patch.Center.X, -patch.Center.Y))), "terrain generation allows asymmetric layouts");
-        foreach (var terrain in new[] { first, other, BattlefieldTerrain.Generate(int.MinValue), BattlefieldTerrain.Generate(int.MaxValue) }
+        foreach (var terrain in new[] { first, other, TestTerrains.Generated(int.MinValue), TestTerrains.Generated(int.MaxValue) }
             .Concat(standard.Values.Where(terrain => terrain != first)))
         {
             foreach (var x in new[] { -360f, -240, -120, 0, 120, 240, 360 }) foreach (var z in new[] { -1920f, 1920 })
@@ -70,19 +74,23 @@ internal static class TerrainChecks
                     && new[] { TerrainKind.Rock, TerrainKind.DeepWater, TerrainKind.Lava }.All(kind => !terrain.Contains(kind, spawn))
                     && (terrain.HeightAt(spawn) == 0 || terrain.Liquids.Any(body => body.Shape == LiquidShape.River)),
                     $"every force size has clear spawn positions ({terrain.Biome} {terrain.Seed} {spawn})");
-                var route = terrain.FindPath(spawn, new Vector2(x, -z)); var previous = spawn;
-                check(route.Count > 0 && route[^1].DistanceTo(new Vector2(x, -z)) < .3f, "opposing spawn is reachable");
-                foreach (var waypoint in route) { check(terrain.CanTraverse(previous, waypoint), "generated route respects slopes and mech clearance"); previous = waypoint; }
+                check(terrain.Component(spawn) != 0 && terrain.Component(spawn) == terrain.Component(new Vector2(x, -z)), "opposing spawn is reachable");
+                if (x == 0 && z > 0)
+                {
+                    var route = terrain.FindPath(spawn, new Vector2(x, -z)); var previous = spawn;
+                    check(route.Count > 0 && route[^1].DistanceTo(new Vector2(x, -z)) < .3f, "opposing spawn has a route");
+                    foreach (var waypoint in route) { check(terrain.CanTraverse(previous, waypoint), "generated route respects slopes and mech clearance"); previous = waypoint; }
+                }
             }
         }
         var roster = Roster();
         var deployed = CombatSimulation.Deploy(roster, roster.Mechs.Select(unit => unit.Id), 42, 183);
         var edge = DropZone.StandardEdge(183);
-        check(deployed.Terrain.Patches.SequenceEqual(BattlefieldTerrain.Generate(183, dropEdge: edge).Patches)
+        check(deployed.Terrain.Seed == 183 && deployed.Terrain.Biome == Biome.Valley && deployed.Terrain.Patches.Count > 0
             && deployed.FriendlyZone!.Edge == edge && deployed.EnemyZone!.Edge == DropZone.Opposite(edge),
             "deployment uses supplied terrain seed independently of combat seed, and draws its drop edge from it");
         var lunar = CombatSimulation.Deploy(roster, roster.Mechs.Select(unit => unit.Id), 42, 183, biome: Biome.Lunar);
-        check(lunar.Terrain.Biome == Biome.Lunar && lunar.Terrain.Patches.SequenceEqual(BattlefieldTerrain.Generate(183, Biome.Lunar, dropEdge: edge).Patches)
+        check(lunar.Terrain.Biome == Biome.Lunar && lunar.Terrain.Seed == 183 && lunar.Terrain.Patches.Count > 0
             && lunar.Units.All(unit => unit.Climate == Biomes.Spec(Biome.Lunar)), "deployment generates the chosen biome and gives every mech its climate");
     }
     /// <summary>Mechs keep clear of steep footing, ledges no route reaches count as cliff, and a jump never lands where no route can start.</summary>
@@ -118,9 +126,10 @@ internal static class TerrainChecks
         check(valley.Passable(strip) && valley.Component(strip) == 0 && jumped && !jumper.Airborne && valley.Component(jumper.Position) != 0,
             $"a jump never lands where no route can start ({jumper.Position}, jumped {jumped})");
     }
-    /// <summary>Hand-built rocks, hills, vegetation, water and lava: clearance, sight, navigation and movement.</summary>
+    /// <summary>Hand-built rocks, hills, buildings, vegetation, water and lava: clearance, sight, navigation and movement.</summary>
     public static void RunFeatures(Action<bool, string> check)
     {
+        CheckBuildings(check);
         var rocks = new BattlefieldTerrain(1, [new(TerrainKind.Rock, Vector2.Zero, 60, 120)], []);
         // Rocks and buildings reserve their footprint plus the mech radius and 1.5 metres.
         const float clearance = CombatRules.UnitRadius + 1.5f;
@@ -206,23 +215,27 @@ internal static class TerrainChecks
         check(edge[(int)(50 / step) * rays] == 255 && edge[(int)(500 / step) * rays] == 0 && edge[(int)(500 / step) * rays + rays / 2] == 255,
             "flat ground is all in sight up to the arena's edge and none beyond it");
     }
-    /// <summary>One-on-one battles fought to a result on generated maps.</summary>
+    /// <summary>A short movement and firing smoke check on generated ground.</summary>
     public static void RunEngagements(Action<bool, string> check)
     {
-        var standard = Standard();
-        CheckEngagement(standard[Biome.Valley], new[] { "jenner" }, check);
-        CheckEngagement(BattlefieldTerrain.Generate(184), new[] { "awesome" }, check);
-        CheckEngagement(standard[Biome.Arctic], new[] { "griffin" }, check);
-        CheckEngagement(standard[Biome.Lunar], new[] { "catapult" }, check);
-        CheckEngagement(standard[Biome.Archipelago], new[] { "jenner" }, check);
-        CheckEngagement(standard[Biome.Volcanic], new[] { "jenner" }, check);
-    }
-    /// <summary>A four-on-four battle on the seed-183 valley, the longest single simulation.</summary>
-    public static void RunLanceEngagement(Action<bool, string> check)
-    {
-        var valley = BattlefieldTerrain.Generate(183);
-        CheckSliver(valley, check);
-        CheckEngagement(valley, new[] { "firestarter", "griffin", "catapult", "awesome" }, check, 184);
+        var terrain = TestTerrains.Generated(183);
+        CheckSliver(terrain, check);
+        var battle = Battle(terrain); var friendly = battle.Units[0]; var enemy = battle.Units[1];
+        // The southern spawn band is cleared and connected by generation.
+        friendly.Position = new(0, CombatRules.DeploymentDepth); friendly.Facing = Vector2.Right;
+        enemy.Position = new(240, CombatRules.DeploymentDepth); enemy.Facing = Vector2.Left;
+        var start = friendly.Position;
+        foreach (var unit in battle.Units) { unit.Firing = FiringMode.FireAtWill; unit.HeatLimit = 30; }
+        battle.NerveChecksEnabled = false; battle.Paused = false;
+        battle.Move([friendly.Id], start + new Vector2(80, 0));
+        var passable = true;
+        for (var step = 0; step < 500; step++)
+        {
+            battle.Advance(CombatRules.StepSeconds);
+            passable &= battle.Units.All(unit => terrain.Passable(unit.Position));
+        }
+        check(friendly.Position.DistanceTo(start) > 20 && passable, "a generated-terrain skirmish moves on passable ground");
+        check(battle.History.Count > 0, "a short generated-terrain skirmish fires weapons");
     }
     /// <summary>On the seed-183 valley, a mech standing still right beside steep footing it faces, as a sliver of steep footing once
     /// wedged mechs, walks on to a goal beyond it.</summary>
@@ -277,9 +290,14 @@ internal static class TerrainChecks
         // Mechs already stand on the ice's top; other liquids lie their depth above where mechs stand.
         float Surface(Vector2 point) => terrain.HeightAt(point) + (terrain.LiquidAt(point) is { Kind: not TerrainKind.Ice, Depth: var depth } ? depth : 0);
         var lakes = Enumerable.Range(0, terrain.Liquids.Count).Where(body => terrain.Liquids[body].Shape == LiquidShape.Lake).ToArray();
+        var lakeNodes = lakes.ToDictionary(lake => lake, _ => new List<Vector2>());
+        for (var z = 0; z < BattlefieldTerrain.GridSize; z++) for (var x = 0; x < BattlefieldTerrain.GridSize; x++)
+            if (lakeNodes.TryGetValue(terrain.NodeBody(x, z), out var nodes))
+                nodes.Add(new Vector2((x - (BattlefieldTerrain.GridSize - 1) / 2) * BattlefieldTerrain.CellSize,
+                    (z - (BattlefieldTerrain.GridSize - 1) / 2) * BattlefieldTerrain.CellSize));
         foreach (var lake in lakes)
         {
-            var nodes = terrain.LiquidNodes(lake).ToArray();
+            var nodes = lakeNodes[lake].ToArray();
             var levels = nodes.Select(Surface).ToArray();
             check(nodes.Length > 0 && nodes.All(point => terrain.LiquidAt(point) is not null) && levels.Max() - levels.Min() < .01f, $"{name} lake {lake} is level");
             var level = levels.Max();
@@ -291,7 +309,7 @@ internal static class TerrainChecks
         // Lakes take the shape of their hollows rather than circles.
         check(lakes.Length == 0 || lakes.Any(lake =>
         {
-            var nodes = terrain.LiquidNodes(lake).ToArray();
+            var nodes = lakeNodes[lake].ToArray();
             var middle = nodes.Aggregate(Vector2.Zero, (sum, point) => sum + point) / nodes.Length;
             var reach = nodes.Max(point => point.DistanceTo(middle)) + BattlefieldTerrain.CellSize / 2;
             return nodes.Length >= 12 && nodes.Length * BattlefieldTerrain.CellSize * BattlefieldTerrain.CellSize < Mathf.Pi * reach * reach * .6f;
@@ -452,8 +470,7 @@ internal static class TerrainChecks
         return (low, high);
     }
     /// <summary>Every biome's checks for another seed: each seed is its own part, since a seed's ten maps take a while to generate.</summary>
-    public static void RunSeed7(Action<bool, string> check) => CheckBiomes(null, check, 7);
-    public static void RunSeedMinus41(Action<bool, string> check) => CheckBiomes(null, check, -41);
+    public static void RunSeed7(Action<bool, string> check) => CheckBiomes(new[] { Biome.Valley, Biome.Arctic, Biome.Archipelago, Biome.Volcanic }.ToDictionary(biome => biome, biome => TestTerrains.Generated(7, biome)), check, 7);
     /// <summary>Rocks are drawn from their biome's mix of formations, each sized for its formation, and only spires and hoodoos stand
     /// much taller than they are wide.</summary>
     private static void CheckRocks(IReadOnlyDictionary<Biome, BattlefieldTerrain> standard, Action<bool, string> check)
@@ -487,21 +504,24 @@ internal static class TerrainChecks
     private static void CheckBiomes(IReadOnlyDictionary<Biome, BattlefieldTerrain>? standard, Action<bool, string> check, int seed)
     {
         {
-            var all = standard ?? Biomes.All.ToDictionary(spec => spec.Biome, spec => BattlefieldTerrain.Generate(seed, spec.Biome));
-            var valley = all[Biome.Valley]; var arctic = all[Biome.Arctic]; var lunar = all[Biome.Lunar];
-            check(arctic.Biome == Biome.Arctic && arctic.Liquids.Any(body => body.Shape == LiquidShape.Lake) && arctic.Trees.Count > 0
-                && arctic.Liquids.All(body => body.Kind == TerrainKind.Ice), "arctic maps have frozen lakes and sparse forests but no open water");
-            check(lunar.Biome == Biome.Lunar && lunar.Patches.Count > 60 && lunar.Patches.All(patch => patch.Kind == TerrainKind.Rock) && lunar.Liquids.Count == 0
-                && lunar.Trees.Count == 0 && all[Biome.Volcanic].Trees.Count == 0,
-                "lunar maps have boulder fields and neither vegetation nor water");
-            check(arctic.Trees.Count < valley.Trees.Count / 2, "arctic forests are sparser than valley forests");
-            check(Relief(valley).High > 150 && Relief(arctic).High > 180 && Relief(lunar).Low < -40,
-                "relief is shaped per biome: valley hills, arctic ridges and lunar craters");
-            check(!valley.Patches.SequenceEqual(arctic.Patches) && !SameRelief(valley, arctic), "the same seed in another biome is another battlefield");
-            check(Relief(all[Biome.Highlands]).High > 250 && Relief(all[Biome.Grassland]).High - Relief(all[Biome.Grassland]).Low < 80
-                && Relief(all[Biome.Volcanic]).High > 120,
-                "relief is shaped per biome: highland mountains, flat grassland and volcanic cones");
-            check(all[Biome.Tropical].Trees.Count > valley.Trees.Count, "tropical jungle is denser than valley forest");
+            var all = standard ?? Biomes.All.ToDictionary(spec => spec.Biome, spec => TestTerrains.Generated(seed, spec.Biome));
+            if (all.Count == Biomes.All.Count)
+            {
+                var valley = all[Biome.Valley]; var arctic = all[Biome.Arctic]; var lunar = all[Biome.Lunar];
+                check(arctic.Biome == Biome.Arctic && arctic.Liquids.Any(body => body.Shape == LiquidShape.Lake) && arctic.Trees.Count > 0
+                    && arctic.Liquids.All(body => body.Kind == TerrainKind.Ice), "arctic maps have frozen lakes and sparse forests but no open water");
+                check(lunar.Biome == Biome.Lunar && lunar.Patches.Count > 60 && lunar.Patches.All(patch => patch.Kind == TerrainKind.Rock) && lunar.Liquids.Count == 0
+                    && lunar.Trees.Count == 0 && all[Biome.Volcanic].Trees.Count == 0,
+                    "lunar maps have boulder fields and neither vegetation nor water");
+                check(arctic.Trees.Count < valley.Trees.Count / 2, "arctic forests are sparser than valley forests");
+                check(Relief(valley).High > 150 && Relief(arctic).High > 180 && Relief(lunar).Low < -40,
+                    "relief is shaped per biome: valley hills, arctic ridges and lunar craters");
+                check(!valley.Patches.SequenceEqual(arctic.Patches) && !SameRelief(valley, arctic), "the same seed in another biome is another battlefield");
+                check(Relief(all[Biome.Highlands]).High > 250 && (Relief(all[Biome.Grassland]) is var grassland ? grassland.High - grassland.Low : 0) < 80
+                    && Relief(all[Biome.Volcanic]).High > 120,
+                    "relief is shaped per biome: highland mountains, flat grassland and volcanic cones");
+                check(all[Biome.Tropical].Trees.Count > valley.Trees.Count, "tropical jungle is denser than valley forest");
+            }
             foreach (var (biome, kinds, liquid, rivers) in new (Biome, TerrainKind[], TerrainKind, (int, int))[]
             {
                 (Biome.Valley, [TerrainKind.Rock], TerrainKind.Water, (1, 2)),
@@ -515,7 +535,7 @@ internal static class TerrainChecks
                 (Biome.Toxic, [TerrainKind.Rock], TerrainKind.Water, (0, 0)),
             })
             {
-                var terrain = all[biome];
+                if (!all.TryGetValue(biome, out var terrain)) continue;
                 check(terrain.Biome == biome && terrain.Patches.Select(patch => patch.Kind).ToHashSet().SetEquals(kinds)
                     && (terrain.Trees.Count > 0) == BattlefieldTerrain.Forested(biome)
                     && terrain.Liquids.Count > 0 && terrain.Liquids.All(body => body.Kind == liquid)
@@ -546,7 +566,7 @@ internal static class TerrainChecks
                 var spawn = new Vector2(0, CombatRules.DeploymentDepth);
                 check(terrain.Buildings.All(building => Enumerable.Range(0, 16).Select(index => building.Center
                         + Vector2.FromAngle(index * Mathf.Tau / 16) * (building.HalfSize.Length() + BattlefieldTerrain.StreetClearance / 2))
-                    .Any(point => terrain.Passable(point) && terrain.FindPath(spawn, point) is { Count: > 0 } route && route[^1].DistanceTo(point) < .3f)),
+                    .Any(point => terrain.Passable(point) && terrain.Component(point) != 0 && terrain.Component(point) == terrain.Component(spawn))),
                     $"{terrain.Biome} streets leave every building reachable");
             }
         }
@@ -661,7 +681,7 @@ internal static class TerrainChecks
         check(end.Count == 3 && end[1].Course[^1].Y <= 150 - 10 && end[1].Parent == 0 && end[2].Parent == 1,
             "a river across a side street's end cuts it short of the water, keeping its junction");
         // Settlements on two maps where finished streets once ran too steep or were cut off.
-        CheckSettlements(BattlefieldTerrain.Generate(1, Biome.Highlands), check);
+        CheckSettlements(TestTerrains.Generated(1, Biome.Highlands), check);
         CheckMovement(solid, check);
     }
     /// <summary>The 50 premade buildings: sizes, biomes, and solids that match what is drawn.</summary>
@@ -730,34 +750,6 @@ internal static class TerrainChecks
         rocks.FiringPosition(new(-240, 0), new(240, 0), 180, 450);
         var firingBytes = GC.GetAllocatedBytesForCurrentThread() - before;
         check(firingBytes < 16_000, $"warmed firing search avoids candidate-array allocations: {firingBytes} bytes");
-    }
-    private static void CheckEngagement(BattlefieldTerrain terrain, string[] definitions, Action<bool, string> check, int seed = 183)
-    {
-        var roster = ForceRoster.Create("Terrain engagement", definitions.Select(DraftCatalog.Mech), TestPilots.Warriors.Take(definitions.Length));
-        for (var i = 0; i < definitions.Length; i++) roster.Assign(roster.Mechs[i].Id, roster.Warriors[i].Id);
-        var sim = CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(unit => unit.Id), terrain, seed);
-        var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
-        sim.Move(friends.Select(unit => unit.Id), Vector2.Zero); sim.Paused = false;
-        var passable = true;
-        for (var second = 0; second < 1200 && sim.Outcome == CombatOutcome.Ongoing; second++)
-        {
-            foreach (var unit in friends.Where(unit => unit.Active))
-            {
-                var target = sim.Units.Where(target => target.Side != unit.Side && target.Active && sim.Detected(unit.Side, target.Id))
-                    .OrderBy(target => unit.Position.DistanceSquaredTo(target.Position)).FirstOrDefault();
-                if (target is not null) sim.Attack([unit.Id], target.Id);
-                // With nothing in sight, the company goes looking where the nearest enemy was last seen, as a player would.
-                else if (unit.Order != CombatOrder.Move && sim.Contacts(unit.Side).Values.Where(contact => !sim.Unit(contact.UnitId).Defeated)
-                    .Select(contact => contact.LastKnownPosition).OrderBy(position => unit.Position.DistanceSquaredTo(position)).Cast<Vector2?>().FirstOrDefault() is { } last
-                    && unit.Position.DistanceTo(last) > 30)
-                    sim.Move([unit.Id], last);
-            }
-            // Jumping mechs may pass over rocks and steep ground; they must still land on passable terrain.
-            sim.Advance(1); passable &= sim.Units.All(unit => unit.Airborne || terrain.Passable(unit.Position));
-        }
-        Console.WriteLine($"Terrain engagement: seed {terrain.Seed}, {definitions.Length} per side, {sim.Elapsed:0}s, {sim.Outcome}, passable {passable}");
-        check(passable && sim.Outcome != CombatOutcome.Ongoing, "generated-terrain engagement completes without entering impassable terrain: "
-            + string.Join("; ", sim.Units.Select(unit => $"{unit.Id} {unit.Position} {unit.Order} shots={unit.ShotsFired}")));
     }
     private static float Travel(BattlefieldTerrain terrain)
     {

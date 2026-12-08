@@ -47,11 +47,10 @@ public partial class SmokeTests : Node
         new("shot-effects", Setup.Drafted, TestShotEffects, InFullRun: false),
         new("shoulder-view", Setup.Drafted, TestShoulderView, InFullRun: false),
         new("rocks", Setup.None, TestRockModels, InFullRun: false),
-        new("combat-ui", Setup.Drafted, async () =>
-        {
-            await TestCombatLayouts(); await TestBattlefieldPicking(); await TestBattlefieldOutline(); await TestDetectionOverlay(); await TestShotEffects();
-            await TestCombatUi(); await TestQuickLaunchUi(); await TestSalvageUi(); await TestCombatJumping(); await TestPatrolUi(); await TestTakeAndHoldUi(); await TestStressUi(); await TestUnitCardsUi(); await TestCombatHud(); await TestShoulderView(); await TestRockModels();
-        }),
+        // The headless runner expands combat-ui into independent jobs; all variants share the ordered parts below.
+        new("combat-core", Setup.Drafted, () => RunCombatUiPart("combat-core"), InFullRun: false),
+        new("combat-missions", Setup.Drafted, () => RunCombatUiPart("combat-missions"), InFullRun: false),
+        new("combat-ui", Setup.Drafted, () => RunCombatUiPart()),
         new("buildings", Setup.None, TestBuildingVisuals),
         new("mech-visuals", Setup.None, async () =>
         {
@@ -163,6 +162,20 @@ public partial class SmokeTests : Node
             _app.MainMenu.QuitButton.EmitSignal(BaseButton.SignalName.Pressed);
         }
         Check(!_app.UnsavedDialog.Visible, "clean quit skips confirmation");
+    }
+
+    /// <summary>One source of truth for full capture order and the headless runner's independent jobs.</summary>
+    private async Task RunCombatUiPart(string? group = null)
+    {
+        (string Group, Func<Task> Run)[] parts =
+        [
+            ("combat-layout", TestCombatLayouts), ("combat-core", TestBattlefieldPicking), ("combat-core", TestBattlefieldOutline),
+            ("combat-core", TestDetectionOverlay), ("shot-effects", TestShotEffects), ("combat-core", TestCombatUi),
+            ("combat-missions", TestQuickLaunchUi), ("combat-missions", TestSalvageUi), ("combat-core", TestCombatJumping),
+            ("combat-missions", TestPatrolUi), ("combat-missions", TestTakeAndHoldUi), ("combat-core", TestStressUi),
+            ("combat-core", TestUnitCardsUi), ("combat-core", TestCombatHud), ("shoulder-view", TestShoulderView), ("rocks", TestRockModels)
+        ];
+        foreach (var part in parts) if (group is null || part.Group == group) await part.Run();
     }
 
     private async Task TestMainMenuStart()

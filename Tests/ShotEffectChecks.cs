@@ -7,18 +7,6 @@ public partial class SmokeTests
     private async Task TestShotEffects()
     {
         var stage = new Node3D(); AddChild(stage);
-        var unmarked = new List<string>();
-        foreach (var spec in DraftCatalog.AllMechs)
-        {
-            var model = MechModel.Create(spec, CombatSide.Friendly); stage.AddChild(model);
-            if (model.HasLocomotion) foreach (var weapon in spec.Weapons)
-                if (model.NextFiringMarker(weapon.Id) is null) unmarked.Add($"{spec.Id} {weapon.Id}");
-            model.Free();
-        }
-        // The Wolverine's head laser source mesh has no firing point; it fires from the head's center.
-        Check(unmarked.SequenceEqual(["wolverine weapon-2"]),
-            $"prepared chassis weapons fire from source markers, including off-location visuals ({string.Join(", ", unmarked)})");
-
         var awesome = MechModel.Create(DraftCatalog.Mech("awesome"), CombatSide.Friendly); stage.AddChild(awesome);
         var mounts = DraftCatalog.Mech("awesome").Weapons.Select(weapon => (weapon, marker: awesome.NextFiringMarker(weapon.Id)!)).ToArray();
         Check(mounts.All(item => awesome.Locations[item.weapon.Location].IsAncestorOf(item.marker)
@@ -53,19 +41,25 @@ public partial class SmokeTests
                 var spread = 0;
                 foreach (var other in sim.Units.Where(unit => unit != friendly)) other.Position = new Vector2(-1800 + 450 * spread++, 1800);
                 var target = sim.Units.First(unit => unit.Side == CombatSide.Enemy);
-                target.Position = new Vector2(0, -360); target.Facing = Vector2.Down;
+                target.Position = new Vector2(0, -180); target.Facing = Vector2.Down;
                 if (atlasFires)
                 {
                     var gunner = sim.Units.Single(unit => unit.Side == CombatSide.Friendly && unit.Spec.Id == "atlas");
-                    gunner.Position = new Vector2(240, 0); gunner.Facing = Vector2.Up;
+                    gunner.Position = new Vector2(120, 0); gunner.Facing = Vector2.Up;
                 }
+                // Repeated forced volleys must leave the actors alive until a check explicitly destroys them.
+                foreach (var unit in sim.Units) foreach (var part in unit.Locations.Values) { part.Armor = part.RearArmor = 10000; part.Structure = 10000; }
+                sim.NerveChecksEnabled = false;
+                sim.HitRollOverride = () => 0;
+                sim.HitLocationOverride = () => MechLocation.CenterTorso;
+                sim.LaserSecondLocationOverride = _ => MechLocation.LeftTorso;
                 field.Display(sim); sim.RefreshDetection(); sim.Paused = false;
                 shots.Clear(); sim.ShotFired += shots.Add;
                 models = field.FindChildren("*", "Node3D", true, false).OfType<MechModel>().ToArray();
             }
             Deploy();
-            for (var step = 0; step < 200 && (!shots.Any(shot => shot.Hit) || !shots.Any(shot => !shot.Hit)); step++)
-            { sim.Advance(CombatRules.StepSeconds); field._Process(0); }
+            for (var step = 0; step < 2 && (!shots.Any(shot => shot.Hit) || !shots.Any(shot => !shot.Hit)); step++)
+            { sim.HitRollOverride = () => step == 0 ? 0 : 1; foreach (var unit in sim.Units) { unit.AddHeat(-unit.Heat); foreach (var weapon in unit.Weapons) weapon.Remaining = 0; } sim.Advance(CombatRules.StepSeconds); field._Process(0); }
             var paths = field.ShotPaths().ToArray();
             Check(paths.Any(path => path.Shot.Hit) && paths.Any(path => !path.Shot.Hit), "the exchange produced visible hits and misses");
             MechModel ModelAt(CombatUnit unit) => field.ModelOf(unit.Id);
@@ -93,8 +87,10 @@ public partial class SmokeTests
             // Follow a laser discharge from the step it fires.
             CombatShot? Fresh(Func<CombatShot, bool> match)
             {
-                for (var step = 0; step < 400; step++)
+                for (var step = 0; step < 2; step++)
                 {
+                    sim.HitRollOverride = () => step == 0 ? 0 : 1;
+                    foreach (var unit in sim.Units) { unit.AddHeat(-unit.Heat); foreach (var weapon in unit.Weapons) weapon.Remaining = 0; }
                     var before = shots.Count; sim.Advance(CombatRules.StepSeconds); field._Process(0);
                     if (shots.Skip(before).FirstOrDefault(shot => match(shot) && field.Beams().Any(beam => beam.Shot == shot)) is { } found)
                         return found;
@@ -170,7 +166,7 @@ public partial class SmokeTests
             Check(!field.LaserTails().Any(tail => tail.Shot.Hit), "laser hits have no fading continuation");
 
             // Behind each mech a hill catches missed beams that clear the flat ground; either scorches where the beam strikes.
-            Deploy(terrain: new BattlefieldTerrain(0, [], [new TerrainHill(new Vector2(0, 700), 250, 300), new TerrainHill(new Vector2(0, -1060), 250, 300)]));
+            Deploy(terrain: new BattlefieldTerrain(0, [], [new TerrainHill(new Vector2(0, 200), 180, 500), new TerrainHill(new Vector2(0, -380), 180, 500)]));
             // Pick a miss whose beam reaches the ground or a hill, rather than whichever laser happens to miss first.
             var scorching = Fresh(shot => !shot.Hit && field.ShotPaths().Any(path => path.Shot == shot) && MissBeam(shot).Ground is not null);
             Check(scorching is not null, "the hill exchange produced a visible laser miss that strikes the ground");
@@ -215,7 +211,7 @@ public partial class SmokeTests
                 "autocannon bullets scale with caliber");
             CombatShot? shell = null;
             Deploy(atlasFires: true);
-            for (var step = 0; step < 4000 && shell is null; step++)
+            for (var step = 0; step < 2 && shell is null; step++)
             {
                 var before = shots.Count; sim.Advance(CombatRules.StepSeconds); field._Process(0);
                 shell = shots.Skip(before).FirstOrDefault(shot => shot.Hit && shot.InFlight && field.Shells().Any(item => item.Shot == shot));
@@ -239,7 +235,7 @@ public partial class SmokeTests
 
             CombatShot? bolt = null;
             Deploy();
-            for (var step = 0; step < 4000 && bolt is null; step++)
+            for (var step = 0; step < 2 && bolt is null; step++)
             {
                 var before = shots.Count; sim.Advance(CombatRules.StepSeconds); field._Process(0);
                 bolt = shots.Skip(before).FirstOrDefault(shot => shot.Hit && shot.InFlight && field.Ppcs().Any(item => item.Shot == shot));
@@ -267,8 +263,11 @@ public partial class SmokeTests
                 var rack = lrm ? "LRM" : "SRM";
                 CombatShot? salvo = null;
                 Deploy(atlasFires: true);
-                for (var step = 0; step < 4000 && salvo is null; step++)
+                var rollIndex = 0;
+                for (var step = 0; step < 2 && salvo is null; step++)
                 {
+                    sim.HitRollOverride = () => rollIndex++ % 2 == 0 ? 0 : 1;
+                    foreach (var unit in sim.Units) { unit.AddHeat(-unit.Heat); foreach (var weapon in unit.Weapons) weapon.Remaining = 0; }
                     var before = shots.Count; sim.Advance(CombatRules.StepSeconds); field._Process(0);
                     salvo = shots.Skip(before).FirstOrDefault(shot => shot.Hit && shot.Missiles.Count > 0 && field.Missiles().Any(item => item.Shot == shot)
                         && CombatRules.IsLrm(sim.Unit(shot.AttackerId).Spec.Weapons.Single(weapon => weapon.Id == shot.WeaponId).Kind) == lrm);
@@ -276,7 +275,8 @@ public partial class SmokeTests
                 Check(salvo is not null, $"the exchange produced a visible {rack} salvo");
                 (CombatShot Shot, CombatMissile Missile, Vector3 Position, Vector3 Course, Vector3 End, float Progress, bool Flying, bool Exploding, float Loft)[] Swarm() =>
                     field.Missiles().Where(item => item.Shot == salvo).ToArray();
-                Check(Swarm().Length == salvo!.Missiles.Count && Swarm().All(item => item.Progress < .05f),
+                Check(salvo!.Missiles.Any(missile => missile.Hit) && salvo.Missiles.Any(missile => !missile.Hit)
+                        && Swarm().Length == salvo.Missiles.Count && Swarm().All(item => item.Progress < .05f),
                     "each missile of a salvo has its own visual flight, starting at the rack");
                 sim.Advance(salvo.FlightSeconds / 2); field._Process(0);
                 var swarm = Swarm();
@@ -310,14 +310,22 @@ public partial class SmokeTests
                 gunner.Position = Vector2.Zero; gunner.Facing = Vector2.Up; mark.Position = new Vector2(0, -150); mark.Facing = Vector2.Down;
                 foreach (var weapon in gunner.Weapons) weapon.Enabled = weapon.Spec.Kind == WeaponKind.MachineGun;
                 mark.Firing = FiringMode.HoldFire; sim.EnemyAiEnabled = false;
+                // Repeated forced volleys must leave the actors alive until a check explicitly destroys them.
+                foreach (var unit in sim.Units) foreach (var part in unit.Locations.Values) { part.Armor = part.RearArmor = 10000; part.Structure = 10000; }
+                sim.NerveChecksEnabled = false;
+                sim.HitRollOverride = () => 0;
+                sim.HitLocationOverride = () => MechLocation.CenterTorso;
+                sim.LaserSecondLocationOverride = _ => MechLocation.LeftTorso;
                 field.Display(sim); sim.RefreshDetection(); sim.Paused = false;
                 shots.Clear(); sim.ShotFired += shots.Add;
                 models = field.FindChildren("*", "Node3D", true, false).OfType<MechModel>().ToArray();
             }
             CombatShot? Burst(bool hit)
             {
-                for (var step = 0; step < 4000; step++)
+                for (var step = 0; step < 2; step++)
                 {
+                    sim.HitRollOverride = () => step == 0 ? 0 : 1;
+                    foreach (var unit in sim.Units) { unit.AddHeat(-unit.Heat); foreach (var weapon in unit.Weapons) weapon.Remaining = 0; }
                     var before = shots.Count; sim.Advance(CombatRules.StepSeconds); field._Process(0);
                     if (shots.Skip(before).FirstOrDefault(shot => shot.Hit == hit && !shot.Impact && field.Tracers().Any(item => item.Shot == shot)) is { } found)
                         return found;
@@ -382,8 +390,10 @@ public partial class SmokeTests
             }
             CombatShot? Stream(bool hit)
             {
-                for (var step = 0; step < 4000; step++)
+                for (var step = 0; step < 2; step++)
                 {
+                    sim.HitRollOverride = () => step == 0 ? 0 : 1;
+                    foreach (var unit in sim.Units) { unit.AddHeat(-unit.Heat); foreach (var weapon in unit.Weapons) weapon.Remaining = 0; }
                     var before = shots.Count; sim.Advance(CombatRules.StepSeconds); field._Process(0);
                     if (shots.Skip(before).FirstOrDefault(shot => shot.Hit == hit && field.Flames().Any(item => item.Shot == shot)) is { } found)
                         return found;

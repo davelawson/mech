@@ -6,6 +6,8 @@ namespace Mech;
 /// authoritative campaign, and sends every client the campaign as it changes. The leader always holds slot 0.</summary>
 public sealed class CoopHost : IDisposable
 {
+    // Checks can supply cheap matching terrain on both peers while preserving the wire seed and biome.
+    internal Func<int, Biome, BattlefieldTerrain>? TerrainFactory { get; set; }
     /// <summary>The campaign is sent at most this often while it keeps changing.</summary>
     public const double SyncInterval = .2;
     private readonly INetTransport _transport;
@@ -148,7 +150,7 @@ public sealed class CoopHost : IDisposable
         if (ForceProblem(Campaign.LeaderSlot, leaderMechs, true) is { } problem) throw new ArgumentException(problem);
         var force = leaderMechs.Concat(_deployment.Where(seat => seat.Slot != Campaign.LeaderSlot).OrderBy(seat => seat.Slot).SelectMany(seat => seat.Mechs)).ToArray();
         var combatSeed = seed ?? System.Random.Shared.Next();
-        var battle = CombatSimulation.DeployMission(Campaign!.Roster!, force, Campaign.Missions.Current!, combatSeed, terrainSeed, dropPhase: true);
+        var battle = CombatSimulation.DeployMissionOnTerrain(Campaign!.Roster!, force, Campaign.Missions.Current!, combatSeed, terrainSeed, dropPhase: true, terrain: TerrainFactory?.Invoke(terrainSeed, StarChart.Instance[Campaign.Missions.Current!.SystemId].Biome ?? Biome.Valley));
         Flush();
         _deployment = null; Battle = battle; _battleStart = new(force, combatSeed, terrainSeed); _sentHistory = 0; _sentEvents = 0; _sentHighlights = 0; _sentFelled = 0; _lastState = null;
         Broadcast(_battleStart); SendBattle();
@@ -336,6 +338,8 @@ public sealed class CoopHost : IDisposable
 /// campaign as the leader last sent it. Its commands go to the leader, which may refuse them.</summary>
 public sealed class CoopClient : IDisposable
 {
+    // Checks can supply cheap matching terrain on both peers while preserving the wire seed and biome.
+    internal Func<int, Biome, BattlefieldTerrain>? TerrainFactory { get; set; }
     /// <summary>The leader is always the transport's peer 1.</summary>
     public const int LeaderPeer = 1;
     private readonly INetTransport _transport;
@@ -422,7 +426,7 @@ public sealed class CoopClient : IDisposable
             case DeploymentMessage deployment: Deployment = deployment.Seats; DeploymentChanged?.Invoke(); break;
             case BattleStartMessage start:
                 if (Campaign?.Roster is not { } roster || Campaign.Missions.Current is not { } mission) { End("The leader's battle could not be recreated."); return; }
-                try { Battle = CombatSimulation.DeployMission(roster, start.Force, mission, start.Seed, start.TerrainSeed, dropPhase: true); }
+                try { Battle = CombatSimulation.DeployMissionOnTerrain(roster, start.Force, mission, start.Seed, start.TerrainSeed, dropPhase: true, terrain: TerrainFactory?.Invoke(start.TerrainSeed, StarChart.Instance[mission.SystemId].Biome ?? Biome.Valley)); }
                 catch (ArgumentException) { End("The leader's battle could not be recreated."); return; }
                 Battle.BecomeReplica(); Deployment = null; Settlement = null; BattleStarted?.Invoke();
                 break;

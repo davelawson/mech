@@ -21,9 +21,13 @@ public partial class SmokeTests
                     && import.GetValue("params", "mipmaps/generate").AsBool() && import.GetValue("params", "detect_3d/compress_to").AsInt32() == 0,
                     $"{path} has the mech texture import settings");
                 // The Rifleman's variant normal map is only 256px at the source; the limit never enlarges.
-                using var texture = ResourceLoader.Load<Texture2D>(path, "", ResourceLoader.CacheMode.Ignore);
-                Check(texture.GetSize() == (path.EndsWith("Rifleman_3.png", StringComparison.Ordinal) ? new Vector2(256, 256) : MechTextureSize),
-                    $"{path} ships at the mech texture size, not {texture.GetSize()}");
+                using var source = System.IO.File.OpenRead(ProjectSettings.GlobalizePath(path));
+                var header = new byte[24]; source.ReadExactly(header);
+                var textureSize = new Vector2(System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(16, 4)),
+                    System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(20, 4)));
+                textureSize = new Vector2(Math.Min(textureSize.X, MechTextureSize.X), Math.Min(textureSize.Y, MechTextureSize.Y));
+                Check(textureSize == (path.EndsWith("Rifleman_3.png", StringComparison.Ordinal) ? new Vector2(256, 256) : MechTextureSize),
+                    $"{path} ships at the mech texture size, not {textureSize}");
             }
     }
 

@@ -146,7 +146,7 @@ public partial class SmokeTests
         Check(friendly.Order == CombatOrder.Follow && friendly.FollowTarget == leader.Id
             && leader.Order == CombatOrder.Move && leader.Destination == leaderDestination && tactical.Selected.Count == 2,
             "right-click friendly queues Follow for the group without changing the selected leader's order");
-        await Delay(.15);
+        tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(!tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.IsVisibleInTree()
             && label.Text.StartsWith("Jump ")) && TacticalText().Any(text => text.StartsWith("Order", StringComparison.Ordinal) && text.Contains(": ")),
             "selected-unit details name the order, and leave jumping to the hotkey and strip");
@@ -161,12 +161,12 @@ public partial class SmokeTests
         await TestCombatShortcuts();
         await PressKey(Key.Home);
         await PressKey(Key.Space);
-        await Delay(.15);
+        tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(!sim.Paused && sim.Elapsed > 0, "Space resumes real-time simulation");
         await PressKey(Key.Escape);
         var pausedAt = sim.Elapsed;
         Check(tactical.Modal == CombatModal.Menu && sim.Paused, "Escape opens suspended combat menu");
-        await Delay(.15); Check(sim.Elapsed == pausedAt, "combat menu freezes combat clock");
+        tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames(); Check(sim.Elapsed == pausedAt, "combat menu freezes combat clock");
         await Capture("combat-menu");
         var menu = tactical.ResumeButton.GetParent().GetParent().GetParent<Control>();
         Check(menu.Size.Y < 330 && Math.Abs(menu.GetGlobalRect().GetCenter().Y - tactical.GetGlobalRect().GetCenter().Y) < 2,
@@ -201,7 +201,7 @@ public partial class SmokeTests
         Check(tactical.Selected.Select(sim.Unit).All(item => item.PriorityTarget == enemy.Id && item.AttackTarget is null)
             && tactical.Selected.Select(sim.Unit).Select(item => item.Order).SequenceEqual(ordersBefore),
             "right-click on a detected enemy sets the group's priority target and issues no order");
-        MouseButton(enemyAt, Godot.MouseButton.Left, true); MouseButton(enemyAt, Godot.MouseButton.Left, false); await Delay(.15);
+        MouseButton(enemyAt, Godot.MouseButton.Left, true); MouseButton(enemyAt, Godot.MouseButton.Left, false); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(tactical.Selected.Count == 2 && field.InspectedEnemy == enemy.Id, "enemy inspection retains the friendly command group and range reference");
         var displayed = tactical.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => label.IsVisibleInTree()).Select(label => label.Text).ToArray();
         Check(tactical.Paperdoll.Unit == enemy && !displayed.Any(text => text.Contains("ARMOR / STOCK") || text.Contains("SYSTEMS ·")),
@@ -218,7 +218,7 @@ public partial class SmokeTests
         foreach (var unit in otherFriends) unit.Position = new Vector2(-1350, -1350);
         enemy.Position = Enumerable.Range(0, 32).Select(index => friendly.Position + Vector2.FromAngle(index * Mathf.Tau / 32) * radius * .75f)
             .First(point => point == CombatRules.Clamp(point) && sim.Terrain.Passable(point) && sim.Terrain.ClearSight(friendly.Position, point));
-        sim.RefreshDetection(); await Delay(.15);
+        sim.RefreshDetection(); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         displayed = tactical.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => label.IsVisibleInTree()).Select(label => label.Text).ToArray();
         Check(sim.Detected(CombatSide.Friendly, enemy.Id) && !sim.DetailsVisible(CombatSide.Friendly, enemy.Id)
             && tactical.Paperdoll.Unit is null && !tactical.Paperdoll.Visible && displayed.Contains(enemy.Spec.Chassis)
@@ -228,7 +228,7 @@ public partial class SmokeTests
         sim.SetPriority([friendly.Id], null);
         await RightClick(field.GlobalPosition + field.ScreenPoint(enemy.Position, 15 * CombatRules.BodyScale));
         Check(friendly.PriorityTarget == enemy.Id && friendly.AttackTarget is null, "model-only contact accepts an actual mouse priority target");
-        enemy.Position = new Vector2(-1350, -300); sim.RefreshDetection(); await Delay(.15);
+        enemy.Position = new Vector2(-1350, -300); sim.RefreshDetection(); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(field.InspectedEnemy is null && tactical.Paperdoll.Unit == friendly,
             "losing inspection contact clears live enemy details and restores friendly information");
         for (var i = 0; i < otherFriends.Length; i++) otherFriends[i].Position = previousPositions[i];
@@ -242,7 +242,7 @@ public partial class SmokeTests
             MouseButton(at, Godot.MouseButton.WheelUp, true); MouseButton(at, Godot.MouseButton.WheelUp, false);
         }
         await Frames();
-        await PressKey(Key.Space); await Delay(.15); await PressKey(Key.Space);
+        await PressKey(Key.Space); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames(); await PressKey(Key.Space);
         foreach (var size in new[] { new Vector2I(1440, 900), new Vector2I(900, 500) })
         {
             GetWindow().Size = size; await Frames();
@@ -275,9 +275,9 @@ public partial class SmokeTests
             && tactical.Simulation.Terrain.Biome == Biome.Lunar && tactical.Simulation.Units.All(unit => unit.Climate == Biomes.Spec(Biome.Lunar)),
             "randomized launch honors selected force categories, count and terrain seed");
         foreach (var unit in tactical.Simulation!.Units.Where(item => item.Side == CombatSide.Enemy)) unit.ApplyDamage(MechLocation.CenterTorso, 10000);
-        tactical.TogglePause(); await Delay(.15);
+        tactical.TogglePause(); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(tactical.Modal == CombatModal.None && tactical.Simulation.WindingDown, "the first defeat begins a wind-down before results");
-        await Delay(CombatRules.WindDownSeconds);
+        tactical.Simulation.Advance(CombatRules.WindDownSeconds); tactical._Process(.1); await Frames();
         Check(tactical.Modal == CombatModal.Results && tactical.Simulation.Outcome == CombatOutcome.Victory, "automatic combat outcome opens results");
         await PressKey(Key.Escape);
         Check(_app.Hangar.Visible && JsonSerializer.Serialize(_app.State.Snapshot()) == before, "result Escape preserves campaign and returns to hangar");
@@ -354,7 +354,7 @@ public partial class SmokeTests
         var before = _app.AudioLevels.Effects;
         _app.AudioOptions.EffectsSlider.Value = before == 50 ? 55 : 50;
         Check(AudioSettings.Load(_settingsFile).Effects == (int)_app.AudioOptions.EffectsSlider.Value, "a level changed in battle saves at once");
-        await Delay(.15);
+        tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(sim.Paused && sim.Elapsed == pausedAt, "the battle stays paused while the audio settings are open");
         GetWindow().Size = new Vector2I(900, 500); await Frames();
         Check(_app.GetViewportRect().Encloses(_app.AudioOptions.BackButton.GetGlobalRect())
@@ -480,7 +480,7 @@ public partial class SmokeTests
         // The lightest enemy loses both legs, disabled but whole (claimable within any allotment plus the extra picks); the rest lose their center torso.
         var enemies = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).OrderBy(unit => unit.Spec.WeightClass).ToArray();
         foreach (var runner in enemies) runner.Fleeing = true;
-        await Delay(.25);
+        tactical._Process(.25); tactical.Battlefield._Process(.25); await Frames();
         Check(tactical.ObjectiveLabel.Text == "The remaining enemies are fleeing.", $"the objective says when only fleeing enemies remain: {tactical.ObjectiveLabel.Text}");
         await PressKey(Key.Escape);
         Check(tactical.EndButton.Text == "End Battle" && TacticalText().Any(text => text.StartsWith("Only fleeing enemies remain.", StringComparison.Ordinal)),
@@ -558,7 +558,7 @@ public partial class SmokeTests
         scout.Position = sim.Patrol!.Layout.Locations[0];
         var paused = sim.Paused; sim.Paused = false; sim.Advance(.1); sim.Paused = paused;
         // The readout refreshes ten times a second.
-        await ToSignal(GetTree().CreateTimer(.25), SceneTreeTimer.SignalName.Timeout); await Frames();
+        tactical._Process(.25); await Frames();
         var logged = tactical.BattleLog.FindChildren("*", "RichTextLabel", true, false).OfType<RichTextLabel>()
             .Any(text => text.GetParsedText().Contains("Patrol point 1 of"));
         Check(sim.Patrol.Visited == 1 && logged && TacticalText().Any(text => text.Contains(sim.Patrol.AllVisited ? "Extract:" : "Patrol point 2 of")),
@@ -612,7 +612,7 @@ public partial class SmokeTests
         scout.Position = sim.Terrain.ReachableDestination(sim.FriendlyZone!.Anchor, sim.Objective!.Center);
         foreach (var guard in sim.Units.Where(unit => unit.Wave == 0)) guard.Position = sim.Objective.Center + new Vector2(2000, 0);
         var paused = sim.Paused; sim.Paused = false; sim.Advance(6); sim.Paused = paused;
-        await ToSignal(GetTree().CreateTimer(.25), SceneTreeTimer.SignalName.Timeout); await Frames();
+        tactical._Process(.25); await Frames();
         var logged = tactical.BattleLog.FindChildren("*", "RichTextLabel", true, false).OfType<RichTextLabel>()
             .Any(text => text.GetParsedText().Contains("Objective contested"));
         Check(sim.Objective.Contested && bar.Caption.StartsWith("OBJECTIVE · 2", StringComparison.Ordinal) && bar.Caption.EndsWith("CONTESTED", StringComparison.Ordinal)
@@ -647,7 +647,7 @@ public partial class SmokeTests
         friends[1].Position = Around(target.Position, 180).First(point => terrain.Passable(point)
             && terrain.ClearSight(point, target.Position) && point.DistanceTo(friends[0].Position) > 90);
         sim.RefreshDetection(); tactical.SelectUnits([friends[0].Id], false); await Frames();
-        sim.Attack([friends[0].Id], target.Id); await Delay(.15);
+        sim.Attack([friends[0].Id], target.Id); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.Contains("Line of fire blocked by terrain")),
             "combat information explains why a shared contact cannot be fired at through rock");
         await PressKey(Key.Home); await Capture("terrain-blocked-fire");
@@ -657,19 +657,19 @@ public partial class SmokeTests
         target.Position = woods;
         friends[0].Position = Around(target.Position, 150).First(point => terrain.Passable(point) && terrain.ClearSight(point, target.Position)
             && terrain.VegetationModifier(point, target.Position) >= .5f);
-        sim.RefreshDetection(); tactical.SelectUnits([friends[0].Id], false); await Delay(.15);
+        sim.RefreshDetection(); tactical.SelectUnits([friends[0].Id], false); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.Contains("Vegetation: +")),
             "combat information shows the vegetation hit penalty");
         friends[0].Position = terrain.Trees.Select(tree => tree.Position).First(point => terrain.TreesWithin(point, BattlefieldTerrain.VegetationRadius) >= 12
             && terrain.Passable(point) && point.DistanceTo(woods) > 100);
-        await Delay(.15);
+        tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.Contains("Heavy vegetation")),
             $"the selected mech's details say it stands in heavy vegetation ({sim.Vegetation(friends[0])}): "
             + string.Join(" | ", tactical.FindChildren("*", "Label", true, false).OfType<Label>().Select(label => label.Text).Where(text => text.Contains(friends[0].Spec.DisplayName))));
         // A mech standing on a trunk fells it; the felled tree's own shape batch draws it toppled. Headless runs read every instance back
         // upright, so only rendered runs check the drawing.
         var wasPaused = sim.Paused; sim.Paused = false;
-        await Delay(CombatViewport.TreeFallSeconds + .5); sim.Paused = wasPaused;
+        if (DisplayServer.GetName() != "headless") await Delay(CombatViewport.TreeFallSeconds + .5); sim.Paused = wasPaused;
         if (DisplayServer.GetName() != "headless")
         {
             var drawnTrees = tactical.Battlefield.FindChildren("Trees", "Node3D", true, false).OfType<Node3D>().Single().GetChildren().OfType<MultiMeshInstance3D>()
@@ -693,11 +693,11 @@ public partial class SmokeTests
             .SelectMany(entry => new[] { (entry.joins.Start, entry.road.Course[0]), (entry.joins.End, entry.road.Course[^1]) })
             .Where(end => end.Item1 && !terrain.Streets.Any(street => street.Within(end.Item2, BattlefieldTerrain.StreetWidth)))
             .Select(end => end.Item2).DefaultIfEmpty(terrain.Roads[0].Course[0]).First();
-        tactical.Battlefield.Camera.Size = 260; tactical.Battlefield.GlideTo(junction); await Delay(CombatViewport.FocusSeconds + .3);
+        tactical.Battlefield.Camera.Size = 260; tactical.Battlefield.GlideTo(junction); if (_screenshots) await Delay(CombatViewport.FocusSeconds + .3);
         await Capture("terrain-road-junction");
         // Each biome renders its own features and buildings; restore the battle afterwards.
         var roster = _app.State.Roster!;
-        foreach (var biome in Biomes.All.Select(spec => spec.Biome))
+        foreach (var biome in (_screenshots ? Biomes.All.Select(spec => spec.Biome) : new[] { Biome.Valley, Biome.Arctic, Biome.Volcanic }))
         {
             var view = CombatSimulation.Deploy(roster, [roster.Mechs[0].Id], 41, 183, biome: biome);
             tactical.Battlefield.Display(view); await Frames();
@@ -750,21 +750,21 @@ public partial class SmokeTests
         var units = tactical.Selected.Select(sim.Unit).ToArray();
         var saved = units.Select(unit => (unit.PreferredDistance, unit.MaintainRange)).ToArray();
         foreach (var unit in units) { unit.PreferredDistance = 300; unit.MaintainRange = true; }
-        await Delay(.15);
+        tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(toggle.ButtonPressed && tactical.DistanceValue.Text == "300 m" && slider.Value == 300, "the row shows the selection's range");
         Check(!tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.IsVisibleInTree() && label.Text.Contains("Distance:")),
             "the details no longer repeat the distance");
         if (units.Length > 1)
         {
-            units[1].PreferredDistance = 700; await Delay(.15);
+            units[1].PreferredDistance = 700; tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             Check(tactical.DistanceValue.Text == "Mixed" && slider.Value == units[0].PreferredDistance, "differing distances read Mixed at the primary's value");
         }
-        toggle.ButtonPressed = false; await Delay(.15);
+        toggle.ButtonPressed = false; tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(units.All(unit => !unit.MaintainRange) && slider.Modulate.A < 1, "unchecking stops the selection maintaining range and dims the slider");
         slider.EmitSignal(Godot.Range.SignalName.ValueChanged, 500.0);
         Check(units.All(unit => !unit.MaintainRange), "moving the handle alone sends nothing");
         slider.EmitSignal(Slider.SignalName.DragStarted); slider.Value = 500; slider.EmitSignal(Slider.SignalName.DragEnded, true);
-        await Delay(.15);
+        tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(units.All(unit => unit.MaintainRange && unit.PreferredDistance == 500) && toggle.ButtonPressed && tactical.DistanceValue.Text == "500 m",
             "letting go of the slider sets the range for the group and ticks Maintain Range");
         for (var i = 0; i < units.Length; i++) (units[i].PreferredDistance, units[i].MaintainRange) = saved[i];

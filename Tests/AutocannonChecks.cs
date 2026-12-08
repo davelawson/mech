@@ -91,21 +91,12 @@ internal static partial class CombatChecks
         check(sim.WindingDown && sim.Outcome == CombatOutcome.Ongoing, "shells in flight land during the wind-down");
 
         // Armor is chosen from the bearing and the target's facing at impact.
-        var seed = Enumerable.Range(1, 400).First(candidate =>
-        {
-            var probe = AutocannonFixture(candidate); Steps(probe, 1);
-            return probe.History.Single().Shot.Location == MechLocation.CenterTorso;
-        });
-        sim = AutocannonFixture(seed); Steps(sim, 1);
+        sim = AutocannonFixture(); sim.HitLocationOverride = () => MechLocation.CenterTorso; Steps(sim, 1);
         Enemy(sim).Facing = Vector2.Right; Enemy(sim).TorsoTwist = 0; Steps(sim, 10);
         check(sim.History[^1].Shot.DamageApplied.Any(part => part.Location == MechLocation.CenterTorso && part.RearArmor > 0),
             "a target that turns its back during the flight takes the shell on rear armor");
 
-        sim = AutocannonFixture(gunnery: 8, seed: Enumerable.Range(1, 400).First(candidate =>
-        {
-            var probe = AutocannonFixture(candidate, 8); Steps(probe, 1);
-            return !probe.History.Single().Shot.Hit;
-        }));
+        sim = AutocannonFixture(gunnery: 8); sim.HitRollOverride = () => 1;
         Steps(sim, 30);
         check(sim.History.Count == 1 && !sim.History[0].Shot.Hit && Friendly(sim).Shots("bin-b") == 0,
             "a missed shell spends ammunition and has no impact entry");

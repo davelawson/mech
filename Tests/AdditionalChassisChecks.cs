@@ -50,13 +50,14 @@ public partial class SmokeTests
                 model.Rotation = Vector3.Zero;
             }
             var feet = model.FindChildren("Foot", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
+            var footBounds = feet.ToDictionary(foot => foot, foot => foot.Mesh.GetAabb());
             var walk = CombatRules.MovementSpeed(spec, MovementMode.Walk);
             var run = CombatRules.MovementSpeed(spec, MovementMode.Run);
             var grounded = true;
             for (var frame = 0; frame < 180; frame++)
             {
                 model.AnimateLocomotion(1f / 60, -walk, walk, run);
-                var bottoms = feet.Select(foot => Enumerable.Range(0, 8).Min(corner => (foot.GlobalTransform * foot.Mesh.GetAabb().GetEndpoint(corner)).Y)).ToArray();
+                var bottoms = feet.Select(foot => Enumerable.Range(0, 8).Min(corner => (foot.GlobalTransform * footBounds[foot].GetEndpoint(corner)).Y)).ToArray();
                 grounded &= bottoms.All(bottom => bottom >= -.002f) && bottoms.Any(bottom => bottom < .02f);
             }
             Check(grounded && model.RunBlend < .01f, $"{spec.Chassis} reverses with grounded walking");

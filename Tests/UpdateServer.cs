@@ -36,11 +36,13 @@ internal sealed class UpdateServer : IDisposable
     public static byte[] GameArchive(string content, params (string Name, string Text)[] extra) => GameArchive(UpdatePlatform.Windows, content, extra);
 
     /// <summary>A small archive laid out as a platform's export. Padding makes it long enough to interrupt, and a name ending in "@" is a link.</summary>
-    public static byte[] GameArchive(UpdatePlatform platform, string content, params (string Name, string Text)[] extra)
+    public static byte[] GameArchive(UpdatePlatform platform, string content, params (string Name, string Text)[] extra) => GameArchive(platform, content, 0, extra);
+
+    public static byte[] GameArchive(UpdatePlatform platform, string content, int padding, params (string Name, string Text)[] extra)
     {
         var files = new[] { (platform.Executable, "exe " + content) }
             .Concat(platform.GameFiles[1..^1].Select(name => (name, "pck " + content)))
-            .Append((platform.Runtime + "/Mech.dll", "dll " + content + new string('x', 400_000))).Append((platform.Runtime + "/empty.txt", "")).Concat(extra).ToArray();
+            .Append((platform.Runtime + "/Mech.dll", "dll " + content + new string('x', padding))).Append((platform.Runtime + "/empty.txt", "")).Concat(extra).ToArray();
         using var memory = new MemoryStream();
         if (platform == UpdatePlatform.Windows)
         {

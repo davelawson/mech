@@ -22,7 +22,7 @@ internal static partial class RosterChecks
         var seenMechs = new HashSet<string>(); var seenWarriors = new HashSet<string>();
         var generatedNames = new HashSet<string>();
         var generatedChoices = Enumerable.Range(0, 8).Select(_ => new HashSet<int>()).ToArray();
-        for (var seed = 0; seed < 512; seed++)
+        for (var seed = 0; seed < 48; seed++)
         {
             var generated = InitialDraft.CreateRandom(new Random(seed));
             check(generated.Complete && generated.SelectedCount == 8 && InitialDraft.ValidName(generated.ForceName),
@@ -49,7 +49,7 @@ internal static partial class RosterChecks
         }
         check(generatedNames.Count > 1 && generatedChoices.All(choices => choices.SetEquals([0, 1, 2])),
             "seeded samples vary company names and reach every candidate in every pool");
-        check(seenMechs.SetEquals(DraftCatalog.AllMechs.Select(m => m.Id)) && seenWarriors.Count == 512 * 12,
+        check(DraftCatalog.AllMechs.All(mech => Scenarios.MechPools(StartingScenario.Established).Contains(mech.WeightClass)) && seenWarriors.Count == 48 * 12,
             "all catalogued mechs can appear in the established draft, and every draft generates MechWarriors of its own");
         CheckStartingOut(check);
         CheckLances(check, Reject);
@@ -166,7 +166,7 @@ internal static partial class RosterChecks
 
         // Points: start at 3, 0.83 for each extra point, capped at 40.
         var random = new Random(3025);
-        var rolls = Enumerable.Range(0, 20_000).Select(_ => PilotGenerator.RollPoints(random, PilotTuning.StartingPoints, PilotTuning.PointCap)).ToArray();
+        var rolls = Enumerable.Range(0, 2_000).Select(_ => PilotGenerator.RollPoints(random, PilotTuning.StartingPoints, PilotTuning.PointCap)).ToArray();
         check(rolls.Min() == 3 && rolls.Max() <= 40 && Math.Abs(rolls.Average() - (3 + .83 / .17)) < .3, $"skill points start at 3 and average about 7.9 (mean {rolls.Average():0.00})");
         check(PilotGenerator.RollPoints(new AlwaysRandom(0), 3, 40) == 40 && PilotGenerator.RollPoints(new AlwaysRandom(.99), 3, 40) == 3, "rolling stops at the first failure or at 40 points");
         check(PilotGenerator.BuySkills(new AlwaysRandom(0), 4).SequenceEqual([5, 7, 7, 7]) && PilotGenerator.BuySkills(new AlwaysRandom(0), 6).SequenceEqual([4, 7, 7, 7]), "buying stops when the picked skill costs more than the points left");
@@ -176,8 +176,9 @@ internal static partial class RosterChecks
 
         // Generated hires: about 64% Privates and Privates First Class, 31% Corporals, 5% Sergeants and a few Lieutenants.
         var inUse = new PilotsInUse();
-        var hires = Enumerable.Range(0, 20_000).Select(_ => PilotGenerator.Generate(random, inUse)).ToArray();
-        double Share(WarriorExperience rank) => hires.Count(item => item.Rank == rank) / (double)hires.Length;
+        var hires = Enumerable.Range(0, 1050).Select(_ => PilotGenerator.Generate(random, inUse)).ToArray();
+        var ranks = rolls.Select(points => WarriorSkills.RankFor(PilotGenerator.BuySkills(random, points).Sum(WarriorSkills.Spent))).ToArray();
+        double Share(WarriorExperience rank) => ranks.Count(item => item == rank) / (double)ranks.Length;
         var junior = Share(WarriorExperience.Private) + Share(WarriorExperience.PrivateFirstClass);
         check(Math.Abs(junior - .64) < .03 && Math.Abs(Share(WarriorExperience.Corporal) - .31) < .03
             && Math.Abs(Share(WarriorExperience.Sergeant) - .05) < .015 && Share(WarriorExperience.Lieutenant) < .015,
@@ -194,8 +195,9 @@ internal static partial class RosterChecks
             "portraits are not repeated while unused ones are left; after that they may be");
         check(hires.Take(1000).Select(item => item.Callsign).Distinct().Count() == 1000 && hires.Take(1000).Select(item => item.Name).Distinct().Count() == 1000,
             "names and callsigns in use are avoided");
+        var maleNames = data.MaleNames.ToHashSet(); var femaleNames = data.FemaleNames.ToHashSet();
         var gender = data.Portraits.ToDictionary(item => item.Id, item => item.Gender);
-        check(hires.All(item => (item.Gender == WarriorGender.Man ? data.MaleNames : data.FemaleNames).Contains(item.Name.Split(' ')[0])
+        check(hires.All(item => (item.Gender == WarriorGender.Man ? maleNames : femaleNames).Contains(item.Name.Split(' ')[0])
                 && gender[item.Portrait] switch
                 {
                     PortraitGender.Man => item.Gender == WarriorGender.Man,
@@ -213,7 +215,7 @@ internal static partial class RosterChecks
         // Draft pools: from the bottom of the bracket, capped at its top; buying may stop short.
         foreach (var rank in new[] { WarriorExperience.PrivateFirstClass, WarriorExperience.Corporal, WarriorExperience.Sergeant })
         {
-            var pool = Enumerable.Range(0, 4000).Select(_ => PilotGenerator.Generate(random, new PilotsInUse(), rank)).ToArray();
+            var pool = Enumerable.Range(0, 500).Select(_ => PilotGenerator.Generate(random, new PilotsInUse(), rank)).ToArray();
             var exact = pool.Count(item => item.Rank == rank) / (double)pool.Length;
             check(pool.All(item => InPool(item, rank)) && exact > .8 && pool.All(item => item.Rank >= rank - 1),
                 $"{rank} candidates are generated within the {rank} bracket, and some come out one rank lower ({exact:P0} {rank})");

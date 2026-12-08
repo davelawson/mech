@@ -34,9 +34,8 @@ public partial class SmokeTests
         var stage = new CombatViewport { Size = new(800, 600) }; AddChild(stage);
         foreach (var edge in Enum.GetValues<ArenaEdge>())
         {
-            var terrainSeed = Enumerable.Range(0, 400).First(candidate => DropZone.StandardEdge(candidate) == edge);
-            stage.Display(CombatSimulation.Deploy(tactical.Roster, tactical.Roster.Mechs.Where(mech => sim.Units.Any(unit => unit.Id == mech.Id)).Select(mech => mech.Id),
-                seed: 5, terrainSeed: terrainSeed, dropPhase: true));
+            stage.Display(CombatSimulation.DeployOnTerrain(tactical.Roster, tactical.Roster.Mechs.Where(mech => sim.Units.Any(unit => unit.Id == mech.Id)).Select(mech => mech.Id),
+                terrain: BattlefieldTerrain.Flat, seed: 5, dropPhase: true, dropEdge: edge));
             var forward = -stage.Camera.GlobalBasis.Z;
             Check(Math.Abs(forward.X) < 1e-3f && forward.Z < 0, $"the drop camera looks north over a zone on the {edge} edge");
         }

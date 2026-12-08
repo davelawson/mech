@@ -92,12 +92,7 @@ internal static partial class CombatChecks
         check(sim.History.Count(entry => entry.Shot.Impact) == 1 && Enemy(sim).ArmorLost + Enemy(sim).StructureLost == hits,
             "missiles land even after their shooter is destroyed");
 
-        var seed = Enumerable.Range(1, 400).First(candidate =>
-        {
-            var probe = LrmFixture(candidate, 7); Steps(probe, 1);
-            return probe.History.Single().Shot is { Hit: false, Missiles.Count: 15 };
-        });
-        sim = LrmFixture(seed, 7); Steps(sim, 40);
+        sim = LrmFixture(1, 7); sim.HitRollOverride = () => 1; Steps(sim, 40);
         check(sim.History.Count == 1 && sim.History[0].Shot.Damage == 0 && Friendly(sim).Shots("bin-b") == 0
                 && sim.History[0].DebugText.Contains("0/15 MISS"), "a salvo whose missiles all miss spends its shot and has no impact entry");
 
