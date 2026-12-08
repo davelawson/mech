@@ -143,29 +143,21 @@ Behavior behind each input is specified in [docs/design.md](docs/design.md) (str
 ./scripts/mech capture [group...]
 ```
 
-Tests are split into screen-sized groups (`menu`, `draft`, `office`, `map`, `roster`, `hangar`, `missions`, `finance`, `catalog`, `combat-sim`, `combat-ui`, `mech-visuals`, `multiplayer`, `layout`, `update`), plus `combat-layout`, a quick subset of `combat-ui` that the full run skips. With no group named, the full suite runs. Groups run in parallel processes (`MECH_TEST_JOBS`, default 4) with their logs in `TestResults/test-logs/`. `catalog` and `combat-sim` are unit tests only. See [testing](docs/testing.md) for what each group covers and when to run the full suite.
+Run only the groups covering a change; [testing](docs/testing.md) maps files to groups, defines isolation and lists when the full suite is required. With no groups, `test` runs the full suite; `--list` shows available groups. Groups run in separate processes (`MECH_TEST_JOBS` controls concurrency), logging to `TestResults/test-logs/`; temporary saves isolate them. `unit` runs engine-free checks through `dotnet test --project Tests.Unit` (also run by CI); grouped `test` includes matching unit classes plus the headless Godot scene. `catalog` and `combat-sim` are unit-only. `capture` runs graphical checks and writes screenshots to `TestResults/`.
 
-`unit` runs the engine-free model checks with `dotnet test --project Tests.Unit`, without Godot; CI runs it on every push. `test` runs the unit classes for the named groups too. `test` runs a C# headless Godot test scene with a nonzero exit code on failure. It checks all ten tactical acceptance scenarios, campaign isolation, deployment eligibility, simultaneous fire, location damage, shared detection, pursuit, targeting, AI, and actual combat controls, heat and climate, jumping, terrain and biomes, alongside star routing, system owners, travel, quarterly finances, saves, missions, reputation, Quick Launch and mission settlement, drafting, assignments, loadouts and market purchases, health, navigation and resizing, and co-op sessions played over ENet loopback. Tests use isolated temporary saves. `capture` runs the same checks with a graphical display and saves deployment, combat, damage reports, draft, rolodex, hangar, office, mission, map, menu, finance, and payment screenshots to `TestResults/`.
-
-After building, the menu and unsaved-change checks can also run directly:
+After building, isolated exit and layout regressions can run directly with the pinned .NET editor:
 
 ```sh
 timeout 90s "$GODOT_BIN" --headless --path . --scene res://Tests/SmokeTests.tscn -- --groups=menu --menu-quit
-```
-
-This checks explicit navigation routes, nested popup and modal back actions, draft abandonment, screen restoration and focus recovery, dirty and clean replacement flows, canceled quit, save/load failures, and clean menu Quit. Use `--clean-window-quit` instead to check clean window close, or `--discard-quit` to check confirmed Quit Without Saving. These exit checks use separate processes because success terminates the game.
-
-The focused callback-queue regression can run without desktop mouse focus. After building, run the following with the pinned .NET Godot executable; the external timeout also catches layout loops that block engine timers:
-
-```sh
+# Alternatives: --clean-window-quit or --discard-quit; each terminates its process.
 timeout 90s "$GODOT_BIN" --headless --path . --scene res://Tests/SmokeTests.tscn -- --groups=combat-layout
-# Render the same cases and save contact-preview/inspection captures:
+# Graphical layout checks and captures:
 timeout 90s "$GODOT_BIN" --path . --scene res://Tests/SmokeTests.tscn -- --groups=combat-layout --screenshots
 ```
 
-These layout checks also run in the `combat-ui` group. The isolated scrollbar reproduction sweeps panel heights around the former freeze threshold; live contact checks cover detection before firing, information-band changes and resizing.
+`combat-layout` is a focused subset of `combat-ui`; the headless runner schedules the composite’s subgroups once each (see [testing](docs/testing.md)). External timeouts catch engine-blocking layout loops as well as failed exits.
 
-The equivalent direct commands, once tools are on PATH, are:
+Equivalent commands once tools are on PATH (`godot` must be the pinned .NET editor):
 
 ```sh
 dotnet build Mech.csproj
@@ -174,7 +166,7 @@ godot --headless --path . --scene res://Tests/SmokeTests.tscn
 godot --path .
 ```
 
-`godot` above must be the pinned .NET editor. The test scene is excluded from release exports; its C# test runner is also excluded from release compilation.
+Release exports omit the test scene and runner.
 
 ## Desktop exports
 
@@ -243,33 +235,19 @@ The native acceptance loop is: launch without a separately installed .NET runtim
 
 ## Voice clips
 
-Pilot voice clips are rendered offline with text-to-speech by the Python tools in `scripts/voice/`, into `Assets/Audio/voice/` as Ogg files the game ships. The tools themselves are development only and are not exported with the game. What each script does is in [docs/audio.md](docs/audio.md#voice-tools).
-
-Prerequisites: an NVIDIA GPU, [uv](https://docs.astral.sh/uv/), `ffmpeg` with the `rubberband` filter, `espeak-ng`, and VLC for playback. On Debian or Ubuntu:
-
-```sh
-curl -LsSf https://astral.sh/uv/install.sh | sh
-sudo apt install ffmpeg espeak-ng vlc
-```
-
-Set up the Python environment once. `uv sync` creates `scripts/voice/.venv/` from `pyproject.toml` and `uv.lock`, with Python 3.11 and every pinned package:
+Offline Python tools render shipped Ogg voice clips; [audio: voice tools](docs/audio.md#voice-tools) owns dependencies, generation settings, cache/manifest behavior and clip registration.
 
 ```sh
 cd scripts/voice
-uv sync
-```
-
-Generate the clips, then play them. `uv run` uses `.venv/` without activating it. The first run downloads a few GB of model weights into the Hugging Face cache.
-
-```sh
-uv run python generate-assets.py    # renders new or changed Assets/Audio/voice/<line>/<voice>_<level>.ogg clips
+uv sync                              # pinned Python 3.11 environment
+uv run python generate-assets.py     # new/changed clips only
+uv run python kokoro_voices.py        # regenerate reference voices when needed
 cd ../../Assets/Audio/voice
-cvlc --play-and-exit heavy-mech-spotted/am_onyx_calm.ogg    # play one clip
-cvlc --play-and-exit heavy-mech-spotted/*_stressed.ogg      # play several, one after another
-cvlc --play-and-exit */am_onyx_*.ogg                        # every line from one voice
+cvlc --play-and-exit heavy-mech-spotted/am_onyx_calm.ogg
+cvlc --play-and-exit heavy-mech-spotted/*_stressed.ogg
 ```
 
-A clip is rendered again when the script's text or settings for it, or its reference voice, have changed; clips that are still current are kept. Delete a clip to render a new take of it. Commit new clips with their `.import` files (made by `./scripts/mech build` or `run`) and `scripts/voice/manifest.json`, which records what each clip was rendered from. To regenerate the reference voices in `voice-references/`, run `uv run python kokoro_voices.py`.
+Requires an NVIDIA GPU, [uv](https://docs.astral.sh/uv/), `ffmpeg` with `rubberband`, `espeak-ng`, and VLC for auditioning. On Debian/Ubuntu, install the audio tools with `sudo apt install ffmpeg espeak-ng vlc`; install uv using its linked instructions. The first run downloads model weights. Delete an unwanted clip to render a new take; commit final clips, Godot `.import` files and `scripts/voice/manifest.json`.
 
 ## Structure and design
 
