@@ -722,7 +722,8 @@ public partial class MissionsPanel : Control
             isCurrent,
             closed: negotiation?.Closed == true,
             selected: offer.Id == _viewedId);
-        card.TooltipText = $"Posted {DateText(offer.Posted)}\n{offer.Employer.Name}{Standing(offer.Employer)} vs. {offer.Opponent.Name}{Standing(offer.Opponent)}"
+        card.TooltipText = $"Posted {DateText(offer.Posted)}" + (isCurrent ? $" · Deadline {DateText(_board.Deadline!.Value)}"
+            : offer.Expires is { } expires ? $" · Expires {DateText(expires)}" : "") + $"\n{offer.Employer.Name}{Standing(offer.Employer)} vs. {offer.Opponent.Name}{Standing(offer.Opponent)}"
             + $"\n{StarChart.Instance[offer.SystemId].Name} · {StarChart.Instance[offer.SystemId].BiomeText}"
             + $"\nTotal value {CBills(standing.Value)} · {TravelShort(travel)}";
         card.Pressed += () =>
@@ -892,8 +893,7 @@ public partial class MissionsPanel : Control
             };
             _travelValue.AddThemeColorOverride("font_color", travel is null ? DangerColor : travel == 0 ? PositiveColor : Ui.Text);
 
-            var deadline = isCurrent ? DateText(_board.Deadline!.Value)
-                : _campaign.DeadlineDays(offer) is { } days ? $"{days} days after acceptance" : "Unreachable";
+            var deadline = DeadlineText(offer, isCurrent);
             _deadlineValue.Text = deadline;
             _deadlineValue.AddThemeColorOverride("font_color", deadline == "Unreachable" ? DangerColor : Ui.Gold);
 
@@ -982,8 +982,7 @@ public partial class MissionsPanel : Control
     private string Terms(MissionOffer offer, bool isCurrent)
     {
         var travel = _campaign.TravelDaysTo(offer.SystemId);
-        var deadline = isCurrent ? DateText(_board.Deadline!.Value)
-            : _campaign.DeadlineDays(offer) is { } days ? $"{days} days after acceptance" : "Unreachable";
+        var deadline = DeadlineText(offer, isCurrent);
         return ContractTerms(offer, Standing)
             + $"\nTRAVEL ESTIMATE  {travel switch { null => "Unreachable", 0 => "In orbit", 1 => "1 day", _ => $"{travel} days" }}"
             + $"\nDEADLINE  {deadline}\nEXPECTED OPPOSITION\n{OppositionLines(offer, _campaign.Roster?.LanceTonnage ?? 0)}\nABANDONMENT PENALTY  None";
@@ -1147,6 +1146,10 @@ public partial class MissionsPanel : Control
         return (floors[0], floors[1], floors[2]);
     }
     internal static string TravelShort(int? days) => days switch { null => "Unreachable", 0 => "In orbit", 1 => "1d", _ => $"{days}d" };
+    /// <summary>The accepted mission's deadline, or the date an offer expires, which becomes its deadline, and the days left.</summary>
+    private string DeadlineText(MissionOffer offer, bool isCurrent) => isCurrent ? DateText(_board.Deadline!.Value)
+        : _campaign.DeadlineDays(offer) is { } days ? $"{DateText(offer.Expires!.Value)} · {days} {(days == 1 ? "day" : "days")} left" : "Unreachable";
+
     private static string DateText(DateOnly date) => date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture).ToUpperInvariant();
 
     private void Layout()

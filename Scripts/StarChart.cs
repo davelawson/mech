@@ -62,6 +62,11 @@ public sealed class StarChart
     public int RouteDays(IReadOnlyList<string> route) => Enumerable.Range(1, route.Count - 1)
         .Sum(i => JumpDays(route[i - 1], route[i]));
 
+    /// <summary>Days to travel from the origin to the destination by the plotted route: 0 when they are the same system, null when
+    /// no route reaches it.</summary>
+    public int? TravelDays(string origin, string destination) =>
+        origin == destination ? 0 : Plot(origin, destination) is { } route ? RouteDays(route) : null;
+
     /// <summary>The origin and every system reachable from it in at most the given number of jumps, ordered by ID.</summary>
     public IReadOnlyList<string> WithinJumps(string origin, int jumps)
     {

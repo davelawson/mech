@@ -9,6 +9,7 @@ Sources: [campaign restore/version checks](../../Scripts/Campaign.cs), [save IO]
 ## Mission offers
 
 - Pre-v8 saves receive a new board and lose accepted missions; pre-kind raid flags migrate to Raid/Defense with opposition intact.
+- Offers saved before expiry dates (December 8, 2026) expire 14 days (`MissionTuning.LegacyExpirySlackDays`) after the company, from where it is on loading, could reach them; an accepted mission's expiry is its saved deadline.
 
 ## Enemy pilot skills
 

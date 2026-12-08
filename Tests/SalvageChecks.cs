@@ -12,13 +12,20 @@ internal static class SalvageChecks
         CheckInsurance(check);
     }
 
-    /// <summary>A company with an accepted mission against at least two mechs for a Great House, with these salvage and insurance terms.</summary>
+    /// <summary>A company with an accepted mission against at least three mechs for a Great House, with these salvage and insurance
+    /// terms: the destroyed enemies leave enough items to pick past the allotment, and the first can be claimed whole within it.</summary>
     private static Campaign Company(int picks, long insuranceLimit)
     {
-        var campaign = CampaignChecks.NewCompany(7);
-        var save = campaign.Snapshot();
-        var offer = save.Missions!.Offers.First(item => item.Opposition.Length >= 2 && item.Kind is MissionKind.Raid or MissionKind.Defense
-            && item.Employer.Faction is { } faction && faction != Faction.ComStar);
+        Campaign campaign; CampaignSnapshot save; MissionOffer? offer;
+        // The first seeded board, from 7 on, that holds such an offer.
+        for (ulong seed = 7; ; seed++)
+        {
+            campaign = CampaignChecks.NewCompany(seed); save = campaign.Snapshot();
+            offer = save.Missions!.Offers.FirstOrDefault(item => item.Opposition.Length >= 3
+                && SalvageTuning.Picks(DraftCatalog.Mech(item.Opposition[0].MechId).WeightClass) < MissionTuning.MaxSalvagePicks && item.Kind is MissionKind.Raid or MissionKind.Defense
+                && item.Employer.Faction is { } faction && faction != Faction.ComStar);
+            if (offer is not null) break;
+        }
         var changed = offer with { SalvagePicks = picks, InsuranceLimit = insuranceLimit };
         campaign = Campaign.Restore(save with { Missions = save.Missions with { Offers = [.. save.Missions.Offers.Select(item => item.Id == offer.Id ? changed : item)] } });
         campaign.AcceptMission(offer.Id);

@@ -60,22 +60,31 @@ internal static class MissionChecks
         board.MarkOffersSeen();
         check(!board.HasUnseenOffers && board.Current is null, "opening offer list marks offers seen without accepting");
 
-        // Every day the oldest offer may go, and the board is refilled to ten.
-        var removals = 0;
+        // Starting offers expire 7–21 days after the company could first reach them.
+        var slacks = SampleOffers.Value.Select(item => item.Expires!.Value.DayNumber - item.Posted.DayNumber
+            - chart.TravelDays(chart.StartingSystemId, item.SystemId)!.Value).ToArray();
+        check(slacks.All(days => days is >= MissionTuning.MinExpirySlackDays and <= MissionTuning.MaxExpirySlackDays)
+            && slacks.Contains(MissionTuning.MinExpirySlackDays) && slacks.Contains(MissionTuning.MaxExpirySlackDays),
+            $"offers expire {MissionTuning.MinExpirySlackDays}–{MissionTuning.MaxExpirySlackDays} days after their location could be reached");
+
+        // Each day each offer may be taken by another company, offers out of reach by their expiry leave, and the board refills to ten.
+        var taken = 0; var expired = 0; var offerDays = 0;
         for (var day = 0; day < 200; day++)
         {
             var before = board.Available.ToArray();
             campaign.AdvanceOneDay();
             var after = board.Available;
-            var kept = before.Skip(1).All(item => after.Any(other => other.Id == item.Id));
-            var removedOldest = !after.Any(item => item.Id == before[0].Id);
-            if (removedOldest) removals++;
-            if (after.Count != MissionTuning.BoardSize || !kept || after.Count(item => item.Posted == campaign.Date) != (removedOldest ? 1 : 0)
+            var removed = before.Where(item => after.All(other => other.Id != item.Id)).ToArray();
+            var lapsed = removed.Count(item => campaign.Date.AddDays(campaign.TravelDaysTo(item.SystemId)!.Value) > item.Expires);
+            expired += lapsed; taken += removed.Length - lapsed; offerDays += before.Length;
+            if (after.Count != MissionTuning.BoardSize || after.Count(item => item.Posted == campaign.Date) != removed.Length
+                || after.Any(item => campaign.DeadlineDays(item) is null)
                 || after.Zip(after.Skip(1)).Any(pair => pair.Second.Posted < pair.First.Posted))
-            { check(false, $"day {campaign.Date} keeps ten offers, oldest first, replacing at most the oldest"); break; }
+            { check(false, $"day {campaign.Date} keeps ten offers in reach, oldest first, replacing those removed"); break; }
             if (campaign.PaymentPending) campaign.PayNow();
         }
-        check(removals is > 70 and < 130, $"about half of all days remove an offer ({removals} of 200)");
+        check(taken > .03 * offerDays && taken < .07 * offerDays, $"about one offer in twenty is taken each day ({taken} of {offerDays})");
+        check(expired > 0, $"offers leave once their location can no longer be reached by their expiry date ({expired})");
         check(board.HasUnseenOffers, "replacement offers arrive unseen");
 
         var twin = CampaignChecks.NewCompany(77); var other = CampaignChecks.NewCompany(77);
@@ -85,19 +94,19 @@ internal static class MissionChecks
         for (var day = 0; day < 20; day++) { twin.AdvanceOneDay(); reloaded.AdvanceOneDay(); }
         check(Json(twin) == Json(reloaded), "a restored save repeats the rolls it would have made");
 
-        // Acceptance takes the offer off the board until the next day, and fixes the deadline.
+        // Acceptance takes the offer off the board until the next day, and keeps its expiry date as the deadline.
         var cash = campaign.Cash; var date = campaign.Date;
         var offer = board.Available[3];
         var deadlineDays = campaign.DeadlineDays(offer);
         campaign.AcceptMission(offer.Id);
         check(board.Current == offer && board.Available.Count == MissionTuning.BoardSize - 1 && !board.Available.Contains(offer),
             "accepted offer moves to current mission and leaves a gap on the board");
-        check(deadlineDays == campaign.TravelDaysTo(offer.SystemId) + MissionTuning.DeadlineSlackDays && board.Deadline == date.AddDays(deadlineDays!.Value),
-            "deadline is travel time plus fourteen days after acceptance");
+        check(board.Deadline == offer.Expires && deadlineDays == offer.Expires!.Value.DayNumber - date.DayNumber,
+            "the offer's expiry date becomes the deadline");
         check(campaign.Cash == cash && campaign.Date == date && campaign.Snapshot().Events.Length == 0,
             "acceptance does not charge cash, advance time, or schedule an event");
         Reject(() => campaign.AcceptMission(board.Available[0].Id), check, "cannot accept while a mission is active");
-        Reject(() => board.Accept(offer.Id, date), check, "the accepted mission is no longer on the board");
+        Reject(() => board.Accept(offer.Id), check, "the accepted mission is no longer on the board");
         var restored = Campaign.Restore(campaign.Snapshot());
         check(restored.Missions.Current?.Id == offer.Id && restored.Missions.Deadline == board.Deadline, "current mission and deadline survive restoration");
         campaign.AdvanceOneDay();
@@ -120,6 +129,26 @@ internal static class MissionChecks
             && posted.All(item => chart.WithinJumps(target, MissionTuning.LocationJumps).Contains(item.SystemId)),
             "offers generated in transit are near the system being jumped to");
         check(traveller.TravelDaysTo(target) == traveller.Travel.DaysRemaining, "travel estimates finish the current jump first");
+        check(posted.All(item => item.Expires!.Value.DayNumber - traveller.Date.DayNumber - traveller.TravelDaysTo(item.SystemId)
+                is >= MissionTuning.MinExpirySlackDays and <= MissionTuning.MaxExpirySlackDays),
+            "offers posted in transit expire 7–21 days after the company could reach them, finishing the current jump first");
+
+        // Travelling away leaves offers behind once they can no longer be reached in time.
+        var leaver = CampaignChecks.NewCompany(3);
+        var far = chart.Systems.OrderByDescending(system => chart.Distance(chart.StartingSystemId, system.Id))
+            .Select(system => system.Id).First(id => chart.Plot(chart.StartingSystemId, id) is not null);
+        var behind = leaver.Missions.Available.ToArray();
+        leaver.PlotJourney(far); leaver.Embark();
+        for (var day = 0; day < 40 && leaver.Missions.Available.Any(item => behind.Contains(item)); day++)
+        {
+            leaver.AdvanceOneDay();
+            if (leaver.PaymentPending) leaver.PayNow();
+            if (leaver.Missions.Available.Any(item => leaver.DeadlineDays(item) is null))
+            { check(false, $"on {leaver.Date} every offer on the board can still be reached in time"); break; }
+        }
+        check(leaver.Missions.Available.All(item => !behind.Contains(item)), "offers left behind leave the board");
+        var lapsedOffer = leaver.Missions.Available[0] with { Expires = leaver.Date.AddDays(-1) };
+        check(leaver.DeadlineDays(lapsedOffer) is null, "an offer past its expiry date cannot be reached in time");
 
         var good = campaign.Snapshot().Missions!;
         var first = good.Offers[0];
@@ -149,6 +178,15 @@ internal static class MissionChecks
             check, "a patrol whose opposition is not grouped by leg is rejected");
         Reject(() => MissionBoard.Restore(good with { Offers = [first with { Kind = 0 }, .. good.Offers[1..]] }, campaign.Date), check, "an offer without a contract kind is rejected");
         Reject(() => MissionBoard.Restore(good with { Offers = [first with { Posted = campaign.Date.AddDays(1) }, .. good.Offers[1..]] }, campaign.Date), check, "future offers are rejected");
+        Reject(() => MissionBoard.Restore(good with { Offers = [first with { Expires = first.Posted.AddDays(-1) }, .. good.Offers[1..]] }, campaign.Date), check,
+            "an offer expiring before it was posted is rejected");
+        var undated = campaign.Snapshot();
+        undated = undated with { Missions = undated.Missions! with { Offers = [.. undated.Missions!.Offers.Select(item => item with { Expires = null })] } };
+        var undatedJson = System.Text.Json.JsonSerializer.Serialize(undated, CampaignStore.JsonOptions);
+        var dated = Campaign.Restore(System.Text.Json.JsonSerializer.Deserialize<CampaignSnapshot>(undatedJson, CampaignStore.JsonOptions)!);
+        check(!undatedJson.Contains("\"Expires\"") && dated.Missions.Available.All(item => item.Expires == dated.Date.AddDays(dated.TravelDaysTo(item.SystemId)!.Value
+                + MissionTuning.LegacyExpirySlackDays)),
+            "offers saved before expiry dates expire fourteen days after their location can be reached");
         Reject(() => MissionBoard.Restore(good with { Offers = [first with { Id = good.Offers[1].Id }, .. good.Offers[1..]] }, campaign.Date), check, "duplicate offer IDs are rejected");
         Reject(() => MissionBoard.Restore(good with { NextOfferNumber = 1 }, campaign.Date), check, "offer IDs must precede the next offer number");
         Reject(() => MissionBoard.Restore(good with { Deadline = campaign.Date }, campaign.Date), check, "a deadline needs a current mission");

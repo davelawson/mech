@@ -62,7 +62,9 @@ public sealed record Party(PartyKind Kind, Faction? Faction, string Name)
 /// <summary>Generated briefing terms. The opposition is exactly the force that will be fielded; rewards are fixed.
 /// On a raid the employer attacks the opponent; on a defense the force holds the location for the employer; on a patrol it visits
 /// PatrolLocations locations on the battlefield in order, the last being the extraction zone; on a Take and Hold it takes the
-/// objective settlement from its garrison, then holds it against the reinforcement waves.</summary>
+/// objective settlement from its garrison, then holds it against the reinforcement waves. Expires is the last day the mission can be
+/// undertaken: the offer leaves the board once the company can no longer reach its location by then, and an accepted contract
+/// keeps it as its deadline. Offers saved before expiry dates (December 8, 2026) are given one on loading.</summary>
 public sealed record MissionOffer(string Id, string Name, string Briefing, string Objective, string SystemId, DateOnly Posted,
     EnemyMech[] Opposition, long Payment, int SalvagePicks, long InsuranceLimit, Party Employer, Party Opponent, MissionKind Kind,
     int PatrolLocations = 0)
@@ -70,6 +72,8 @@ public sealed record MissionOffer(string Id, string Name, string Briefing, strin
     /// <summary>Saves before contract kinds stored only whether an offer was a raid.</summary>
     [JsonPropertyName("Raid"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? LegacyRaid { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? Expires { get; init; }
     /// <summary>Patrol points before the extraction zone.</summary>
     [JsonIgnore] public int PatrolPoints => Kind == MissionKind.Patrol ? PatrolLocations - 1 : 0;
     /// <summary>Enemy groups on a patrol, one on each leg between consecutive locations.</summary>
@@ -116,13 +120,17 @@ public static class RelativeStrength
     }
 }
 
-/// <summary>Numbers for mission generation, recorded in docs/design.md.</summary>
+/// <summary>Numbers for mission generation, recorded in docs/campaign/missions.md.</summary>
 public static class MissionTuning
 {
     public const int BoardSize = 10;
-    public const double DailyRemovalChance = .5;
+    /// <summary>Each day, each offer on the board is taken by another mercenary company at this chance.</summary>
+    public const double DailyTakenChance = .05;
     public const int LocationJumps = 3;
-    public const int DeadlineSlackDays = 14;
+    /// <summary>An offer expires this many days, rolled evenly, after the company could first reach its location.</summary>
+    public const int MinExpirySlackDays = 7, MaxExpirySlackDays = 21;
+    /// <summary>The spare days given to an offer saved before offers had expiry dates.</summary>
+    public const int LegacyExpirySlackDays = 14;
     // Odds by MechWeightClass order.
     public static readonly int[] WeightOdds = [40, 35, 18, 7];
     /// <summary>Patrols meet lighter mechs.</summary>
@@ -219,9 +227,11 @@ public static class MissionGenerator
     private static readonly string[] Surnames = ["Halloran", "Vasquez", "Okonkwo", "Brandt", "Szabo", "Takeda", "Moreau", "Ivanova", "Castellan", "Whitlock"];
 
     /// <summary>An offer for a company with this many mechs in its lances. Its opposition is filled to a challenge tonnage set by
-    /// the company's reputation and lance mechs, and the reward follows the whole opposition's difficulty.</summary>
+    /// the company's reputation and lance mechs, and the reward follows the whole opposition's difficulty. It is placed around the
+    /// origin, which the company reaches after <paramref name="transitDays"/>, and expires some spare days after the company could
+    /// first reach its location.</summary>
     public static MissionOffer Generate(MissionRandom random, int number, DateOnly date, string originSystemId, StarChart chart, Reputation? reputation = null,
-        int mechs = ForceRoster.LanceSize)
+        int mechs = ForceRoster.LanceSize, int transitDays = 0)
     {
         reputation ??= new();
         var area = chart.WithinJumps(originSystemId, MissionTuning.LocationJumps);
@@ -252,9 +262,13 @@ public static class MissionGenerator
             MissionKind.Raid => MissionTuning.RaidObjective, MissionKind.Defense => MissionTuning.DefenseObjective,
             MissionKind.TakeAndHold => MissionTuning.TakeAndHoldObjective(waves), _ => MissionTuning.PatrolObjective,
         };
-        return new($"offer-{number}", $"{kinds[random.Next(kinds.Length)]} {system.Name}", briefing + " Further details will follow.",
+        var name = $"{kinds[random.Next(kinds.Length)]} {system.Name}";
+        // Every location lies within reach of the origin, so it always has a route.
+        var travel = transitDays + chart.TravelDays(originSystemId, system.Id)!.Value;
+        var slack = MissionTuning.MinExpirySlackDays + random.Next(MissionTuning.MaxExpirySlackDays - MissionTuning.MinExpirySlackDays + 1);
+        return new($"offer-{number}", name, briefing + " Further details will follow.",
             objective, system.Id, date, opposition, Round(budget * paymentShare), salvagePicks, Round(budget * insuranceShare), employer, opponent,
-            kind, locations);
+            kind, locations) { Expires = date.AddDays(travel + slack) };
     }
 
     /// <summary>A patrol for a simulated deployment, rolled from the company's reputation as an offer would be.</summary>
@@ -494,15 +508,21 @@ public sealed class MissionBoard
         _random = new(seed); _negotiationRandom = new(negotiationState ?? seed ^ NegotiationSeedMix); _chart = chart; Lances = lances;
     }
 
-    /// <summary>A full board for a company of this many lances holding this many mechs; the mechs default to full lances.</summary>
+    /// <summary>A full board for a company of this many lances holding this many mechs; the mechs default to full lances. The
+    /// company reaches the origin after <paramref name="transitDays"/>.</summary>
     public static MissionBoard Create(ulong seed, DateOnly date, string originSystemId, Reputation reputation, StarChart? chart = null, int lances = 1,
-        int? mechs = null)
+        int? mechs = null, int transitDays = 0)
     {
         if (lances is < 1 or > ForceRoster.MaxLances) throw new ArgumentOutOfRangeException(nameof(lances));
         var board = new MissionBoard(seed, chart ?? StarChart.Instance, lances);
-        board.Refill(date, originSystemId, reputation, mechs ?? lances * ForceRoster.LanceSize);
+        board.Refill(date, originSystemId, reputation, mechs ?? lances * ForceRoster.LanceSize, transitDays);
         return board;
     }
+
+    /// <summary>Whether the company, reaching the origin after <paramref name="transitDays"/>, can still reach an offer's location
+    /// by its expiry date.</summary>
+    public bool InReach(MissionOffer offer, DateOnly date, string originSystemId, int transitDays) =>
+        offer.Expires is { } expires && _chart.TravelDays(originSystemId, offer.SystemId) is { } days && date.AddDays(transitDays + days) <= expires;
 
     public MissionOffer? Find(string id) => Current?.Id == id ? Current : _available.SingleOrDefault(item => item.Id == id);
 
@@ -552,24 +572,28 @@ public sealed class MissionBoard
     /// <summary>The state of the board's offer rolls, which a board made afresh can continue from.</summary>
     internal ulong RandomState => _random.State;
 
-    /// <summary>Each day the oldest offer may be taken off the board; the board is then refilled for the mechs now in lances.</summary>
-    internal void AdvanceDay(DateOnly date, string originSystemId, Reputation reputation, int mechs)
+    /// <summary>Each day each offer may be taken by another company, and offers whose location the company can no longer reach by
+    /// their expiry date leave; the board is then refilled for the mechs now in lances. The accepted mission is not on the board.</summary>
+    internal void AdvanceDay(DateOnly date, string originSystemId, Reputation reputation, int mechs, int transitDays = 0)
     {
         // A negotiation lasts no longer than the day it is opened.
         EndOpenNegotiations();
-        if (_available.Count > 0 && _random.NextDouble() < MissionTuning.DailyRemovalChance)
+        // Every offer rolls, whether or not it is also out of reach, so a save repeats the same rolls.
+        var taken = _available.Select(_ => _random.NextDouble() < MissionTuning.DailyTakenChance).ToArray();
+        foreach (var (offer, gone) in _available.Zip(taken).ToArray())
         {
-            _seen.Remove(_available[0].Id);
-            _negotiations.Remove(_available[0].Id);
-            _available.RemoveAt(0);
+            if (!gone && InReach(offer, date, originSystemId, transitDays)) continue;
+            _seen.Remove(offer.Id);
+            _negotiations.Remove(offer.Id);
+            _available.Remove(offer);
         }
-        Refill(date, originSystemId, reputation, mechs);
+        Refill(date, originSystemId, reputation, mechs, transitDays);
     }
 
-    private void Refill(DateOnly date, string originSystemId, Reputation reputation, int mechs)
+    private void Refill(DateOnly date, string originSystemId, Reputation reputation, int mechs, int transitDays)
     {
         while (_available.Count < MissionTuning.BoardSize)
-            _available.Add(MissionGenerator.Generate(_random, _nextOfferNumber++, date, originSystemId, _chart, reputation, mechs));
+            _available.Add(MissionGenerator.Generate(_random, _nextOfferNumber++, date, originSystemId, _chart, reputation, mechs, transitDays));
     }
 
     public void MarkOffersSeen()
@@ -577,13 +601,14 @@ public sealed class MissionBoard
         foreach (var offer in _available) _seen.Add(offer.Id);
     }
 
-    /// <summary>The accepted offer leaves the board on its standing terms; its place is filled on the next day. Every other open
-    /// negotiation ends as if the leader walked away.</summary>
-    public void Accept(string id, DateOnly deadline)
+    /// <summary>The accepted offer leaves the board on its standing terms, its expiry date its deadline; its place is filled on the
+    /// next day. Every other open negotiation ends as if the leader walked away.</summary>
+    public void Accept(string id)
     {
         if (Current is not null) throw new InvalidOperationException("Abandon the current mission before accepting another.");
         var offer = _available.SingleOrDefault(item => item.Id == id) ?? throw new ArgumentException("The mission is not available.", nameof(id));
         if (WalkedAway(id)) throw new InvalidOperationException("Negotiations over this offer have been broken off.");
+        var deadline = offer.Expires ?? throw new InvalidOperationException("The offer has no expiry date.");
         var standing = _negotiations.Remove(id, out var negotiation) ? negotiation.Standing : ContractTerms.Of(offer);
         EndOpenNegotiations();
         _available.Remove(offer);
@@ -612,15 +637,21 @@ public sealed class MissionBoard
         _negotiations.Count == 0 ? null : _available.Where(offer => _negotiations.ContainsKey(offer.Id)).Select(offer => _negotiations[offer.Id].Snapshot()).ToArray(),
         _negotiationRandom.State);
 
-    public static MissionBoard Restore(MissionSnapshot snapshot, DateOnly date, StarChart? chart = null)
+    /// <summary>A saved board. Offers saved before expiry dates expire <see cref="MissionTuning.LegacyExpirySlackDays"/> after the
+    /// company, reaching the origin after <paramref name="transitDays"/>, could first reach them, and an accepted one on its deadline;
+    /// with no origin given they stay undated.</summary>
+    public static MissionBoard Restore(MissionSnapshot snapshot, DateOnly date, StarChart? chart = null, string? originSystemId = null, int transitDays = 0)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (snapshot.Lances is < 2 or > ForceRoster.MaxLances) throw new ArgumentException("The mission save contains invalid state.", nameof(snapshot));
         var board = new MissionBoard(snapshot.RandomState, chart ?? StarChart.Instance, snapshot.Lances ?? 1,
             snapshot.NegotiationRandomState ?? snapshot.RandomState ^ NegotiationSeedMix);
         // A missing offer stays null here and fails validation below.
-        var offers = (snapshot.Offers ?? []).Select(item => item?.Upgraded()!).ToArray();
+        var offers = (snapshot.Offers ?? []).Select(item => item?.Upgraded()!).Select(item => item is { Expires: null } && originSystemId is not null
+            ? item with { Expires = date.AddDays(transitDays + (board._chart.TravelDays(originSystemId, item.SystemId) ?? 0) + MissionTuning.LegacyExpirySlackDays) }
+            : item).ToArray();
         var current = snapshot.Current?.Upgraded();
+        if (current is { Expires: null } && snapshot.Deadline is { } due) current = current with { Expires = due };
         var all = current is null ? offers : offers.Append(current).ToArray();
         if (snapshot.Offers is null || offers.Length > MissionTuning.BoardSize
             || offers.Any(item => !board.Valid(item, date, snapshot.NextOfferNumber, false))
@@ -653,7 +684,7 @@ public sealed class MissionBoard
         && offer.Id is not null && offer.Id.StartsWith("offer-", StringComparison.Ordinal)
         && int.TryParse(offer.Id["offer-".Length..], out var number) && number >= 1 && number < nextOfferNumber
         && !string.IsNullOrWhiteSpace(offer.Name) && !string.IsNullOrWhiteSpace(offer.Briefing) && !string.IsNullOrWhiteSpace(offer.Objective)
-        && offer.SystemId is not null && _chart.Contains(offer.SystemId) && offer.Posted <= date
+        && offer.SystemId is not null && _chart.Contains(offer.SystemId) && offer.Posted <= date && !(offer.Expires < offer.Posted)
         && Enum.IsDefined(offer.Kind) && offer.LegacyRaid is null
         && offer.Opposition is { Length: > 0 } && offer.Opposition.All(item => item is not null && Enum.IsDefined(item.Rank)
             && (item.Skills is null || item.Skills.Valid && item.Skills.Rank == item.Rank)

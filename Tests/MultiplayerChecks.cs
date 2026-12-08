@@ -289,12 +289,16 @@ public partial class SmokeTests
     private async Task TestOfferWithdrawn(CoopHost host)
     {
         var board = host.Campaign!.Missions;
-        var oldest = board.Available[0]; var viewed = board.Available[1];
-        await Click(_app.Missions.MissionButtons[1]);
-        Check(_app.Missions.MissionName.Text == viewed.Name, "the joined player reads the second offer");
-        while (board.Find(oldest.Id) is not null) host.Campaign.AdvanceOneDay();
+        // A restored copy repeats the board's rolls: find the first day an offer leaves, and read one that stays that day.
+        var probe = Campaign.Restore(host.Campaign.Snapshot()); var days = 0; string[] left;
+        do { probe.AdvanceOneDay(); days++; left = [.. board.Available.Select(item => item.Id).Where(id => probe.Missions.Find(id) is null)]; }
+        while (left.Length == 0);
+        var gone = board.Find(left[0])!; var viewed = board.Available.First(item => !left.Contains(item.Id));
+        await Click(_app.Missions.MissionButtons[board.Available.ToList().IndexOf(viewed)]);
+        Check(_app.Missions.MissionName.Text == viewed.Name, "the joined player reads an offer");
+        for (var day = 0; day < days; day++) host.Campaign.AdvanceOneDay();
         host.MarkDirty();
-        await Exchange(() => _app.State.Missions.Find(oldest.Id) is null, "the leader's day reaches the joined player", host);
+        await Exchange(() => _app.State.Missions.Find(gone.Id) is null, "the leader's day reaches the joined player", host);
         await Frames();
         Check(!_app.Dialog.Visible && _app.Missions.MissionName.Text == viewed.Name
             && _app.Missions.MissionButtons.OfType<MissionsPanel.MissionOfferCard>().Select(card => (card.OfferTitle, card.SidesText))

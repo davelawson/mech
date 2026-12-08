@@ -487,7 +487,7 @@ public partial class SmokeTests : Node
         Check(_app.State.Missions.Current?.Id == oldest.Id && !office.PhoneFlashing, "manual load restores current mission and seen state");
         await Click(office.PhoneButton);
         var other = _app.State.Missions.Available[1];
-        await Click(_app.Missions.MissionButtons.OfType<MissionsPanel.MissionOfferCard>().First(card => card.TooltipText.StartsWith($"Posted {_app.State.DateText}\n") && card.OfferTitle == other.Name));
+        await Click(_app.Missions.MissionButtons.OfType<MissionsPanel.MissionOfferCard>().First(card => card.TooltipText.StartsWith($"Posted {_app.State.DateText} · Expires ") && card.OfferTitle == other.Name));
         Check(_app.Missions.MissionName.Text == other.Name && _app.Missions.NegotiateButton.Visible && _app.Missions.NegotiateButton.Disabled
             && !_app.Missions.AbandonButton.Visible && _app.State.Missions.Current?.Id == oldest.Id, "other offers can be perused without replacing current mission");
         await Capture("missions-other-offer");

@@ -10,7 +10,9 @@ Unimplemented ideas and known issues.
 
 ## Mission Screen
 
-- Extend the negotiable terms beyond payment, insurance limit and salvage picks (for example the deadline)
+- Missing an accepted mission's deadline has no effect; decide the consequence (e.g. the contract is lost, with the abandonment reputation change).
+
+- Create a warning in the calendar that triggers when the company needs to head to the target system to undertake the mission, in order to avoid having it expire.
 
 - Optional reputation effects of negotiating, such as a small loss with the employer when their patience is exhausted or when you walk away.
 

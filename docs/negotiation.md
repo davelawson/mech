@@ -29,7 +29,7 @@ A proposal can change three terms of an offer, up or down, in any combination:
 
 A changed payment or insurance limit must be a multiple of 10,000 C-bills. Offers are posted in steps of 1,000 C-bills, so a term the proposal leaves unchanged keeps its posted value: an offer paying 292,000 can propose 290,000 or 300,000, or leave the payment at 292,000 while changing something else.
 
-The location, opposition, deadline, contract kind, employer and opponent are fixed.
+The location, opposition, expiry date (the deadline once accepted), contract kind, employer and opponent are fixed.
 
 Salvage picks have no upper bound. A battle can leave fewer items on the field than the contract allows, and the picks left over go unused. The existing rule for taking up to 6 picks over the allotment, at a reputation cost (see [Salvage and insurance](campaign/settlement.md#salvage-and-insurance)), applies on top of the negotiated allotment.
 
@@ -82,7 +82,7 @@ When remaining patience is 0 or less after a round, the employer's patience is *
 
 ## Walking away
 
-When the leader walks away, the offer stays on the mission offer board but can no longer be accepted or negotiated. It leaves the board through the board's usual daily removal and refill, like any other offer.
+When the leader walks away, the offer stays on the mission offer board but can no longer be accepted or negotiated. It leaves the board through the board's usual daily removals (taken by another company, or out of reach by its expiry date) and refill, like any other offer.
 
 ## Several offers
 

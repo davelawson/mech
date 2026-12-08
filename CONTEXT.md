@@ -207,7 +207,7 @@ An agreement committing the mercenary force to work for an employer; it may enco
 An individual operational assignment within a contract.
 
 **Mission offer**:
-A single-mission contract on the mission offer board, with terms: location, opposition, deadline, payment, salvage picks and an insurance limit. The last three are negotiated before acceptance.
+A single-mission contract on the mission offer board, with terms: location, opposition, expiry date (its deadline once accepted), payment, salvage picks and an insurance limit. The last three are negotiated before acceptance.
 
 **Negotiation**:
 The leader’s pre-acceptance exchange of contract proposals with an employer.
@@ -268,7 +268,7 @@ An enemy group arriving to retake a Take and Hold objective; inbound waves remai
 Being the first company mech into a Take and Hold's control zone and staying in it until the objective is taken.
 
 **Mission offer board**:
-The ten mission offers available at a time, oldest first. Each day the oldest may be taken off and the board is refilled.
+The ten mission offers available at a time, oldest first. Each day an offer may be taken by another company or drop out of reach by its expiry date, and the board is refilled.
 
 **Save slot**:
 One saved campaign in the save grid, with its own name, in-game date and balance. Single-player and co-op save slots are kept in separate folders and never shown together.

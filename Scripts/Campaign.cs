@@ -72,30 +72,29 @@ public sealed class Campaign
     public Campaign(ulong? missionSeed = null)
     {
         MarketSeed = missionSeed is { } seed ? seed ^ 0x9E3779B97F4A7C15UL : NewSeed();
-        Missions = MissionBoard.Create(missionSeed ?? NewSeed(), Date, MissionOrigin, Reputation);
+        Missions = MissionBoard.Create(missionSeed ?? NewSeed(), Date, MissionOrigin, Reputation, transitDays: TransitDays);
     }
     private static ulong NewSeed() => (ulong)Random.Shared.NextInt64();
 
     /// <summary>Where mission offers are generated around: the orbited system, or the destination of the current jump.</summary>
     public string MissionOrigin => Travel.InOrbit ? Travel.OrbitSystemId : Travel.NextSystemId!;
 
-    /// <summary>Days until the DropShip could orbit a system, finishing the current jump first; null if unreachable.</summary>
-    public int? TravelDaysTo(string systemId)
-    {
-        var days = Travel.InOrbit ? 0 : Travel.DaysRemaining;
-        if (MissionOrigin == systemId) return days;
-        var route = StarChart.Instance.Plot(MissionOrigin, systemId);
-        return route is null ? null : days + StarChart.Instance.RouteDays(route);
-    }
+    /// <summary>Days left in the current jump before the DropShip orbits the mission origin.</summary>
+    public int TransitDays => Travel.InOrbit ? 0 : Travel.DaysRemaining;
 
-    /// <summary>Days after acceptance by which an offer must be completed.</summary>
-    public int? DeadlineDays(MissionOffer offer) => TravelDaysTo(offer.SystemId) + MissionTuning.DeadlineSlackDays;
+    /// <summary>Days until the DropShip could orbit a system, finishing the current jump first; null if unreachable.</summary>
+    public int? TravelDaysTo(string systemId) => StarChart.Instance.TravelDays(MissionOrigin, systemId) is { } days ? TransitDays + days : null;
+
+    /// <summary>Days from today to an offer's expiry date, which becomes its deadline on acceptance; null when the company can no
+    /// longer reach its location by then.</summary>
+    public int? DeadlineDays(MissionOffer offer) => offer.Expires is { } expires && Missions.InReach(offer, Date, MissionOrigin, TransitDays)
+        ? expires.DayNumber - Date.DayNumber : null;
 
     public void AcceptMission(string id)
     {
         var offer = Missions.Find(id) ?? throw new ArgumentException("The mission is not available.", nameof(id));
-        var days = DeadlineDays(offer) ?? throw new InvalidOperationException("The mission location cannot be reached.");
-        Missions.Accept(id, Date.AddDays(days));
+        if (DeadlineDays(offer) is null) throw new InvalidOperationException("The mission location cannot be reached before the offer expires.");
+        Missions.Accept(id);
     }
 
     /// <summary>The leader proposes terms for an available offer; see docs/negotiation.md.</summary>
@@ -110,7 +109,7 @@ public sealed class Campaign
         StartWith(draft.Scenario);
         RecordFounding();
         // The offers so far were for a full lance; they are posted again for the mechs drafted.
-        Missions = MissionBoard.Create(Missions.RandomState, Date, MissionOrigin, Reputation, mechs: Roster.LanceMechCount);
+        Missions = MissionBoard.Create(Missions.RandomState, Date, MissionOrigin, Reputation, mechs: Roster.LanceMechCount, transitDays: TransitDays);
     }
     /// <summary>Forms a co-op company from each player's draft, one lance per player, under the players' names.</summary>
     public void EstablishCompany(IReadOnlyList<InitialDraft> drafts, IReadOnlyList<string> names)
@@ -122,7 +121,7 @@ public sealed class Campaign
         RecordFounding();
         PlayerNames = [.. names];
         // The offers so far were for one lance; the company's board is made for all of them.
-        Missions = MissionBoard.Create(NewSeed(), Date, MissionOrigin, Reputation, lances: Players, mechs: Roster.LanceMechCount);
+        Missions = MissionBoard.Create(NewSeed(), Date, MissionOrigin, Reputation, lances: Players, mechs: Roster.LanceMechCount, transitDays: TransitDays);
     }
     /// <summary>Every drafted MechWarrior's history begins as a founding member of the company.</summary>
     private void RecordFounding()
@@ -256,7 +255,7 @@ public sealed class Campaign
             if (arrived is not null) _events.Add(new($"travel-arrival-{Date.DayNumber}", Date,
                 CampaignEventKind.Arrival, $"Arrived at {StarChart.Instance[arrived].Name}. In orbit for today."));
         }
-        Missions.AdvanceDay(Date, MissionOrigin, Reputation, Roster?.LanceMechCount ?? ForceRoster.LanceSize);
+        Missions.AdvanceDay(Date, MissionOrigin, Reputation, Roster?.LanceMechCount ?? ForceRoster.LanceSize, TransitDays);
         if (Missions.Current is { } mission && Missions.Deadline == Date)
             _events.Add(new($"deadline-{mission.Id}", Date, CampaignEventKind.ContractDeadline, $"Mission deadline · {mission.Name}"));
         ViewRecruits();
@@ -722,10 +721,10 @@ public sealed class Campaign
         // Saves before version 7 had no reputation, so every faction starts neutral.
         if (save.Version >= 7) campaign.Reputation = Mech.Reputation.Restore(save.Reputation!);
         // Saves before version 6 held the single authored offer, and offers before version 8 had no employer or opponent;
-        // they receive a freshly generated board.
-        campaign.Missions = save.Version >= 8 ? MissionBoard.Restore(save.Missions!, date)
+        // they receive a freshly generated board. Offers saved before expiry dates are dated from the company's location.
+        campaign.Missions = save.Version >= 8 ? MissionBoard.Restore(save.Missions!, date, null, campaign.MissionOrigin, campaign.TransitDays)
             : MissionBoard.Create(NewSeed(), date, campaign.MissionOrigin, campaign.Reputation, lances: campaign.Roster?.LanceCount ?? 1,
-                mechs: campaign.Roster?.LanceMechCount);
+                mechs: campaign.Roster?.LanceMechCount, transitDays: campaign.TransitDays);
         if (campaign.Missions.Lances != (campaign.Roster?.LanceCount ?? 1)) throw new ArgumentException("The mission save contains invalid state.");
         if (save.PlayerNames is { } names)
         {

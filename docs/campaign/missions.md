@@ -6,7 +6,13 @@ Behavior owner for this topic. Related: [Mission UI](../ui/missions.md).
 
 One active single-mission contract; negotiate to accept, return to office, and confirm abandonment before taking another. [Quick Launch](settlement.md#quick-launch) currently bypasses travel.
 
-**Board generation:** ten offers oldest first. Daily, even in transit/with an accepted mission, 50% chance removes the oldest (at most one), then refill to ten. Acceptance leaves nine until next day and protects the accepted mission; abandonment removes it permanently. No expiry dates, only posted dates. New offers are unseen/flash phone, never stop time.
+**Board generation:** ten offers oldest first, each posted near the company (see location below). Daily, even in transit/with an accepted mission, an offer leaves the board when:
+
+- another mercenary company takes it: each offer rolls a 5% chance every day;
+- the company can no longer reach its location by its expiry date: today plus the travel time (finishing the current jump first) falls after it, or no route reaches it;
+- it is accepted. An accepted mission is gone once settled, whether won or lost, or abandoned.
+
+The board then refills to ten. Acceptance leaves nine until next day; the accepted mission never rolls the 5% and is never dropped for being out of reach. New offers are unseen/flash phone, never stop time.
 
 **Offer fields:**
 
@@ -16,7 +22,7 @@ One active single-mission contract; negotiate to accept, return to office, and c
 
 - Fixed opposition filled to [challenge rating](#challenge-rating): stock mechs with Light/Medium/Heavy/Assault weights 40/35/18/7 (lighter patrol odds), unnamed challenge-generated pilots. Briefings reveal only relative strength.
 
-- Deadline = estimated travel (finish current jump first) +14 days after acceptance, fixed to a date on acceptance. It stops time but missing it currently has no effect.
+- Expiry date = posted date + estimated travel from where the company was when it was posted (finish current jump first) + 7–21 spare days, each count equally likely. Accepting keeps it as the contract deadline, so spare days spent before accepting are gone. The deadline stops time but missing it currently has no effect.
 
 - Reward budget = enemy tonnage weighted by pilot rank (Private .6, PFC .7, Corporal .8, Sergeant 1, Lieutenant 1.25, Captain 1.5) ×4,000 C-bills ±20%. Allocate at least 40% to payment, remainder randomly salvage/insurance. Salvage share ÷50,000 rounded, 0–12 picks; money terms round to 1,000. Negotiation changes terms; [settlement](settlement.md#salvage-and-insurance) pays payment/covered damage.
 
