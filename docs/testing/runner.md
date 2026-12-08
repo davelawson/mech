@@ -20,11 +20,11 @@
 
 ## Validation
 
-`scripts/mech test combat-sim` covers deterministic simulation/terrain rules, including simultaneous damage/heat, arcs/targeting and heat-volley order (generated loadouts verify the longest permitted prefix). `combat-ui` covers actual controls/rendering contracts; its `combat-layout` subset covers group heat editing, shutdown and enemy masking at both window sizes. `capture` adds rendered screenshots to `TestResults/`. [Testing](../testing.md) owns group selection/full-suite policy. Linux checks do not establish native Windows/macOS verification.
+`scripts/mech test combat-sim` covers deterministic simulation/terrain rules, including simultaneous damage/heat, arcs/targeting and heat-volley order (generated loadouts verify the longest permitted prefix). `combat-ui` covers actual controls/rendering contracts; its `combat-layout` subset covers group heat editing, shutdown and enemy masking at both window sizes. `capture` adds rendered screenshots to `TestResults/`. [Testing](groups.md) owns group selection/full-suite policy. Linux checks do not establish native Windows/macOS verification.
 
 ## Verification
 
-Run `scripts/mech test mech-visuals`; [testing](../testing.md) owns group policy. Coverage:
+Run `scripts/mech test mech-visuals`; [testing](groups.md) owns group policy. Coverage:
 
 | Checks | Contract |
 | --- | --- |
@@ -91,4 +91,4 @@ Generating a battlefield takes about 1–2 s on the 15 m grid (0.25–0.65 s on 
 
 Covering test groups must pass before work counts as done. Fix failures; if some persist after a few attempts, report the failed checks and causes instead of declaring completion. New UI tests belong to the screen group, new screens get a group, and groups cannot depend on one another.
 
-For Markdown and documentation-tool changes, run `python3 docs/tools/check-context.py`. Runtime files were not changed by the documentation split; moving text does not require Godot or .NET tests. The full-suite triggers remain in [groups](groups.md#full-suite).
+For Markdown changes, run `python3 docs/tools/check-context.py`. When documentation tooling changes, also run `python3 -m unittest discover -s docs/tools -p 'test_*.py'` (CI runs both). Runtime files were not changed by the documentation split; moving text does not require Godot or .NET tests. The full-suite triggers remain in [groups](groups.md#full-suite).

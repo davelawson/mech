@@ -4,17 +4,19 @@ Numerical defaults.
 
 ## Interaction defaults
 
+Sources: [CombatViewport](../../Scripts/CombatViewport.cs), [outline constants](../../Scripts/BattlefieldOutline.cs), [command handling](../../Scripts/CombatScreen.cs).
+
 - Enter a terrain seed or use New terrain before launching; the chosen seed reproduces terrain only.
 
 - Preselect the current eligible hangar mech, otherwise the first eligible mech. Choose one to four; unavailable entries explain why. Assignments remain in the hangar.
 
-- Click / drag selects friendlies; Shift adds or removes selection. Right-click ground moves, a detected enemy attacks, or a friendly becomes the Follow leader. Orders issue on release only if the pointer stays within five screen pixels of its press position; small accidental movements still count as a click. Last-known markers are stationary ground destinations.
+- Click / drag selects friendlies; Shift adds or removes selection. Right-click ground moves, a detected enemy becomes the priority target, or a friendly becomes the Follow leader. Orders issue on release only if the pointer stays within five screen pixels of its press position; small accidental movements still count as a click. Last-known markers are stationary ground destinations.
 
-- Every mech click and hover shares one camera ray against the visible animated model bounds, padded by 0.08 local units. These envelopes include limb gaps, follow facing and zoom, and shrink with lost limbs. The nearest envelope wins overlaps regardless of allegiance, with terrain blocking hidden portions. Hover adds 1.3 pixels to the team outline and blends its color halfway to white, while retaining the gold selection ring. UI overlays, menus, drags and lost contacts suppress hover.
+- Every mech click and hover shares one camera ray against the visible animated model bounds, padded by 0.08 local units. These envelopes include limb gaps, follow facing and zoom, and shrink with lost limbs. The nearest envelope wins overlaps regardless of allegiance, with terrain blocking hidden portions. Hover changes the team outline from 2 to 4 window pixels and blends its color halfway to white, while retaining the gold selection ring. UI overlays, menus, drags and lost contacts suppress hover.
 
-- Follow uses normal pathfinding to keep about 90 metres from its leader, choosing nearby free space when another follower occupies its approach. It waits when close enough and resumes when the leader moves. The clicked leader keeps its own order if selected; disabled or destroyed leaders cause followers to Hold. Movement, firing settings and priority targets are retained.
+- Follow uses normal pathfinding to keep about 90 metres from its leader, choosing nearby free space when another follower occupies its approach. It waits when close enough and resumes when the leader moves. The clicked leader keeps its own order if selected; defeated leaders end Follow and advance the queue, or Hold if none remains (see [orders](../combat/overview.md#orders-firing-and-pacing)). Movement, firing settings and priority targets are retained.
 
-- Set priority target arms a separate right-click action; priority alone never causes pursuit. Friendly clicks keep that mode armed and issue no Follow, and Alt/Ctrl modifiers change no movement mode. Stop (Z) clears the active order while preserving priority.
+- Priority targets and movement use the ordinary [right-click controls](../ui/combat-controls.md#battlefield-controls); clearing an order does not clear priority.
 
 - Alt+right-click sets the walking and Ctrl+right-click the running speed as the desired speed before issuing the ordinary order; Ctrl wins if both are held. X/C set the walking/running speed and F toggles Hold fire, for active selected units, with battlefield focus only.
 
@@ -26,7 +28,7 @@ Numerical defaults.
 
 - Shoulder view (T) has a 65° vertical field of view and looks 6° down. From a point at 95% of the mech's height, the camera stands 1.25 mech heights behind, 0.45 to the right and 0.15 up. The wheel scales the distance behind from 0.7 to 4 times. The view closes on the torso's heading at a rate of 5 per second, paused or not. Right-drag looks around at the same 0.25° per pixel, from 35° up to 60° down. The camera keeps 2 m from ground, rocks and buildings, rising by up to 45% of the mech's height as it is pulled in. Sight lines use the sight check's 5.25 m eye height plus any jump altitude.
 
-- The cursor is hidden and captured during right-drag, allowing continuous rotation at window edges. Release restores its mode and press position. Menus, loss of window or battlefield focus, and leaving battle cancel the gesture and release capture. Home restores arena center, default elevation (~49°), zero yaw and orthographic size 6,600 metres; zoom ranges from 180 to 8,400. A new deployment starts at ground focus (0, 1,320), default elevation, zero yaw and size 1,500.
+- The cursor is hidden and captured during right-drag, allowing continuous rotation at window edges. Release restores its mode and press position. Menus, loss of window or battlefield focus, and leaving battle cancel the gesture and release capture. Home restores arena center, default elevation (~49°), zero yaw and orthographic size 6,600 metres; zoom ranges from 42 to 8,400 (`CombatViewport.MinimumZoom` is 180 × `CombatRules.BodyScale`). A new deployment starts at ground focus (0, 1,320), default elevation, zero yaw and size 1,500.
 
 - Escape suspends combat. Resume restores the preceding running/paused state. End Simulation shows an ended damage summary; results return to the original hangar selection and tab.
 
@@ -36,4 +38,4 @@ Numerical defaults.
 
 - Pilot skills are rated 2–7, from Legendary to Untrained. Since November 24, 2026 MechWarriors are generated, buying skills from Untrained with rolled points (see [Generated MechWarriors](../campaign/personnel.md#generated-mechwarriors)), so any MechWarrior may have Untrained skills. Every formula takes a 7 as one step worse than 6; detection radius extends past 6 up to Untrained plus the panic penalty. No allocation screen is added; skills [grow with use](../campaign/personnel.md#skill-growth) after missions.
 
-- Procedural 3D mech stand-ins have faction colors, facing indicators, selection/priority rings, order lines and shot/hit effects. Selected mechs show team-colored ground lines for leg facing and longer gold lines with tip dots for torso facing; unselected mechs show no facing lines. Weapon arcs and incoming torso armor use those simulation headings.
+- Prepared mech models have lance colours, facing indicators, selection/priority rings, order lines and shot/hit effects. Selected mechs show team-colored ground lines for leg facing and longer gold lines with tip dots for torso facing; unselected mechs show no facing lines. Weapon arcs and incoming torso armor use those simulation headings.

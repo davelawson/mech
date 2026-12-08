@@ -16,7 +16,7 @@ Presentation contract.
 
 - Every direct mech click uses the same padded envelope of the mech's visible model geometry, including gaps between limbs, scaled with the model and zoom. Overlaps resolve to the frontmost envelope regardless of allegiance; hills and rocks block hidden portions. Drag selection retains its center-point rule.
 
-- Hover previews that same mech with a thicker, lighter [silhouette outline](../mech-models.md): 4 pixels instead of 2, its team colour mixed 50% toward white, still at half opacity where terrain hides it. It preserves the selected unit's gold ground ring and never changes selection, inspection, or orders. UI overlays, menus, camera gestures and loss of enemy detection suppress hover. A mech out of the fight shows no outline, even when hovered.
+- Hover previews that same mech with a thicker, lighter [silhouette outline](mech-presentation.md#preparing-models): its team colour mixed halfway toward white, with width defined in [interaction defaults](../tuning/interaction.md#interaction-defaults), still at half opacity where terrain hides it. It preserves the selected unit's gold ground ring and never changes selection, inspection, or orders. UI overlays, menus, camera gestures and loss of enemy detection suppress hover. A mech out of the fight shows no outline, even when hovered.
 
 - Right-clicking an enemy sets the priority target and issues no order, so an active Move or Follow carries on. The **✕** beside the priority target in the sidebar removes it.
 

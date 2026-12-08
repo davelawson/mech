@@ -4,11 +4,11 @@ Behavior owner for this topic. Related: [Hangar UI](../ui/hangar.md).
 
 ## Hangar blueprint and storage
 
-At establishment, stock one spare per mounted weapon, bin, sink (including engine-held) and jump jet across all company mechs, enough to re-arm/re-sink them; jets are mass-classed. No armor or fixed-system spares. Pre-storage saves initialize once from their mechs; later acquisitions add none.
+At establishment, stock one spare per mounted weapon, bin, sink (including engine-held) and jump jet across all company mechs, enough to re-arm/re-sink them; jets are mass-classed. No armor or fixed-system spares. Later acquisitions add none.
 
 ## Hangar loadouts
 
-A saved owned loadout = stock minus removals plus installations and changed location armor. All combat/readiness/summary calculations use it. Armor weighs 1 t/16 stock points relative to stock and is never stored. Legacy grouped sinks/jets give each separated item the group's condition.
+A saved owned loadout = stock minus removals plus installations and changed location armor. All combat/readiness/summary calculations use it. Armor weighs 1 t/16 stock points relative to stock and is never stored.
 
 - **Install:** mouse-drag Inventory/Market items to a location's first empty slots; items compact upward on removal. No new cross-location splits (existing stock splits remain). New items are operational, bins full, and obey ordinary condition/readiness rules. Show panels during drag, valid slots green/invalid red with reasons; Escape/right-click cancels only drag, invalid release does nothing. Zero-count lines cannot drag.
 
@@ -46,7 +46,7 @@ Two buttons in the hangar summary, beneath the condition bars, order a repair of
 
 - **Repair All** restores armor and internal structure everywhere, repairs every damaged item, and replaces every destroyed weapon, ammunition bin, heat sink and jump jet with a spare from Inventory, refilling the bins. Engines, gyros, actuators and cockpit systems are always repaired in place and never need parts.
 
-**Damage levels.** Each item records the hits it has taken from [critical hits](../combat/damage.md#critical-hits): one for a damaged weapon or double heat sink, and one per damage level for a critical system, up to its maximum. An item lost with its location counts as fully hit: every critical slot of a weapon, bin, heat sink or jump jet, or every damage level of a critical system. A damaged item in a save from before hits were counted has one hit. Hangar slot tooltips and the roster read *Damaged*, *Critically damaged* (a critical system at its maximum level) or *Destroyed*, with a critical system's level count ("Damaged 1/3").
+**Damage levels.** Each item records the hits it has taken from [critical hits](../combat/damage.md#critical-hits): one for a damaged weapon or double heat sink, and one per damage level for a critical system, up to its maximum. An item lost with its location counts as fully hit: every critical slot of a weapon, bin, heat sink or jump jet, or every damage level of a critical system. Hangar slot tooltips and the roster read *Damaged*, *Critically damaged* (a critical system at its maximum level) or *Destroyed*, with a critical system's level count ("Damaged 1/3").
 
 **Parts.** Destroyed weapons, bins, heat sinks and jump jets each take one matching spare from Inventory; spares claimed by any mech's pending loadout changes are not available. The parts leave storage when the order is placed and return to it if the order is cancelled, whether queued or started. A destroyed item with no spare is left destroyed and out of the days and cost; the tooltip lists it under *Missing parts*. When missing parts are all that is left to repair, Repair All is disabled with that list.
 
@@ -86,3 +86,5 @@ Changing a mech's loadout takes bay time. **Apply** in the hangar places a **ref
 The total rounds up to whole days, at least one. The numbers live in `RefitTuning` and are placeholders for tuning. There is no labor charge: a refit costs nothing beyond its purchases, which are paid for when Apply is pressed and join Inventory, so a refit never waits on cash. The spares it installs, bought or already stored, are reserved from Inventory when it is ordered, except spares taken from Inventory that items of the same kind the refit takes out can replace: moving a weapon to another location needs no spare. Bought items are always reserved.
 
 While ordered the mech shows *Refitting · completes 14 JAN 3025* or *Refit queued*, with **Cancel Refit**; its roster button reads *Refitting* or *Refit Queued*. Cancelling a refit, queued or started, is free and asks nothing: the reserved spares return to Inventory, bought items stay there, and the mech keeps its old loadout. On the completion date the new loadout is fitted (items taken out join Inventory, destroyed ones are scrapped, as before), and a *Refit complete · <mech>* event stops the calendar.
+
+Save compatibility: [migration reference](../migrations/saves.md#roster-and-loadouts); read only when working on older saves.

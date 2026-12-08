@@ -30,7 +30,7 @@ Ammunition bins cost: Machine Gun 1,000, AC/2 1,000, AC/5 4,500, AC/10 6,000, AC
 
 **Buying.** Stock is finite. Pending purchases hold items back from the market's lines, Apply takes them from the market for good, and right-click buys straight into Inventory. If another player has bought the last of an item first, Apply is disabled with "Only 0 Medium Laser left in the market".
 
-**Saves and co-op.** Markets that have been viewed are saved in the campaign with their stock and date, and stock is drawn from a saved seed. Markets are shared by every player: any player opening the Market tab asks the leader to bring that market up to date, and the result reaches everyone with the campaign. Saves from before markets stock each market when it is first viewed.
+**Saves and co-op.** Markets that have been viewed are saved in the campaign with their stock and date, and stock is drawn from a saved seed. Markets are shared by every player: any player opening the Market tab asks the leader to bring that market up to date, and the result reaches everyone with the campaign.
 
 ## Buying and selling mechs
 
@@ -54,6 +54,8 @@ Complete BattleMechs are bought and sold in the hangar while the DropShip orbits
 
 - **Buying.** **Buy** is disabled with *Not enough C-bills*, or *Already sold* once the mech has gone (another player bought it first); otherwise its tooltip says where the mech goes. It asks first (*Buy Locust LCT-1V?*, then the price and where it goes), offering **Cancel** or **Buy Mech**. The price is paid at once. The mech joins the buyer's lance, or the reserves when that lance holds four, new, intact, with its stock loadout, full ammunition and no MechWarrior; it adds no spares to Inventory. The bay then shows it.
 
-**Mech ids.** Owned mechs are numbered in the order they join, and a sold mech's number is never reused, so a MechWarrior's last mech is never mistaken for a newer one. Saves from before sales number on from the highest id in use.
+**Mech ids.** Owned mechs are numbered in the order they join, and a sold mech's number is never reused, so a MechWarrior's last mech is never mistaken for a newer one.
 
 **Saves and co-op.** Mech markets that have been viewed are saved with their mechs, date and next offer number, drawn from the campaign's market seed on a stream separate from the equipment markets'. Any player may open the Mechs tab, which asks the leader to bring the market up to date, buy into their own lance (or the reserves), and sell mechs in their own lance or the reserves; all of it is paid from, and into, the company's cash.
+
+Save compatibility: [migration reference](../migrations/saves.md#markets); read only when working on older saves.

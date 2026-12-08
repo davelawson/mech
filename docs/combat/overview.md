@@ -8,7 +8,7 @@ Practice battle entry, enemy generation and isolation are specified in [combat d
 
 ## Combat design
 
-Confirmed tactical behavior for pausable real-time BattleTech combat. [Tuning](../combat-tuning.md) owns numerical defaults; [models/paperdolls](../mech-models.md) own model construction and shared damage visuals. [Historical confirmations](../history/decisions.md) retain decision dates; the topic files own current behavior.
+Confirmed tactical behavior for pausable real-time BattleTech combat. [Tuning](../tuning/weapons.md#weapons-and-hit-rolls) owns numerical defaults; [models](../models/runtime.md#model-contract) and [paperdolls](../ui/paperdolls.md#shared-paperdoll) own construction and damage visuals. [Historical confirmations](../history/decisions.md) retain decision dates; the topic files own current behavior.
 
 ## Established direction
 
@@ -26,7 +26,7 @@ Confirmed tactical behavior for pausable real-time BattleTech combat. [Tuning](.
 
 ## Numerical authoring and tuning
 
-Use stock armor, structure, damage and ranges, with explicit authored defaults in [combat tuning](../combat-tuning.md). Tune toward the pacing targets above; changing numbers must not silently add deferred mechanics. These simplified rules take precedence over tabletop fidelity.
+Use stock armor, structure, damage and ranges, with explicit authored defaults in [combat tuning](../tuning/weapons.md#weapons-and-hit-rolls). Tune toward the pacing targets above; changing numbers must not silently add deferred mechanics. These simplified rules take precedence over tabletop fidelity.
 
 ## Orders, firing, and pacing
 
@@ -78,4 +78,4 @@ Heat, ammo consumption, criticals, knockdowns, automatic pause, mission launch a
 
 ## Tactical simulation defaults
 
-The first tactical slice implements [the confirmed combat design](../combat-design.md). `CombatSimulation` owns copied condition, equipment, ammunition availability and MechWarrior skills. It has no campaign reference or save operation. Rendering and input live separately in `CombatViewport` and `CombatScreen`.
+The first tactical slice implements [the confirmed combat design](#established-direction). `CombatSimulation` owns copied condition, equipment, ammunition availability and MechWarrior skills. It has no campaign reference or save operation. Rendering and input live separately in `CombatViewport` and `CombatScreen`.

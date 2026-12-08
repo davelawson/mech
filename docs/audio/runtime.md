@@ -10,7 +10,7 @@ Audio routing and playback.
 
 - Sounds are positional around the camera's focus and quieter when zoomed out. Undetected enemies make no sound. An alarm repeats every 2 s while any of the player's own active mechs has heat at or above 40 and the battle is running; that mech's card flashes with it. Other players' mechs never sound it.
 
-- Cue files, voice caps and sources are in [audio](../audio.md).
+- Cue files are listed under [Battlefield](#battlefield), playback caps under [Voice limits](#voice-limits), and attribution under [audio sources](../assets/sources.md#sources-and-licences).
 
 ## Audio
 

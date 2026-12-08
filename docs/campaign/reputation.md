@@ -11,7 +11,7 @@ The mercenary force has a reputation with each **tracked faction**: the five Gre
 
 - **Effects.** A faction that hates you posts no offers; it can still be fought. Reputation with the employer sets its initial patience in a [negotiation](../negotiation.md#quantities).
 
-- **Saves.** Version 7 saves record each faction's reputation in tenths, keyed by faction name. Older saves start neutral with everyone.
+- **Saves.** Reputation is stored in tenths, keyed by faction name.
 
 **Contract sides.** Every offer has an employer and an opponent, drawn by these odds (in `MissionTuning`) among the systems within the offer's reach. Two Houses **border** each other at a location when the other holds a system within 2 jumps of it.
 
@@ -50,3 +50,5 @@ The contract kind is drawn first (each 25%). A raid or a Take and Hold **attacks
 - **Reasonable effort** means the force lost armor equal to at least a quarter of the most armor its deployed mechs' tonnages allow (the sum of their location armor limits), whatever they actually carried, so fielding damaged or lightly armored mechs doesn't help.
 
 - Building destruction is reported as zero until that mechanic exists. Fleeing enemy mechs count once they leave the battlefield, and their pilots as spared. A MechWarrior dies when the head is destroyed or the cockpit takes a critical hit, unless they ejected first (see [combat design](../combat/damage.md#location-loss-and-defeat)).
+
+Save compatibility: [migration reference](../migrations/saves.md#save-slots-and-campaign-state); read only when working on older saves.

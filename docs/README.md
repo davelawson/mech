@@ -1,35 +1,41 @@
 # Task-to-document index
 
-Choose the row for the task, then the columns it needs. Rules own behavior; tuning owns numerical defaults; UI owns controls, layout and presentation. A UI-only task usually starts with its UI file. Follow cross-links only when needed. Consult [CONTEXT.md](../CONTEXT.md) for specific terms, [test groups](testing/groups.md) for verification and the relevant [backlog topic](../IDEAS.md) at task end.
+Choose the row for the task, then the columns it needs. Rules own behavior; tuning owns numerical defaults; UI owns controls, layout and presentation. A UI-only task usually starts with its UI file. Follow cross-links only when needed. Consult [CONTEXT.md](../CONTEXT.md) for specific terms, [test groups](testing/groups.md) for verification and the relevant [backlog topic](../IDEAS.md) when behavior changes or issues are found.
 
-| Task | Rules / implementation contract | Defaults / presentation |
-| --- | --- | --- |
-| New company, starting scenario | [Company](campaign/company.md) | [Draft/lobby](ui/draft-lobby.md) |
-| Calendar, bills, debt, saves | [Calendar/finances/persistence](campaign/calendar.md) | [Strategy shell](ui/strategy-shell.md) |
-| Pilot generation, hiring, skills, history | [Personnel](campaign/personnel.md) | [Personnel UI](ui/personnel.md), [growth weights](tuning/skill-growth.md) |
-| Loadouts, tonnage, repairs, refits | [Hangar rules](campaign/hangar.md) | [Hangar UI](ui/hangar.md) |
-| Equipment/mech markets and sales | [Markets](campaign/markets.md) | [Hangar UI](ui/hangar.md) |
-| Travel, star chart | [Travel](campaign/travel.md) | [Strategy shell](ui/strategy-shell.md) |
-| Offers, opposition, contracts | [Missions](campaign/missions.md), [negotiation](negotiation.md) | [Mission UI](ui/missions.md) |
-| Faction standing and conduct | [Reputation](campaign/reputation.md) | [Mission UI](ui/missions.md) |
-| Launch, salvage, insurance | [Settlement](campaign/settlement.md) | [Mission UI](ui/missions.md), [results](ui/results.md) |
-| Co-op campaign / battle | [Campaign](campaign/co-op.md) / [combat](combat/co-op.md) | [Draft/lobby](ui/draft-lobby.md) |
-| Practice, timing, combat scope | [Combat overview](combat/overview.md) | [Controls](ui/combat-controls.md) |
-| Move, Follow, Jump, drop phase | [Movement](combat/movement.md) | [Space/jump values](tuning/space.md), [drop values](tuning/objectives.md) |
-| Sensors, targeting, arcs, accuracy | [Targeting](combat/targeting.md), [evasiveness](evasiveness.md) | [Hit defaults](tuning/weapons.md), [camera/ranges](ui/camera-ranges.md) |
-| Weapons, ammo, projectile mechanics | [Weapons](combat/weapons.md) | [Weapon defaults](tuning/weapons.md), [shot effects](tuning/shot-effects.md) |
-| Damage, criticals, knockdowns | [Damage](combat/damage.md) | [Damage defaults](tuning/damage.md), [feedback](ui/battle-feedback.md) |
-| Heat, stress, ejection, surrender | [Heat/stress](combat/heat-stress.md) | [Defaults](tuning/heat-stress.md), [unit details](ui/unit-details.md) |
-| Enemy AI | [Tactics](combat/tactics.md) | [AI defaults](tuning/tactics.md), [navigation](tuning/navigation.md) |
-| Patrol, control zones, Take and Hold | [Objectives](combat/objectives.md) | [Objective values](tuning/objectives.md) |
-| Terrain, biomes, trees, liquids | [Terrain rules](combat/terrain.md) | [Generation](tuning/terrain.md), [features](tuning/terrain-features.md) |
-| Buildings, streets, roads, bridges | [Terrain rules](combat/terrain.md) | [Generation](tuning/settlements-roads.md) |
-| Tactical interface | [HUD](ui/tactical-hud.md), [controls](ui/combat-controls.md), [unit details](ui/unit-details.md) | [Camera/ranges](ui/camera-ranges.md), [input values](tuning/interaction.md) |
-| Battlefield appearance/audio | [Effects](ui/battlefield-effects.md), [feedback](ui/battle-feedback.md) | [Audio](audio/runtime.md) |
-| Runtime mech models, mounts, animation | [Model contract](models/runtime.md), [locomotion](models/locomotion.md) | [Presentation](ui/mech-presentation.md), [paperdolls](ui/paperdolls.md) |
-| Prepare models, art or voice clips | [Models](assets/mech-preparation.md), [office](assets/office-art.md), [map](assets/map-art.md), [roster](assets/roster-art.md), [voices](assets/voice-tools.md) | [Attribution](assets/sources.md), [stock data](../Data/README.md) |
-| Test runner / coverage | [Runner](testing/runner.md) | [File-to-group map](testing/groups.md) |
+Entry points are starting files, not exhaustive dependencies. Test groups use `scripts/mech test <groups>`; shared-file changes still require the [full suite](testing/groups.md#full-suite). Read the linked backlog only when its review is triggered.
+
+| Task | Rules / implementation contract | Defaults / presentation | Entry points | Verify / backlog |
+| --- | --- | --- | --- | --- |
+| New company, starting scenario | [Company](campaign/company.md) | [Draft/lobby](ui/draft-lobby.md) | [Roster](../Scripts/Roster.cs), [DraftScreen](../Scripts/DraftScreen.cs) | `draft` `roster` · [ideas](backlog/campaign.md) |
+| Calendar, bills, debt, saves | [Calendar/finances/persistence](campaign/calendar.md) | [Strategy shell](ui/strategy-shell.md) | [Campaign](../Scripts/Campaign.cs), [CalendarPanel](../Scripts/CalendarPanel.cs), [SaveLibrary](../Scripts/SaveLibrary.cs) | `finance` `menu` · [ideas](backlog/campaign.md) |
+| Pilot generation, hiring, skills, history | [Personnel](campaign/personnel.md) | [Personnel UI](ui/personnel.md), [growth weights](tuning/skill-growth.md) | [PilotGenerator](../Scripts/PilotGenerator.cs), [Recruitment](../Scripts/Recruitment.cs), [ServiceRecord](../Scripts/ServiceRecord.cs) | `roster` `finance` · [ideas](backlog/campaign.md) |
+| Loadouts, tonnage, repairs, refits | [Hangar rules](campaign/hangar.md) | [Hangar UI](ui/hangar.md) | [Equipment](../Scripts/Equipment.cs), [Repairs](../Scripts/Repairs.cs), [HangarScreen](../Scripts/HangarScreen.cs) | `hangar` `finance` · [ideas](backlog/campaign.md) |
+| Equipment/mech markets and sales | [Markets](campaign/markets.md) | [Hangar UI](ui/hangar.md) | [Market](../Scripts/Market.cs), [MechMarket](../Scripts/MechMarket.cs) | `finance` `hangar` · [ideas](backlog/campaign.md) |
+| Travel, star chart | [Travel](campaign/travel.md) | [Strategy shell](ui/strategy-shell.md) | [Travel](../Scripts/Travel.cs), [MapScreen](../Scripts/MapScreen.cs) | `map` · [ideas](backlog/campaign.md) |
+| Offers, opposition, contracts | [Missions](campaign/missions.md), [negotiation](negotiation.md) | [Mission UI](ui/missions.md) | [Missions](../Scripts/Missions.cs), [Negotiation](../Scripts/Negotiation.cs), [MissionsPanel](../Scripts/MissionsPanel.cs) | `missions` · [ideas](backlog/missions.md) |
+| Faction standing and conduct | [Reputation](campaign/reputation.md) | [Mission UI](ui/missions.md) | [Reputation](../Scripts/Reputation.cs), [Factions](../Scripts/Factions.cs) | `missions` · [ideas](backlog/missions.md) |
+| Launch, salvage, insurance | [Settlement](campaign/settlement.md) | [Mission UI](ui/missions.md), [results](ui/results.md) | [Salvage](../Scripts/Salvage.cs), [CombatResults](../Scripts/CombatResults.cs) | `missions` `combat-ui` · [ideas](backlog/missions.md) |
+| Co-op campaign / battle | [Campaign](campaign/co-op.md) / [combat](combat/co-op.md) | [Draft/lobby](ui/draft-lobby.md) | [CoopSession](../Scripts/CoopSession.cs), [CombatState](../Scripts/CombatState.cs) | `multiplayer` · [ideas](backlog/platform-audio.md) |
+| Practice, timing, combat scope | [Combat overview](combat/overview.md) | [Controls](ui/combat-controls.md) | [Combat](../Scripts/Combat.cs), [CombatScreen](../Scripts/CombatScreen.cs) | `combat-sim` `combat-ui` · [ideas](backlog/combat.md) |
+| Move, Follow, Jump, drop phase | [Movement](combat/movement.md) | [Space/jump values](tuning/space.md), [drop values](tuning/objectives.md) | [OrderQueue](../Scripts/OrderQueue.cs), [Jumping](../Scripts/Jumping.cs), [Drop](../Scripts/Drop.cs) | `combat-sim` `combat-ui` · [ideas](backlog/combat.md) |
+| Sensors, targeting, arcs, accuracy | [Targeting](combat/targeting.md), [evasiveness](evasiveness.md) | [Hit defaults](tuning/weapons.md), [camera/ranges](ui/camera-ranges.md) | [ToHit](../Scripts/ToHit.cs), [TorsoTwisting](../Scripts/TorsoTwisting.cs), [Evasiveness](../Scripts/Evasiveness.cs) | `combat-sim` `combat-ui` · [ideas](backlog/combat.md) |
+| Weapons, ammo, projectile mechanics | [Weapons](combat/weapons.md) | [Weapon defaults](tuning/weapons.md), [shot effects](tuning/shot-effects.md) | [WeaponDefinitions](../Scripts/WeaponDefinitions.cs), [Combat](../Scripts/Combat.cs) | `catalog` `combat-sim` `combat-ui` · [ideas](backlog/combat.md) |
+| Damage, criticals, knockdowns | [Damage](combat/damage.md) | [Damage defaults](tuning/damage.md), [feedback](ui/battle-feedback.md) | [CriticalHits](../Scripts/CriticalHits.cs), [Knockdowns](../Scripts/Knockdowns.cs) | `combat-sim` `combat-ui` · [ideas](backlog/combat.md) |
+| Heat, stress, ejection, surrender | [Heat/stress](combat/heat-stress.md) | [Defaults](tuning/heat-stress.md), [unit details](ui/unit-details.md) | [Heat](../Scripts/Heat.cs), [Stress](../Scripts/Stress.cs) | `combat-sim` `combat-ui` · [ideas](backlog/combat.md) |
+| Enemy AI | [Tactics](combat/tactics.md) | [AI defaults](tuning/tactics.md), [navigation](tuning/navigation.md) | [EnemyTactics](../Scripts/EnemyTactics.cs) | `combat-sim` · [ideas](backlog/combat.md) |
+| Patrol, control zones, Take and Hold | [Objectives](combat/objectives.md) | [Objective values](tuning/objectives.md) | [Patrol](../Scripts/Patrol.cs), [ControlZone](../Scripts/ControlZone.cs), [TakeAndHold](../Scripts/TakeAndHold.cs) | `combat-sim` `combat-ui` · [ideas](backlog/missions.md) |
+| Terrain, biomes, trees, liquids | [Terrain rules](combat/terrain.md) | [Generation](tuning/terrain.md), [features](tuning/terrain-features.md) | [BattlefieldTerrain](../Scripts/BattlefieldTerrain.cs), [Biome](../Scripts/Biome.cs), [BattlefieldTerrainTrees](../Scripts/BattlefieldTerrainTrees.cs) | `combat-sim` `combat-ui` · [ideas](backlog/terrain.md) |
+| Buildings, streets, roads, bridges | [Terrain rules](combat/terrain.md) | [Generation](tuning/settlements-roads.md) | [BuildingDesigns](../Scripts/BuildingDesigns.cs), [BattlefieldTerrainSettlements](../Scripts/BattlefieldTerrainSettlements.cs), [BattlefieldTerrainRoads](../Scripts/BattlefieldTerrainRoads.cs) | `combat-sim` `buildings` · [ideas](backlog/terrain.md) |
+| Tactical interface | [HUD](ui/tactical-hud.md), [controls](ui/combat-controls.md), [unit details](ui/unit-details.md) | [Camera/ranges](ui/camera-ranges.md), [input values](tuning/interaction.md) | [CombatScreen](../Scripts/CombatScreen.cs), [CombatHud](../Scripts/CombatHud.cs) | `combat-ui` · [ideas](backlog/combat.md) |
+| Battlefield appearance/audio | [Effects](ui/battlefield-effects.md), [feedback](ui/battle-feedback.md) | [Audio](audio/runtime.md) | [CombatViewport](../Scripts/CombatViewport.cs), [CombatAudio](../Scripts/CombatAudio.cs), [Sound](../Scripts/Sound.cs) | `shot-effects` `audio` · [ideas](backlog/platform-audio.md) |
+| Runtime mech models, mounts, animation | [Model contract](models/runtime.md), [locomotion](models/locomotion.md) | [Presentation](ui/mech-presentation.md), [paperdolls](ui/paperdolls.md) | [MechModel](../Scripts/MechModel.cs), [WeaponMounts](../Scripts/WeaponMounts.cs), [MechLocomotion](../Scripts/MechLocomotion.cs) | `mech-visuals` `combat-sim` · [ideas](backlog/combat.md) |
+| Prepare models, art or voice clips | [Models](assets/mech-preparation.md), [office](assets/office-art.md), [map](assets/map-art.md), [roster](assets/roster-art.md), [voices](assets/voice-tools.md) | [Attribution](assets/sources.md), [stock data](../Data/README.md) | [prepare-mech](../scripts/prepare-mech.py), [generate-mech-rigs](../scripts/generate-mech-rigs.py), [generate-assets](../scripts/voice/generate-assets.py) | `mech-visuals` `audio` `roster` · [ideas](backlog/platform-audio.md) |
+| Test runner / coverage | [Runner](testing/runner.md) | [File-to-group map](testing/groups.md) | [SmokeTests](../Tests/SmokeTests.cs), [ModelChecks](../Tests.Unit/ModelChecks.cs), [mech](../scripts/mech) | [Full suite](testing/groups.md#full-suite) · [ideas](backlog/testing.md) |
+| Save-format compatibility | [Save migrations](migrations/saves.md) | [Save grid](ui/strategy-shell.md#calendar-and-persistence) | [Campaign](../Scripts/Campaign.cs), [CampaignStore](../Scripts/CampaignStore.cs), [Roster](../Scripts/Roster.cs) | [Full suite](testing/groups.md#full-suite) · [ideas](backlog/testing.md) |
+| Menu, updates, installation | [Update flow](ui/strategy-shell.md#updates) | [Release commands](../README.md#creating-a-release) | [Updater](../Scripts/Updater.cs), [UpdatePanel](../Scripts/UpdatePanel.cs) | `update` · [ideas](backlog/platform-audio.md) |
+| Documentation maintenance | [Ownership/checks](documentation.md) | [Budgets](tools/context-budgets.json) | [check-context](../docs/tools/check-context.py) | [Documentation checks](documentation.md#check) |
 
 [Maintenance rules](documentation.md) · [Worktree workflow](workflows/worktrees.md) (worktrees only) · [Architectural decisions](adr/0001-strategy-and-combat-boundary.md), [timing](adr/0002-continuous-combat-timing.md), [co-op](adr/0003-cooperative-multiplayer.md) · [Historical decisions](history/decisions.md).
 
+<!-- compatibility-index-catalog -->
 Former large files remain link-compatible navigation pages: [campaign](design.md), [combat](combat-design.md), [tuning](combat-tuning.md), [models](mech-models.md), [artwork](artwork.md), [audio](audio.md), [testing](testing.md).

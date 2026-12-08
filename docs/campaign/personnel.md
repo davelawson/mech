@@ -19,7 +19,7 @@ No draft rerolls. Any MechWarrior may pilot any owned mech; assignments persist.
 
 ## Generated MechWarriors
 
-Generate draft/recruit pilots as needed, saving full records, never catalog IDs. Pre-November-24 catalog-pilot saves and pre-gender/voice saves no longer load.
+Generate draft/recruit pilots as needed, saving full records, never catalog IDs.
 
 - **Identity:** randomly choose unused among 120 portraits, avoiding living/memorial rosters, all hiring lists and all drafts across players; repeat only after exhaustion. Portrait gender (man/woman/either, three androgynous) determines saved gender, random for either. Draw gendered first name, surname and callsign from 1,000 each in `Data/pilots.json`, avoiding used full names/callsigns while possible. Assign random gender-matching [voice](../ui/personnel.md#voices).
 
@@ -39,7 +39,7 @@ After every settled mission, deployed surviving company pilots (including injure
 
 - **Effects/display:** rank/salary follow gained points next quarter. Outcome shows progress/advancement only, no failures. Active roster/hangar skill bars show banked/threshold tooltip; none for Legendary, draft, hiring, memorial or combat cards.
 
-- **Persistence/co-op:** save banked successes (legacy starts zero); leader rolls, battle state carries use, summaries agree.
+- **Persistence/co-op:** save banked successes; leader rolls, battle state carries use, summaries agree.
 
 ## Service history
 
@@ -62,7 +62,7 @@ Record these events (mission entries name the mission, not just its system):
 
 Mech identity distinguishes two owned mechs of the same design. Assignment/lance changes record only on deployment. Every settled outcome records, never simulations. Date mission events on settlement day; chronological order: mech/lance change, kills (ace after fifth)/leading advance/comrades in battle order, death/ejection/lost mech/injury, skill gains, promotion. Newest-first display reverses this.
 
-Report data preserves kill enemy/weapon/manner, death cause, ejection during CT loss, mech destruction and other injury causes. Save entry kind and names captured at the time, formatting sentences on display; also save previous deployment's mech/lance. Legacy histories start empty with No service record before <first-load date> (e.g. 25 NOV 3025), never backfill. Leader records on settlement; all clients see identical histories.
+Report data preserves kill enemy/weapon/manner, death cause, ejection during CT loss, mech destruction and other injury causes. Save entry kind and names captured at the time, formatting sentences on display; also save previous deployment's mech/lance. Leader records on settlement; all clients see identical histories.
 
 ## Skill use
 
@@ -77,3 +77,5 @@ A mission battle counts how each friendly MechWarrior uses their skills, for the
 - **Grit:** each [nerve check](../combat/heat-stress.md#stress-surrender-and-ejection) with a result of 12 or more, each time a Panicked pilot holds on, and whether the pilot was ever Stressed or worse.
 
 The checks are drawn from the battle's seed, the unit and these counts, so asking again gives the same results. The mission report carries the successful skills to the campaign. Co-op states carry each pilot's counts, so a joined player's summary rolls the same checks.
+
+Save compatibility: [migration reference](../migrations/saves.md#personnel); read only when working on older saves.

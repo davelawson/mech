@@ -28,7 +28,7 @@ The existing team-colored ground line indicates legs; a longer gold line and tip
 
 ## Smooth accuracy
 
-Accuracy has no whole-number steps for range, minimum range, heat, the shooter's movement or the target's evasiveness: each is a continuous modifier on the [target number](../tuning/weapons.md#weapons-and-hit-rolls), and a fractional target number has its own chance on the bell curve of 2d6. Vegetation, indirect fire, stress, interference and damage keep whole modifiers, and Gunnery whole levels. Other rolls (nerve checks, Piloting checks, critical hits and hit locations) still use whole 2d6.
+Accuracy has no whole-number steps for range, minimum range, heat, the shooter's movement or the target's evasiveness: each is a continuous modifier on the [target number](../tuning/weapons.md#weapons-and-hit-rolls), and a fractional target number has its own chance on the bell curve of 2d6. Vegetation is also fractional; indirect fire, stress, interference and damage use their specified modifiers, and Gunnery whole levels. Other rolls (nerve checks, Piloting checks, critical hits and hit locations) still use whole 2d6.
 
 - **Range.** A weapon has only a minimum and a maximum range. It has no range penalty at its minimum range, or within 50 m without one, and the penalty grows evenly to +4 at maximum range. Lasers (not PPCs) take half of it, up to +2, and LRMs none. No weapon can fire beyond its maximum range.
 

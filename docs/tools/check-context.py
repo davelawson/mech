@@ -56,6 +56,13 @@ def targets(text: str):
         yield match[1].strip("<>")
 
 
+def compatibility_targets(text: str, relative: str) -> set[str]:
+    """Only the task index's marked legacy catalog may link to compatibility pages."""
+    if relative == "docs/README.md":
+        text = re.sub(r"<!-- compatibility-index-catalog -->\n[^\n]*", "", text)
+    return set(targets(text))
+
+
 def markdown_files(root: Path) -> list[Path]:
     result = subprocess.run(
         ["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"],
@@ -74,12 +81,19 @@ def check(root: Path) -> tuple[list[str], dict[Path, int]]:
     known_anchors = {path: anchors(text) for path, (text, _) in parsed.items()}
     errors = []
     sizes = {}
+    compatibility = {root / name for name in config.get("compatibility_indexes", [])}
     active = {"campaign", "combat", "tuning", "models", "ui", "audio"}
     for path, raw in documents.items():
         relative = path.relative_to(root).as_posix()
         text, balanced = parsed[path]
+        indirect_targets = compatibility_targets(text, relative)
         if not balanced:
             errors.append(f"{relative}: unclosed code fence")
+        if relative == "docs/README.md":
+            rows = [re.split(r"(?<!\\)\|", line.strip().strip("|"))
+                    for line in text.splitlines() if line.startswith("|")]
+            if rows and any(len(row) != len(rows[0]) for row in rows[1:]):
+                errors.append(f"{relative}: task index table has inconsistent column counts")
         size = len(raw.split())
         sizes[path] = size
         limit = config["file_limits"].get(relative, config["default_words"])
@@ -96,8 +110,12 @@ def check(root: Path) -> tuple[list[str], dict[Path, int]]:
                 continue
             filename = unquote(url.path)
             destination = (path.parent / filename).resolve() if filename else path
+            if destination in compatibility and target in indirect_targets:
+                errors.append(f"{relative}: links through compatibility index {target}; link directly to its canonical topic")
             # Asset/source hyperlinks are outside this Markdown-context check (and may be omitted by sparse CI).
             if destination.suffix.lower() != ".md":
+                if relative == "docs/README.md" and not destination.is_file():
+                    errors.append(f"{relative}: missing entry-point file {target}")
                 continue
             if destination not in documents:
                 errors.append(f"{relative}: missing Markdown target {target}")

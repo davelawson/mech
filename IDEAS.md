@@ -2,7 +2,7 @@
 
 <a id="mech-game-project-outstanding-ideas"></a>
 
-Wishlist and known issues, not the next-task plan. Read only the topic relevant to the current task; preserve ideas unless their removal or rewording is approved.
+Wishlist and known issues, not the next-task plan. Review only when game behavior changes, an idea is implemented, or an issue is found. Read the relevant topic; preserve ideas unless their removal or rewording is approved.
 
 <a id="lobby"></a>
 <a id="main-menu"></a>

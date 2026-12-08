@@ -20,7 +20,7 @@ One active single-mission contract; negotiate to accept, return to office, and c
 
 - Reward budget = enemy tonnage weighted by pilot rank (Private .6, PFC .7, Corporal .8, Sergeant 1, Lieutenant 1.25, Captain 1.5) ×4,000 C-bills ±20%. Allocate at least 40% to payment, remainder randomly salvage/insurance. Salvage share ÷50,000 rounded, 0–12 picks; money terms round to 1,000. Negotiation changes terms; [settlement](settlement.md#salvage-and-insurance) pays payment/covered damage.
 
-`MissionTuning` owns numbers. Saved RNG state reproduces offers/removals after reload. Pre-v8 saves receive a new board and lose accepted missions; pre-kind raid flags migrate to Raid/Defense with opposition intact.
+`MissionTuning` owns numbers. Saved RNG state reproduces offers/removals after reload.
 
 ## Challenge rating
 
@@ -34,7 +34,7 @@ Every offer's opposition is filled to a target tonnage, its **challenge rating**
 
 - **Patrols** carry 1.5 × the rolled tonnage.
 
-- **Enemy pilots (December 6, 2026).** Enemy pilot quality rises with reputation as the default tonnage does: an enemy pilot holds 12 skill points on average at a summed standing of 0 (about all Regular, a Corporal), rising linearly to 40 at 300 or more (about all Elite, a Lieutenant); Davion +40, Kurita −30 and Steiner +20 give 17.6. The offer's own tonnage roll does not change it. Each pilot is made as a [generated MechWarrior](personnel.md#generated-mechwarriors) is, from the offer's random stream: points start 4 below the average (8 at no reputation, 36 at the cap), each roll adds one at a chance of 0.83 up to 60 (four Legendary skills), and they buy skills one level at a time from Untrained, so pilots vary in level and their skills differ from one another. Rank comes from the points spent, Private to Captain. About four in five pilots at no reputation are Corporals, the rest mostly Private First Class or Sergeant; at the cap about nine in ten are Lieutenants, the rest Captains. Offers saved earlier keep their ranks, and their pilots have every skill at the rank's rating (Corporal 5 to Captain 2).
+- **Enemy pilots (December 6, 2026).** Enemy pilot quality rises with reputation as the default tonnage does: an enemy pilot holds 12 skill points on average at a summed standing of 0 (about all Regular, a Corporal), rising linearly to 40 at 300 or more (about all Elite, a Lieutenant); Davion +40, Kurita −30 and Steiner +20 give 17.6. The offer's own tonnage roll does not change it. Each pilot is made as a [generated MechWarrior](personnel.md#generated-mechwarriors) is, from the offer's random stream: points start 4 below the average (8 at no reputation, 36 at the cap), each roll adds one at a chance of 0.83 up to 60 (four Legendary skills), and they buy skills one level at a time from Untrained, so pilots vary in level and their skills differ from one another. Rank comes from the points spent, Private to Captain. About four in five pilots at no reputation are Corporals, the rest mostly Private First Class or Sergeant; at the cap about nine in ten are Lieutenants, the rest Captains.
 
 - **Take and Holds** fill their garrison to 0.5 × the rolled tonnage, and each reinforcement wave to another 0.5 ×, so 1.0–2.0 × in all.
 
@@ -102,15 +102,7 @@ A mission's enemy pilots are unnamed, called by rank and number ("Lieutenant 2")
 | Roll start below the average | 4 (`EnemyPointHeadStart`); points cap 60 |
 | Difficulty weight by rank | Private 0.6 · Private First Class 0.7 · Corporal 0.8 · Sergeant 1.0 · Lieutenant 1.25 · Captain 1.5 (`RankMultiplier`) |
 
-Offers saved before then keep their ranks, and their pilots have the same rating in every skill by rank (`MissionTuning.EnemySkill`; former names Green, Regular, Veteran and Elite still load as Corporal to Captain):
-
-| Rank | Skill |
-| --- | --- |
-| Private | 7 (Untrained) |
-| Private First Class | 6 (Green) |
-| Corporal | 5 (Regular) |
-| Sergeant | 4 (Veteran) |
-| Lieutenant | 3 (Elite) |
-| Captain | 2 (Legendary) |
 
 Their mechs are stock designs, undamaged with full ammunition.
+
+Save compatibility: [migration reference](../migrations/saves.md#mission-offers); read only when working on older saves.

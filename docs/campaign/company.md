@@ -14,7 +14,7 @@ Create and name a company through the [initial draft](../ui/draft-lobby.md#initi
 
 ## Campaign and travel
 
-Begin on 1 January 3025 in orbit at Galatea; older saves without travel state also start there. Starting cash depends on the scenario. Use every named system on the pinned 3025 chart; travel and routing are specified under [Star travel](travel.md#star-travel).
+Begin on 1 January 3025 in orbit at Galatea. Starting cash depends on the scenario. Use every named system on the pinned 3025 chart; travel and routing are specified under [Star travel](travel.md#star-travel).
 
 Losing the deployable force does not end the campaign: sell assets, buy replacements and hire pilots. Quarterly bankruptcy is the financial game-over condition. Recovery contracts and transport-vessel management are deferred.
 
@@ -34,4 +34,6 @@ In orbit at inhabited systems, use [equipment markets](markets.md#equipment-mark
 
 - **Established:** the eight-pool draft described under [Roster and initial draft interface](../ui/personnel.md#roster-and-initial-draft-interface), with 2,500,000 C-bills.
 
-In co-op, the leader picks the scenario on the hosting form, beside the player count, and every player drafts for it. A company has two to eight players. MechWarrior candidates are generated for the whole company together, so no two players are offered the same portrait, name or callsign while any are left. The scenario is not saved; older saves count as established.
+In co-op, the leader picks the scenario on the hosting form, beside the player count, and every player drafts for it. A company has two to eight players. MechWarrior candidates are generated for the whole company together, so no two players are offered the same portrait, name or callsign while any are left. The scenario is not saved.
+
+Save compatibility: [migration reference](../migrations/saves.md#roster-and-loadouts); read only when working on older saves.

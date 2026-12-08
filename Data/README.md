@@ -18,7 +18,7 @@ An explicit `--revision SHA` updates the source revision. The game embeds the re
 
 Catalog `SchemaVersion: 1` is independent of campaign save versions. Weapons carry an explicit category, numeric damage per projectile, projectile count, target heat, and a typed ammunition category. Components carry a category and an explicit `HeatSinkCount`, separate from their critical-slot count. Weight class and single/double sink kind are typed categories. Display names remain source text; damage and warrior experience labels are formatted from typed values. Real-time weapon cooldowns remain authored rules in `CombatRules`, keyed by weapon category, and are not attributed to the upstream stock data.
 
-The loader requires the complete schema and validates identities, locations, numeric bounds, categories, ammunition compatibility, sink contributions, and provenance before copying transport arrays into immutable definitions. Definitions are shared safely by owned and deployed units; condition remains separate. Definition and equipment IDs, catalog order, and source URLs are stable. Campaign saves contain only IDs and condition. Armor, structure and damage are stored at ten times the stock values (tenths of a stock point), and the importer cuts machine gun damage to half a stock point; version 5 saves use that scale, and loading an older save multiplies its armor and structure by 10.
+The loader requires the complete schema and validates identities, locations, numeric bounds, categories, ammunition compatibility, sink contributions, and provenance before copying transport arrays into immutable definitions. Definitions are shared safely by owned and deployed units; condition remains separate. Definition and equipment IDs, catalog order, and source URLs are stable. Campaign saves contain only IDs and condition. Armor, structure and damage are stored at ten times the stock values (tenths of a stock point), and the importer cuts machine gun damage to half a stock point. [Old-save conversion](../docs/migrations/saves.md#save-slots-and-campaign-state) is documented separately.
 
 Explicit single-sink groups retain their previous contribution, equal to their grouped slot count. Mauler's 11 double sinks remain internal because the existing importer does not publish explicit double-sink component groups. Extending supported critical equipment or changing these mechanics is a separate balance/data change.
 
@@ -38,7 +38,7 @@ Offline importer checks use attributed mechanical excerpts under `Tests/Fixtures
 
 Each system stores its original name, symbol center, clickable label bounds, and a stable ID derived from source coordinates. Names are not unique identifiers. Positions map directly to the 7000 × 6000 starscape image; the source 120-light-year ruler spans 169.302 PDF points, or 4.898784722 image pixels per light-year. Decorative stars, faction labels, legend samples, and annotations without destination symbols are excluded. The named Brocchi and Enders cluster markers remain selectable destinations. Multiline names and capital symbols require explicit handling in the extractor; regenerating against a changed PDF requires reviewing those associations.
 
-The geography retains the original BattleTech map's rights and attribution; see [artwork sources](../docs/artwork.md).
+The geography retains the original BattleTech map's rights and attribution; see [artwork sources](../docs/assets/map-art.md#inner-sphere-map).
 
 ## Star system climate
 

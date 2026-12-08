@@ -143,7 +143,7 @@ Behavior behind each input is specified in the matching rules, UI and tuning top
 ./scripts/mech capture [group...]
 ```
 
-Run only the groups covering a change; [testing](docs/testing.md) maps files to groups, defines isolation and lists when the full suite is required. With no groups, `test` runs the full suite; `--list` shows available groups. Groups run in separate processes (`MECH_TEST_JOBS` controls concurrency), logging to `TestResults/test-logs/`; temporary saves isolate them. `unit` runs engine-free checks through `dotnet test --project Tests.Unit` (also run by CI); grouped `test` includes matching unit classes plus the headless Godot scene. `catalog` and `combat-sim` are unit-only. `capture` runs graphical checks and writes screenshots to `TestResults/`.
+Run only the groups covering a change; [testing](docs/testing/groups.md) maps files to groups, defines isolation and lists when the full suite is required. With no groups, `test` runs the full suite; `--list` shows available groups. Groups run in separate processes (`MECH_TEST_JOBS` controls concurrency), logging to `TestResults/test-logs/`; temporary saves isolate them. `unit` runs engine-free checks through `dotnet test --project Tests.Unit` (also run by CI); grouped `test` includes matching unit classes plus the headless Godot scene. `catalog` and `combat-sim` are unit-only. `capture` runs graphical checks and writes screenshots to `TestResults/`.
 
 After building, isolated exit and layout regressions can run directly with the pinned .NET editor:
 
@@ -155,7 +155,7 @@ timeout 90s "$GODOT_BIN" --headless --path . --scene res://Tests/SmokeTests.tscn
 timeout 90s "$GODOT_BIN" --path . --scene res://Tests/SmokeTests.tscn -- --groups=combat-layout --screenshots
 ```
 
-`combat-layout` is a focused subset of `combat-ui`; the headless runner schedules the composite’s subgroups once each (see [testing](docs/testing.md)). External timeouts catch engine-blocking layout loops as well as failed exits.
+`combat-layout` is a focused subset of `combat-ui`; the headless runner schedules the composite’s subgroups once each (see [testing](docs/testing/groups.md)). External timeouts catch engine-blocking layout loops as well as failed exits.
 
 Equivalent commands once tools are on PATH (`godot` must be the pinned .NET editor):
 

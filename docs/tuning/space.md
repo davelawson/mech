@@ -30,7 +30,7 @@ Combat/readouts multiply imported stock minimum/maximum weapon ranges and prefer
 | One leg lost | Half movement speed |
 | Simulation step | 0.05 seconds, independent of rendering rate |
 | Preferred distance | Damage-weighted average, over usable weapons, of a third of the maximum range but at least the minimum range, clamped to 90–1,350 metres, then rounded to the nearest 100 metres within 200–1,800 (the Maintain Range slider's steps, which also reach down to 0 m) |
-| Distance control | 135–1,890 metres; 15-metre increments |
+| Distance control | Slider 0–1,800 m in 100 m steps; loadout defaults round/clamp to 200–1,800 m (`PreferredDistanceStep`, `RoundPreferredDistance`) |
 | Follow spacing | About 90 metres, with normal terrain and occupied-space clearance |
 | Queued orders | 20 waiting per mech; the next starts within 16.5 m of a point, or within 135 m (1.5× Follow spacing) of a followed leader |
 | Position tolerances | 12 metres engagement distance; 6 metres arrival |

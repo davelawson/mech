@@ -1,0 +1,64 @@
+# Save compatibility and migrations
+
+Read this for save loading, compatibility or migration work. Ordinary campaign tasks use the [task index](../README.md). These notes preserve upgrade behavior and compatibility limits; they are not historical gameplay defaults.
+
+Sources: [campaign restore/version checks](../../Scripts/Campaign.cs), [save IO](../../Scripts/CampaignStore.cs), [legacy slot import](../../Scripts/SaveLibrary.cs), [roster upgrades](../../Scripts/Roster.cs), [offer upgrades and skill fallback](../../Scripts/Missions.cs). Changes to shared save formats require the [full suite](../testing/groups.md#full-suite).
+
+`Campaign.SaveVersion` is 8. Version checks alone do not guarantee compatibility: roster identity/voice fields and feature-specific validation must also pass.
+
+## Mission offers
+
+- Pre-v8 saves receive a new board and lose accepted missions; pre-kind raid flags migrate to Raid/Defense with opposition intact.
+
+## Enemy pilot skills
+
+Offers without individual `Skills` records keep their ranks and use `EnemyMech.PilotSkills`: the same rating in every skill by rank (`MissionTuning.EnemySkill`; former names Green, Regular, Veteran and Elite still load as Corporal to Captain):
+
+| Rank | Skill |
+| --- | --- |
+| Private | 7 (Untrained) |
+| Private First Class | 6 (Green) |
+| Corporal | 5 (Regular) |
+| Sergeant | 4 (Veteran) |
+| Lieutenant | 3 (Elite) |
+| Captain | 2 (Legendary) |
+
+## Save slots and campaign state
+
+- Migrate legacy `campaign.json` at launch to its matching folder, named after its company.
+
+- Older saves start salaries at their next bill.
+
+- Older saves without travel state start in orbit at Galatea.
+
+- Saves before version 7 initialize every tracked faction at neutral; later saves restore the saved reputation.
+
+- Version 5 saves use the game’s tenths-of-stock-point scale; loading an older roster multiplies its armor and structure by 10.
+
+## Roster and loadouts
+
+- Older saves count as Established; the starting scenario itself is not saved.
+
+- Pre-lance saves put their first four mechs in one lance.
+
+- Pre-storage saves initialize once from their mechs; later acquisitions add none.
+
+- Legacy grouped sinks/jets give each separated item the group's condition.
+
+- A damaged item in a save from before hits were counted has one hit.
+
+- Existing finance-only saves require the [initial draft](../ui/draft-lobby.md#initial-draft) while retaining their date, cash, obligations and scheduled events; loading or drafting does not overwrite the save.
+
+## Markets
+
+- Saves from before markets stock each market when it is first viewed.
+
+- Saves from before sales number on from the highest id in use.
+
+## Personnel
+
+- Saves with catalog-only pilot identities, or without required gender/voice fields, no longer load.
+
+- Older MechWarriors start with zero banked skill-gain successes.
+
+- Legacy histories start empty, with the message `No service record before <first-load date>` (e.g. 25 NOV 3025); never backfill.

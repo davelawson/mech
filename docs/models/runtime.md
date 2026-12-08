@@ -4,19 +4,12 @@ Runtime model contract.
 
 ## True BattleTech mech heights
 
-Mechs stand at their canonical BattleTech heights, 8–14 metres, instead of 36–60 metres. One authored model unit is now 3.5 metres (`CombatRules.MetresPerModelUnit`), so the Atlas stands 14 metres tall and the Locust and Flea 7.8 metres, and every chassis keeps its size relative to the others. Ranges, speeds, sensors, the arena and terrain relief are unchanged, so battles play out over the same canonical distances.
+The shared authored-unit scale is defined under [Model contract](#model-contract). Body-tied effects scale with the mech; terrain relief and engagement distances use world metres independently.
 
-- **Bodies.** Everything tied to a mech's body shrinks by the same 7/30 (`CombatRules.BodyScale`): its occupied radius (2.275 metres), detection and firing height (5.25 metres), group-move and landing spacing, the rock clearance a jump arcs over, battlefield markers (facing lines, selection rings, labels), and every weapon, destruction, critical-hit, ejection and dust effect. Hills and rocks hide mechs far more often, because sight now runs only 5.25 metres above the ground.
-
-- **Props.** Rocks and buildings shrink by the same factor: rocks stand 7–47 metres tall and buildings 3.5–14 metres. Settlement layouts, roads and bridges halve, to 25-metre lots, 30-metre streets, 20-metre roads and 30-metre bridge decks. Trees keep their size, about as tall as a mech, and forests keep their density.
-
-- **Navigation.** The heightfield and navigation grid is 15 metres instead of 30, so the narrower streets stay walkable. Steep ground blocks movement in whole heightfield triangles, so a mech never wedges against a thin sliver of slope. A mech boxed in by steep ground slides along whatever opens within a few metres, backing out if it must. A mech following a route goes on to its next waypoint once within 16.5 m of the current one only when the way there is clear, so it never cuts round the end of a cliff and presses against it; within 6 m of a waypoint it always goes on. Where a mech's footprint still meets a sliver of steep footing narrower than 10 cm, a slow step that would land in it steps 10 cm across it instead, when the footing there is clear. Mechs keep 1 m of clearance from steep footing, and a ledge in a cliff or a notch along a ridge that no route reaches counts as cliff, so a walk or a jump never strands a mech there; a jump never lands where no route can start. Route searches are budgeted, so a mech that is stranded or wedged anyway cannot slow the game. Map generation and long routes cost about three to four times as much as before.
-
-- **Camera.** The closest zoom is 42 metres of view height instead of 180, so a mech fills the screen as before. The starting and overview zooms are unchanged.
-
-- **Gait.** Legs are shorter while ground speeds stay canonical, so every chassis now steps at its full leg reach and quickens its steps with speed. A running Locust lands about 6.8 footfalls a second, 4.9 metres apart.
-
-See [current tuning values](../combat-tuning.md).
+- [Space and movement defaults](../tuning/space.md#space-and-time) own occupied radius, facing, movement and sensor distances.
+- [Road/building generation](../tuning/settlements-roads.md#natural-terrain) owns street paving, clearances, roads and decks; these are separate measurements.
+- [Navigation](../tuning/navigation.md#footing-and-waypoints) owns footing and waypoint clearance.
+- [Interaction defaults](../tuning/interaction.md#interaction-defaults) own camera limits, and [effect defaults](../tuning/shot-effects.md#weapons-and-hit-rolls) own body-scaled visual dimensions.
 
 ## Mech models and condition display
 

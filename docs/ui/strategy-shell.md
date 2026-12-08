@@ -8,7 +8,7 @@ Godot/C# desktop game for Windows 11 x64, Linux x64 and macOS (Apple Silicon/Int
 
 The painted DropShip office has polygonal hotspots for the wall chart, calendar/post-it, safe, filing cabinet, rolodex, phone, hangar porthole and jacket (main menu). Hover/focus outlines each object in gold. Strategic screens have no header: date is on the calendar and location below the chart. The chart miniature always shows the full 3025 reference map, with no persistent marker; click or Tab then Enter/Space opens the separate map.
 
-Layout: 1440 × 900 base/default, 900 × 500 minimum. Larger windows scale uniformly by the smaller dimension ratio and use extra space along the other axis; smaller ones retain full-size text with compact layouts. Resizing preserves image/hotspot alignment; 3D views render at window pixel density. Sound, buses and settings are specified in [audio](../audio.md).
+Layout: 1440 × 900 base/default, 900 × 500 minimum. Larger windows scale uniformly by the smaller dimension ratio and use extra space along the other axis; smaller ones retain full-size text with compact layouts. Resizing preserves image/hotspot alignment; 3D views render at window pixel density. Sound, buses and settings are specified in [audio](../audio/runtime.md#buses-and-settings).
 
 ## Calendar and persistence
 

@@ -12,5 +12,14 @@
     "README.md": "Developer setup, controls, export and release commands.",
     "CONTEXT.md": "Single domain glossary; consult individual terms rather than loading it wholesale.",
     "docs/testing/groups.md": "One file-to-test-group lookup table; rows must stay searchable together."
-  }
+  },
+  "compatibility_indexes": [
+    "docs/design.md",
+    "docs/combat-design.md",
+    "docs/combat-tuning.md",
+    "docs/mech-models.md",
+    "docs/artwork.md",
+    "docs/audio.md",
+    "docs/testing.md"
+  ]
 }
