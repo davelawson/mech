@@ -45,16 +45,53 @@ public partial class SmokeTests
         Check(panel.Proposal.InsuranceLimit == insured - grid, "− lowers it by 10,000 C-bills");
         await Click(panel.Steppers[NegotiationTerm.Salvage].Raise);
         Check(panel.Proposal.SalvagePicks == offer.SalvagePicks + 1, "salvage moves a pick at a time");
+        await Click(panel.LargeSteppers[NegotiationTerm.Salvage].Raise);
+        Check(panel.Proposal.SalvagePicks == offer.SalvagePicks + 3, "+2 salvage raises by two picks");
+        await Click(panel.LargeSteppers[NegotiationTerm.Salvage].Lower);
+        Check(panel.Proposal.SalvagePicks == offer.SalvagePicks + 1, "−2 salvage lowers by two picks");
         await Click(panel.ResetButton);
         Check(panel.Proposal == ContractTerms.Of(offer) && panel.ResetButton.Disabled && panel.ProposeButton.Disabled,
             "Reset returns the proposal to the standing terms");
+
+        // Large C-bill steppers move by 100,000 on the 10,000 grid without Shift.
+        var bigPay = offer.Payment / grid * grid + NegotiationTuning.LargeCBillStep;
+        await Click(panel.LargeSteppers[NegotiationTerm.Payment].Raise);
+        Check(panel.Proposal.Payment == bigPay, "+100k raises payment by 100,000 C-bills on the 10,000 grid");
+        await Click(panel.ResetButton);
+
+        // Even-trade shortcuts restructure the package at zero extra demand (Certain acceptance).
+        Check(!string.IsNullOrWhiteSpace(panel.LiaisonQuoteText), "the employer liaison displays a faction wire quote");
+        if (!panel.TradePayToSalvageButton.Disabled)
+        {
+            await Click(panel.TradePayToSalvageButton);
+            Check(panel.Proposal.SalvagePicks == offer.SalvagePicks + 1 && panel.Proposal.Value <= ContractTerms.Of(offer).Value
+                && panel.AcceptanceText == "Acceptance  Certain" && !panel.ProposeButton.Disabled
+                && (panel.ClassificationText == "EVEN TRADE" || panel.ClassificationText == "CONCESSION"),
+                "Pay → +1 Salv restructures into salvage with Certain acceptance");
+            await Click(panel.TradeSalvageToPayButton);
+            Check(panel.Proposal.SalvagePicks == offer.SalvagePicks && panel.Proposal.Value <= ContractTerms.Of(offer).Value,
+                "Salv → +Pay trades salvage back into payment without adding demand");
+            await Click(panel.ResetButton);
+        }
+        if (!panel.TradePayToInsuranceButton.Disabled)
+        {
+            await Click(panel.TradePayToInsuranceButton);
+            Check(panel.Proposal.InsuranceLimit > offer.InsuranceLimit && panel.Proposal.Payment < offer.Payment
+                && panel.Proposal.Value <= ContractTerms.Of(offer).Value && panel.AcceptanceText == "Acceptance  Certain",
+                "Pay → Ins shifts value into insurance at zero extra demand");
+            await Click(panel.TradeInsuranceToPayButton);
+            Check(panel.Proposal.Value <= ContractTerms.Of(offer).Value, "Ins → Pay shifts insurance back into payment");
+            await Click(panel.ResetButton);
+        }
 
         await Click(panel.Steppers[NegotiationTerm.Payment].Raise);
         await Click(panel.ProposeButton);
         var negotiation = board.NegotiationFor(offer.Id, _app.State.Reputation);
         Check(negotiation.Open && negotiation.Rounds == 1 && panel.Visible && panel.Proposal == negotiation.Standing
             && panel.LastResultText == (negotiation.LastResult == NegotiationResult.Accepted ? "Accepted" : "Refused")
-            && panel.PatienceText == negotiation.PatienceWord, "proposing puts the terms to the employer and shows the answer");
+            && panel.PatienceText == negotiation.PatienceWord
+            && panel.LedgerLines.Count == 1 && panel.LedgerLines[0].StartsWith("R1", StringComparison.Ordinal),
+            "proposing puts the terms to the employer, shows the answer and records the round in the ledger");
         Check(panel.Row(NegotiationTerm.Payment)[2] == Money(negotiation.Standing.Payment), "the standing column follows the answer");
         await Click(panel.Steppers[NegotiationTerm.Salvage].Raise);
         await Capture("negotiation");
@@ -62,6 +99,10 @@ public partial class SmokeTests
         Check(!panel.Visible && missions.Visible && missions.StatusText == "AVAILABLE OFFER · NEGOTIATING"
             && missions.TermsText.Contains($"PAYMENT  {Money(negotiation.Standing.Payment)}") && missions.NegotiateButton.HasFocus(),
             "back returns to the board, which shows the standing terms");
+        await Click(missions.NegotiateButton);
+        Check(panel.LedgerLines.Count == 1 && panel.LedgerLines[0].StartsWith("R1", StringComparison.Ordinal),
+            "reopening the negotiation preserves its session round ledger");
+        await PressKey(Key.Escape);
 
         // A second offer: walk away from it, with confirmation.
         var second = board.Available[1];
