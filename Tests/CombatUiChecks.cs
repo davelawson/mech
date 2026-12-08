@@ -62,7 +62,8 @@ public partial class SmokeTests
         tactical.TerrainSeedInput.EmitSignal(LineEdit.SignalName.TextChanged, "183");
         Check(tactical.BiomePicker.ItemCount == 1 + Biomes.All.Count && tactical.BiomePicker.Selected == 0
             && tactical.BiomePicker.GetItemText(0) == "Random", "biome picker offers Random and every biome, defaulting to Random");
-        Check(Biomes.All.All(biome => tactical.BiomeClimateLabel.TooltipText.Contains(biome.Name)), "Random lists every biome's climate in its tooltip");
+        Check(!tactical.BiomeClimateLabel.Visible && tactical.BiomePicker.TooltipText == "",
+            "Random hides the climate line and the biome picker has no tooltip");
         Check(!tactical.ModalPanel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Any(scroll => scroll.IsVisibleInTree()),
             "force selection shows the entire panel without scrolling");
         Check(tactical.ForceMechPreviews.Count == 4 && tactical.ForceMechPreviews.All(preview => preview.Model is not null)
@@ -70,7 +71,8 @@ public partial class SmokeTests
             "each deployment card displays its 3D mech preview and pilot portrait");
         tactical.BiomePicker.Select(1 + Biomes.All.ToList().FindIndex(spec => spec.Biome == Biome.Valley));
         tactical.BiomePicker.EmitSignal(OptionButton.SignalName.ItemSelected, (long)tactical.BiomePicker.Selected);
-        Check(TacticalText().Any(text => text.Contains(Biomes.Spec(Biome.Valley).ClimateText)), "choosing a biome shows its ambient temperature and cooling efficiency");
+        Check(TacticalText().Any(text => text.Contains(Biomes.Spec(Biome.Valley).ClimateText)) && tactical.BiomePicker.TooltipText == "",
+            "choosing a biome shows its ambient temperature and cooling efficiency without a picker tooltip");
         var modalRect = tactical.ModalPanel.GetGlobalRect();
         Check(tactical.GetGlobalRect().Encloses(modalRect)
             && tactical.ForceChoices.All(choice => modalRect.Encloses(choice.GetGlobalRect()))

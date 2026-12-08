@@ -623,15 +623,15 @@ public partial class CombatScreen : Control
     private void ShowForceSelection(string selectedMechId)
     {
         BeginModal(CombatModal.ForceSelection, null);
-        // Header: deployment mode eyebrow, mission/simulation title, and live selection counter.
+        // Header: mission/simulation title and live selection counter.
         var header = new HBoxContainer(); header.AddThemeConstantOverride("separation", 12); _modalContent.AddChild(header);
-        var headerLeft = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; headerLeft.AddThemeConstantOverride("separation", 1); header.AddChild(headerLeft);
-        Ui.Label(headerLeft, _mission is not null ? $"MISSION DEPLOYMENT · {_mission.KindText.ToUpperInvariant()}" : "SIMULATED DEPLOYMENT", 11, Ui.Muted);
-        _forceTitle = Ui.Label(headerLeft, _mission?.Name ?? OpponentName(Opponent), 22, Ui.Gold);
+        _forceTitle = Ui.Label(header, _mission?.Name ?? OpponentName(Opponent), 22, Ui.Gold);
+        _forceTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill; _forceTitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _forceTitle.ClipText = true; _forceTitle.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        var headerRight = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; headerRight.AddThemeConstantOverride("separation", 1); header.AddChild(headerRight);
+        var headerRight = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; headerRight.AddThemeConstantOverride("separation", 1); header.AddChild(headerRight);
         _forceCount = Ui.Label(headerRight, "", 14, Ui.Gold); _forceCount.HorizontalAlignment = HorizontalAlignment.Right;
-        _forceHint = Ui.Label(headerRight, "Starts paused", 11, Ui.Muted); _forceHint.HorizontalAlignment = HorizontalAlignment.Right;
+        _forceHint = Ui.Label(headerRight, "Enter a seed from −2147483648 to 2147483647", 11, new Color("e7a185"));
+        _forceHint.HorizontalAlignment = HorizontalAlignment.Right; _forceHint.Visible = false;
 
         // Structured info strip: mission/simulation briefing beside battlefield settings.
         var infoStrip = new HBoxContainer(); infoStrip.AddThemeConstantOverride("separation", 10); _modalContent.AddChild(infoStrip);
@@ -641,9 +641,7 @@ public partial class CombatScreen : Control
             card.AddThemeStyleboxOverride("panel", InfoCardNormal); infoStrip.AddChild(card); _infoCards.Add(card); return card;
         }
         var briefingBody = new VBoxContainer(); briefingBody.AddThemeConstantOverride("separation", 3); InfoCard(1.06f).AddChild(briefingBody);
-        var briefingTop = new HBoxContainer(); briefingBody.AddChild(briefingTop);
-        Ui.Label(briefingTop, _mission is not null ? "BRIEFING" : "SIMULATION", 11, Ui.Muted).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        Ui.Label(briefingTop, _mission is not null ? StarChart.Instance[_mission.SystemId].Name : "Campaign preserved", 11,
+        Ui.Label(briefingBody, _mission is not null ? StarChart.Instance[_mission.SystemId].Name : "Campaign preserved", 11,
             _mission is not null ? Ui.Gold : new Color("8fc77e"));
         if (_mission is not null)
         {
@@ -668,10 +666,7 @@ public partial class CombatScreen : Control
         }
 
         var fieldBody = new VBoxContainer(); fieldBody.AddThemeConstantOverride("separation", 4); InfoCard(1f).AddChild(fieldBody);
-        var fieldTop = new HBoxContainer(); fieldTop.AddThemeConstantOverride("separation", 8); fieldBody.AddChild(fieldTop);
-        Ui.Label(fieldTop, "BATTLEFIELD", 11, Ui.Muted);
-        _biomeClimate = Ui.Label(fieldTop, "", 11, Ui.Gold);
-        _biomeClimate.SizeFlagsHorizontal = SizeFlags.ExpandFill; _biomeClimate.HorizontalAlignment = HorizontalAlignment.Right;
+        _biomeClimate = Ui.Label(fieldBody, "", 11, Ui.Gold);
         _biomeClimate.ClipText = true; _biomeClimate.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _biomeClimate.MouseFilter = MouseFilterEnum.Pass;
         var biomeRow = new HBoxContainer(); biomeRow.AddThemeConstantOverride("separation", 8); fieldBody.AddChild(biomeRow);
@@ -700,11 +695,6 @@ public partial class CombatScreen : Control
         seedRow.Visible = Leading;
 
         // Force selection: 2x2 grid of BattleMech + MechWarrior cards, sized to fit without scrolling.
-        var lanceRow = new HBoxContainer(); _modalContent.AddChild(lanceRow);
-        Ui.Label(lanceRow, Coop ? $"{ForceRoster.LanceName(Slot).ToUpperInvariant()} · SELECT 1–4 BATTLEMECHS" : "LANCE · SELECT 1–4 BATTLEMECHS", 11, Ui.Muted)
-            .SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        Ui.Label(lanceRow, "Click a card to toggle", 11, Ui.Muted);
-
         _forceGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         _forceGrid.AddThemeConstantOverride("h_separation", 10); _forceGrid.AddThemeConstantOverride("v_separation", 10);
         _modalContent.AddChild(_forceGrid);
@@ -866,24 +856,27 @@ public partial class CombatScreen : Control
         var tonnage = _forceIds.Where((_, i) => ForceChoices[i].ButtonPressed).Sum(id => _roster.Mechs.Single(item => item.Id == id).Spec.Tonnage);
         _forceCount.Text = tonnage > 0 ? $"{count} / 4 selected · {tonnage}t" : $"{count} / 4 selected";
         if (Coop && !Leading) LaunchButton.Text = ForceReady ? "Not Ready" : "Ready";
+        var climateWasVisible = _biomeClimate.Visible;
         if (SelectedBiome is { } chosen)
         {
             var spec = Biomes.Spec(chosen);
+            _biomeClimate.Visible = true;
             _biomeClimate.Text = spec.ClimateText;
             _biomeDesc.Text = spec.Description;
-            _biomeClimate.TooltipText = _biomeDesc.TooltipText = BiomePicker.TooltipText = $"{spec.Name}: {spec.ClimateText}\n{spec.Description}";
+            _biomeClimate.TooltipText = _biomeDesc.TooltipText = $"{spec.Name}: {spec.ClimateText}\n{spec.Description}";
         }
         else
         {
-            var allClimates = string.Join("\n", Biomes.All.Select(biome => $"{biome.Name}: {biome.ClimateText} — {biome.Description}"));
-            _biomeClimate.Text = "Random · hover for climates";
+            _biomeClimate.Visible = false;
+            _biomeClimate.Text = "";
             _biomeDesc.Text = "A random biome is chosen at launch.";
-            _biomeClimate.TooltipText = _biomeDesc.TooltipText = allClimates;
-            BiomePicker.TooltipText = $"Choose a biome, or Random to roll one at launch.\n\n{allClimates}";
+            _biomeClimate.TooltipText = _biomeDesc.TooltipText = "";
         }
         var validSeed = int.TryParse(TerrainSeedInput.Text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _);
-        _forceHint.Text = validSeed ? "Starts paused" : "Enter a seed from −2147483648 to 2147483647";
-        _forceHint.AddThemeColorOverride("font_color", validSeed ? Ui.Muted : new Color("e7a185"));
+        var hintWasVisible = _forceHint.Visible;
+        _forceHint.Visible = !validSeed;
+        if (Modal == CombatModal.ForceSelection && (climateWasVisible != _biomeClimate.Visible || hintWasVisible != _forceHint.Visible))
+            PlaceModal();
         LaunchButton.Disabled = !ForceReady && (count is < 1 or > 4 || !validSeed) || Coop && Leading && !_othersReady;
         LaunchButton.TooltipText = Coop && Leading && !_othersReady ? "Every other player must be ready." : "";
         for (var i = 0; i < ForceChoices.Count; i++)

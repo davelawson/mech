@@ -38,6 +38,11 @@ public partial class SmokeTests
             tactical.ChooseBiome(Biome.Valley);
             tactical.TerrainSeedInput.Text = "183";
             tactical.TerrainSeedInput.EmitSignal(LineEdit.SignalName.TextChanged, "183");
+            string[] VisibleModalText() => tactical.ModalPanel.FindChildren("*", "Label", true, false).OfType<Label>()
+                .Where(label => label.IsVisibleInTree()).Select(label => label.Text).ToArray();
+            string[] removed = ["MISSION DEPLOYMENT", "SIMULATED DEPLOYMENT", "Starts paused", "BRIEFING", "SIMULATION", "BATTLEFIELD", "SELECT 1–4 BATTLEMECHS", "Click a card to toggle"];
+            Check(!VisibleModalText().Any(text => removed.Any(label => text.Contains(label))),
+                "simulated deployment panel omits removed headers and hints");
             foreach (var size in new[] { new Vector2I(1440, 900), new Vector2I(900, 500) })
             {
                 window.Size = size; tactical.Size = size;
@@ -59,6 +64,8 @@ public partial class SmokeTests
                 with { Name = "Border watch at Oliver", Employer = Party.Of(Faction.Marik), Opponent = Party.Of(Faction.Liao), SystemId = StarChart.Instance.StartingSystemId };
             tactical.OpenMission(roster, offer, roster.Mechs[0].Id, null);
             tactical.ForceChoices[1].ButtonPressed = true;
+            Check(!VisibleModalText().Any(text => removed.Any(label => text.Contains(label))),
+                "mission deployment panel omits removed headers and hints");
             foreach (var size in new[] { new Vector2I(1440, 900), new Vector2I(900, 500) })
             {
                 window.Size = size; tactical.Size = size;
