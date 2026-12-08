@@ -2,7 +2,7 @@
   "default_words": 2000,
   "file_limits": {
     "AI.md": 500,
-    "IDEAS.md": 300,
+    "IDEAS.md": 4000,
     "docs/README.md": 900,
     "README.md": 4000,
     "CONTEXT.md": 3000,
@@ -11,7 +11,8 @@
   "reasons": {
     "README.md": "Developer setup, controls, export and release commands.",
     "CONTEXT.md": "Single domain glossary; consult individual terms rather than loading it wholesale.",
-    "docs/testing/groups.md": "One file-to-test-group lookup table; rows must stay searchable together."
+    "docs/testing/groups.md": "One file-to-test-group lookup table; rows must stay searchable together.",
+    "IDEAS.md": "Single backlog of ideas and known issues, kept in one file so it can be browsed together; read only the relevant section."
   },
   "compatibility_indexes": [
     "docs/design.md",
