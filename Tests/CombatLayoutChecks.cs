@@ -83,8 +83,8 @@ public partial class SmokeTests
             Check(CombatRules.DetectionRadius(friendly, enemy) == 1500 && friendly.Weapons.Where(weapon => weapon.Enabled).All(weapon => weapon.MaximumRange < 1440),
                 "contact layout fixture detects a target before any weapon can reach it");
 
-            Vector2 PositionAt(float distance) => Enumerable.Range(0, 32)
-                .Select(index => friendly.Position + Vector2.FromAngle(index * Mathf.Tau / 32) * distance)
+            Vector2 PositionAt(float distance) => Enumerable.Range(0, 96)
+                .Select(index => friendly.Position + Vector2.FromAngle(index * Mathf.Tau / 96) * distance)
                 .First(point => CombatRules.Clamp(point) == point && sim.Terrain.Passable(point)
                     && sim.Terrain.ClearSight(friendly.Position, point));
             async Task ContactAt(float distance)

@@ -493,35 +493,105 @@ public static class BattlefieldTerrainView
         }
     }
 
-    /// <summary>Paved roads in towns and on most worlds, dirt tracks on farmland, sand tracks in the desert, graded regolith on the moon.</summary>
-    private static Color RoadColor(Biome? biome) => biome switch
+    /// <summary>Asphalt with a fine grain, and on roads yellow paint: a dashed centreline and a solid line near each edge. UV.x is metres
+    /// across the road from its centreline, UV.y metres along it, and UV2.x the road's <see cref="BattlefieldTerrain.MarkingClearance"/>:
+    /// paint shows only where that is positive, so lines stop at the paving of another road or a street.</summary>
+    private const string AsphaltShader = """
+        shader_type spatial;
+        render_mode cull_disabled;
+        uniform vec3 asphalt : source_color = vec3(0.2);
+        uniform vec3 paint : source_color = vec3(0.88, 0.69, 0.16);
+        uniform bool marked = true;
+        uniform float edge_line = 9.4;
+        uniform float line_width = 0.5;
+        uniform float dash = 8.0;
+        uniform float gap = 8.0;
+        varying vec3 world_position;
+        // Cells repeat every 289, keeping sin's argument small enough for a GPU's precision across the whole battlefield.
+        float hash(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p)
+        {
+            vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+        }
+        // Coverage of a band of this width around distance zero, antialiased over a pixel.
+        float band(float distance, float width)
+        {
+            float aa = max(fwidth(distance), 1e-4);
+            return 1.0 - smoothstep(width * 0.5 - aa, width * 0.5 + aa, distance);
+        }
+        void vertex() { world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+        void fragment()
+        {
+            vec2 p = world_position.xz;
+            // The finest grain fades out where a pixel spans more than it, so distant asphalt does not shimmer.
+            float fine = 1.0 - clamp(length(fwidth(p)) * 1.5, 0.0, 1.0);
+            float grain = mix(0.5, noise(p * 2.7), fine) * 0.45 + noise(p / 2.5) * 0.3 + noise(p / 45.0) * 0.25;
+            vec3 color = asphalt * (0.8 + 0.4 * grain);
+            float line = 0.0;
+            if (marked)
+            {
+                float across = UV.x; float along = UV.y;
+                float phase = mod(along, dash + gap);
+                float on = band(abs(phase - dash * 0.5), dash);
+                line = max(band(abs(abs(across) - edge_line), line_width), band(abs(across), line_width) * on);
+                float clearance = UV2.x; float aa = max(fwidth(clearance), 1e-3);
+                line *= smoothstep(-aa, aa, clearance);
+            }
+            ALBEDO = mix(color, paint * (0.85 + 0.2 * grain), line);
+            ROUGHNESS = mix(0.93, 0.7, line);
+        }
+        """;
+    /// <summary>Road markings, in metres: the edge lines' middles 3% of the road's width in from each edge, the lines' width, and the
+    /// centreline's dashes and gaps.</summary>
+    internal const float EdgeLineInset = BattlefieldTerrain.RoadWidth * .03f, LineWidth = .5f, DashLength = 8, DashGap = 8;
+    /// <summary>How far a road sinks below the paving it ends on at a junction, and how far back from its end, so the road or street it
+    /// meets is drawn over it and no ground shows between them. The sink fades out over half as far again.</summary>
+    internal const float JunctionSink = .5f, JunctionReach = BattlefieldTerrain.RoadWidth;
+    private static ShaderMaterial Paving(bool marked)
     {
-        Biome.Valley or Biome.Grassland or Biome.Tropical => new("7a6248"),
-        Biome.Desert => new("a88a5e"),
-        Biome.Lunar => new("8f8c86"),
-        _ => new("4c4b4a"),
-    };
-    private static StandardMaterial3D Paving(Biome? biome) =>
-        new() { AlbedoColor = RoadColor(biome), Roughness = .95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        var material = new ShaderMaterial { Shader = new Shader { Code = AsphaltShader } };
+        material.SetShaderParameter("marked", marked);
+        material.SetShaderParameter("edge_line", BattlefieldTerrain.RoadWidth / 2 - EdgeLineInset);
+        material.SetShaderParameter("line_width", LineWidth);
+        material.SetShaderParameter("dash", DashLength);
+        material.SetShaderParameter("gap", DashGap);
+        return material;
+    }
 
     /// <summary>Clearance between a road or street and the ground beneath, so depth imprecision never draws the ground over it.</summary>
     private const float PavingLift = 1;
 
-    /// <summary>Each road as a ribbon draped over its bed, leaving its bridges to their decks. Vertices every 10 m along and across
-    /// stand clear of the highest ground around them, so the ground's triangles never rise through the ribbon between them.</summary>
+    /// <summary>Each road as a ribbon draped over its bed, leaving its bridges to their decks. Vertices every 5 m along, at the edges,
+    /// the edge lines, the quarter lines and the middle, stand clear of the highest ground around them, so the ground's triangles never
+    /// rise through the ribbon between them. A road sinks under the paving it ends on (<see cref="JunctionSink"/>).</summary>
     private static MeshInstance3D Roads(BattlefieldTerrain terrain)
     {
         var tool = new SurfaceTool(); tool.Begin(Mesh.PrimitiveType.Triangles);
-        var half = BattlefieldTerrain.RoadWidth / 2;
-        float[] sides = [-half, -half / 2, 0, half / 2, half];
+        var half = BattlefieldTerrain.RoadWidth / 2; var line = half - EdgeLineInset;
+        float[] sides = [-half, -line, -half / 2, 0, half / 2, line, half];
         float Clear(Vector2 at) => new[] { Vector2.Zero, new(7, 0), new(-7, 0), new(0, 7), new(0, -7) }.Max(offset => terrain.HeightAt(at + offset)) + PavingLift;
-        foreach (var road in terrain.Roads)
+        for (var r = 0; r < terrain.Roads.Count; r++)
         {
-            var course = road.Course;
-            Vector3[] Row(int i)
+            // Midpoints between the 10 m samples: the markings' clearance is drawn finely enough to break lines at a junction's mouth.
+            var samples = terrain.Roads[r].Course;
+            var course = samples.SelectMany((point, i) => i == 0 ? [point] : new[] { (samples[i - 1] + point) / 2, point }).ToList();
+            if (course.Count < 2) continue;
+            var along = new float[course.Count];
+            for (var i = 1; i < course.Count; i++) along[i] = along[i - 1] + course[i - 1].DistanceTo(course[i]);
+            var (joinsStart, joinsEnd) = terrain.RoadJoins[r];
+            float Sink(int i)
+            {
+                var fromJunction = Math.Min(joinsStart ? along[i] : float.PositiveInfinity, joinsEnd ? along[^1] - along[i] : float.PositiveInfinity);
+                return JunctionSink * Math.Clamp((JunctionReach * 1.5f - fromJunction) / (JunctionReach * .5f), 0, 1);
+            }
+            (Vector3 Point, Vector2 Uv, float Clearance)[] Row(int i)
             {
                 var tangent = (course[Math.Min(i + 1, course.Count - 1)] - course[Math.Max(i - 1, 0)]).Normalized();
-                return sides.Select(side => course[i] + tangent.Orthogonal() * side).Select(at => new Vector3(at.X, Clear(at), at.Y)).ToArray();
+                var sink = Sink(i);
+                return sides.Select(side => (side, at: course[i] + tangent.Orthogonal() * side))
+                    .Select(entry => (new Vector3(entry.at.X, Clear(entry.at) - sink, entry.at.Y), new Vector2(entry.side, along[i]), terrain.MarkingClearance(r, entry.at)))
+                    .ToArray();
             }
             var previous = Row(0);
             for (var i = 0; i < course.Count - 1; i++)
@@ -530,11 +600,13 @@ public static class BattlefieldTerrainView
                 if (!terrain.OnDeck(course[i]) && !terrain.OnDeck(course[i + 1]))
                     for (var j = 0; j < sides.Length - 1; j++)
                         foreach (var corner in new[] { previous[j], previous[j + 1], next[j], previous[j + 1], next[j + 1], next[j] })
-                        { tool.SetNormal(Vector3.Up); tool.AddVertex(corner); }
+                        {
+                            tool.SetNormal(Vector3.Up); tool.SetUV(corner.Uv); tool.SetUV2(new Vector2(corner.Clearance, 0)); tool.AddVertex(corner.Point);
+                        }
                 previous = next;
             }
         }
-        return new MeshInstance3D { Name = "Roads", Mesh = tool.Commit(), MaterialOverride = Paving(terrain.Biome), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return new MeshInstance3D { Name = "Roads", Mesh = tool.Commit(), MaterialOverride = Paving(marked: true), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     /// <summary>Settlement streets: the paved pad, cut away where a river runs through it.</summary>
@@ -553,7 +625,7 @@ public static class BattlefieldTerrainView
                 foreach (var i in new[] { 0, 1, 2, 1, 3, 2 }) { tool.SetNormal(Vector3.Up); tool.AddVertex(points[i]); }
             }
         }
-        return new MeshInstance3D { Name = "Streets", Mesh = tool.Commit(), MaterialOverride = Paving(terrain.Biome), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return new MeshInstance3D { Name = "Streets", Mesh = tool.Commit(), MaterialOverride = Paving(marked: false), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     /// <summary>A deck with low rails on piers; piers over lava are dark basalt.</summary>

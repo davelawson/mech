@@ -161,6 +161,74 @@ public sealed partial class BattlefieldTerrain
         }
     }
 
+    /// <summary>The farthest a road's markings look for paving around them: beyond this, a point counts as clear of it.</summary>
+    private const float MarkingReach = 50;
+    private (bool Start, bool End)[]? _joins;
+    /// <summary>Whether each road's start and end meet another road's paving or a settlement's street: junctions, where the road is
+    /// drawn beneath the paving it meets.</summary>
+    public IReadOnlyList<(bool Start, bool End)> RoadJoins => _joins ??= Roads.Select((road, index) =>
+    {
+        bool Joins(Vector2 point) => Streets.Any(street => street.Within(point, StreetWidth / 2 + 1))
+            || Roads.Where((_, other) => other != index).Any(other => other.Course.Zip(other.Course.Skip(1))
+                .Any(segment => Closest(point, segment.First, segment.Second).DistanceTo(point) <= RoadWidth / 2 + 1));
+        return road.Course.Count < 2 ? (false, false) : (Joins(road.Course[0]), Joins(road.Course[^1]));
+    }).ToArray();
+
+    /// <summary>Where a road's end joins onto another road: the nearest point on that road's centreline, and the direction across it
+    /// toward the joining road. Null where the end does not lie on that road's paving.</summary>
+    private readonly Dictionary<(int Road, int Onto, bool End), (Vector2 At, Vector2 Across)?> _joinsOnto = [];
+    private (Vector2 At, Vector2 Across)? JoinOnto(int road, int onto, bool end)
+    {
+        if (_joinsOnto.TryGetValue((road, onto, end), out var found)) return found;
+        var course = Roads[road].Course; var target = Roads[onto].Course;
+        var (tip, inward) = end ? (course[^1], course[^2] - course[^1]) : (course[0], course[1] - course[0]);
+        (Vector2 At, Vector2 Across)? cut = null; var nearest = RoadWidth / 2 + 1;
+        for (var k = 0; k < target.Count - 1; k++)
+            if (Closest(tip, target[k], target[k + 1]) is var at && at.DistanceTo(tip) <= nearest)
+            {
+                var across = (target[k + 1] - target[k]).Normalized().Orthogonal();
+                nearest = at.DistanceTo(tip); cut = (at, across.Dot(inward) < 0 ? -across : across);
+            }
+        return _joinsOnto[(road, onto, end)] = cut;
+    }
+
+    /// <summary>How far a point lies outside every other road's paving and every settlement's streets, negative within them, up to
+    /// <see cref="MarkingReach"/>: a road's markings show only where this is positive. Another road's paving stops a metre short of an
+    /// end where it joins: where it joins this road, a metre short of this road's centreline, at whatever angle it meets it, so a road
+    /// running past a junction keeps its far edge line and centreline.</summary>
+    public float MarkingClearance(int road, Vector2 point)
+    {
+        var clearance = MarkingReach;
+        foreach (var street in Streets)
+        {
+            var local = street.Local(point);
+            clearance = Math.Min(clearance, Math.Max(Math.Abs(local.X) - street.Half.X, Math.Abs(local.Y) - street.Half.Y) - StreetWidth / 2);
+        }
+        for (var other = 0; other < Roads.Count; other++)
+        {
+            if (other == road) continue;
+            var course = Roads[other].Course; var (start, end) = RoadJoins[other];
+            if (course.Count < 2) continue;
+            var outside = MarkingReach;
+            for (var k = 0; k < course.Count - 1; k++)
+            {
+                var (from, to) = (course[k], course[k + 1]);
+                if (point.DistanceSquaredTo((from + to) / 2) > MathF.Pow(from.DistanceTo(to) / 2 + RoadWidth / 2 + outside, 2)) continue;
+                outside = Math.Min(outside, Closest(point, from, to).DistanceTo(point) - RoadWidth / 2);
+            }
+            if (outside >= clearance) continue;
+            // The paving ends square across each end, a metre short of an end where the road joins; one joining this road ends along it.
+            var (head, tail) = ((course[1] - course[0]).Normalized(), (course[^1] - course[^2]).Normalized());
+            float Beyond((Vector2 At, Vector2 Across)? onto, Vector2 tip, Vector2 outward, bool joins) =>
+                onto is { } cut ? 1 - (point - cut.At).Dot(cut.Across) : (point - tip + outward * (joins ? 1 : 0)).Dot(outward);
+            outside = Math.Max(outside, Math.Max(
+                Beyond(start ? JoinOnto(other, road, false) : null, course[0], -head, start),
+                Beyond(end ? JoinOnto(other, road, true) : null, course[^1], tail, end)));
+            clearance = Math.Min(clearance, outside);
+        }
+        return clearance;
+    }
+
     private static Vector2 Closest(Vector2 point, Vector2 from, Vector2 to)
     {
         var line = to - from; var t = line.LengthSquared() < 1e-6f ? 0 : Math.Clamp((point - from).Dot(line) / line.LengthSquared(), 0, 1);
@@ -223,23 +291,66 @@ public sealed partial class BattlefieldTerrain
             // Each new bridge costs as much as a kilometre of road, so a road takes any shorter detour around the liquid instead.
             return Wet(to) && !Wet(from) ? cost + BridgeDetour : cost;
         }
-        List<Vector2>? Route(int start, Func<int, bool> goal, Vector2? target)
+        // Where a route reaches an existing road it ends on that road's centreline; where it reaches a settlement, on the middle of its
+        // outer street. The road (or -1) and pad (or -1) each end lands on tell a short hop off and back onto the same one.
+        (Vector2 Point, int Road, int Pad) Anchor(int index)
+        {
+            var point = Point(index);
+            for (var p = 0; p < pads.Count; p++)
+            {
+                if (!Ring(index, pads[p])) continue;
+                var local = pads[p].Local(point); var half = pads[p].Half;
+                var clamped = new Vector2(Math.Clamp(local.X, -half.X, half.X), Math.Clamp(local.Y, -half.Y, half.Y));
+                // Inside the street's middle, the end moves out to the nearer side.
+                if (clamped == local)
+                    clamped = half.X - Math.Abs(local.X) < half.Y - Math.Abs(local.Y) ? new(Math.Sign(local.X) * half.X, local.Y) : new(local.X, Math.Sign(local.Y) * half.Y);
+                return (pads[p].World(clamped), -1, p);
+            }
+            var best = (Point: point, Road: -1, Pad: -1); var nearest = float.PositiveInfinity;
+            for (var r = 0; r < roads.Count; r++)
+                foreach (var (from, to) in roads[r].Course.Zip(roads[r].Course.Skip(1)))
+                    if (Closest(point, from, to) is var on && on.DistanceTo(point) < nearest) { nearest = on.DistanceTo(point); best = (on, r, -1); }
+            return nearest <= RoadWidth / 2 + CellSize * 1.5f ? best : (point, -1, -1);
+        }
+        // The route's stretches over open ground, each from the road or street it leaves to the one it meets, so no road runs along another.
+        List<List<Vector2>>? Route(int start, Func<int, bool> goal, Vector2? target)
         {
             var route = Search(start, goal, target, Step);
             if (route is null) return null;
-            // Every other grid node, corners cut four times: the grid's stair-steps become curves.
-            var raw = route.Select(Point).ToList();
-            var smooth = Resample(Smooth(route.Where((_, i) => i % 2 == 0 || i == route.Count - 1).Select(Point).ToList(), 4), 10);
-            // A cut corner that clips liquid the route itself kept clear of returns to the route, rather than needing a bridge.
-            var crossings = route.Where(Wet).Select(Point).ToArray();
-            for (var s = 0; s < smooth.Count; s++)
-                if (Wet(Node(smooth[s])) && !crossings.Any(point => point.DistanceTo(smooth[s]) <= CellSize * 1.5f))
-                    smooth[s] = raw.Zip(raw.Skip(1)).Select(segment => Closest(smooth[s], segment.First, segment.Second)).MinBy(point => point.DistanceTo(smooth[s]));
-            return Resample(smooth, 10);
+            bool Covered(int index) => paved[index] || street[index] && !interior[index];
+            var stretches = new List<List<Vector2>>();
+            for (var i = 0; i < route.Count; i++)
+            {
+                if (Covered(route[i])) continue;
+                var first = i;
+                while (i + 1 < route.Count && !Covered(route[i + 1])) i++;
+                var run = route.GetRange(first, i - first + 1);
+                (Vector2 Point, int Road, int Pad)? from = first > 0 ? Anchor(route[first - 1]) : null, to = i + 1 < route.Count ? Anchor(route[i + 1]) : null;
+                // A short hop off a road or street and back onto the same one is left to the road already there.
+                if (from is { } a && to is { } b && run.Count < 5 && (a.Road >= 0 && a.Road == b.Road || a.Pad >= 0 && a.Pad == b.Pad)) continue;
+                // Every other grid node, corners cut four times: the grid's stair-steps become curves.
+                var raw = run.Select(Point).ToList();
+                var kept = run.Where((_, k) => k % 2 == 0 || k == run.Count - 1).Select(Point).ToList();
+                if (from is { } head) { raw.Insert(0, head.Point); kept.Insert(0, head.Point); }
+                if (to is { } tail) { raw.Add(tail.Point); kept.Add(tail.Point); }
+                if (kept.Count < 2) continue;
+                var smooth = Resample(Smooth(kept, 4), 10);
+                // A cut corner that clips liquid the route itself kept clear of returns to the route, rather than needing a bridge.
+                var crossings = run.Where(Wet).Select(Point).ToArray();
+                for (var s = 1; s < smooth.Count - 1; s++)
+                    if (Wet(Node(smooth[s])) && !crossings.Any(point => point.DistanceTo(smooth[s]) <= CellSize * 1.5f))
+                        smooth[s] = raw.Zip(raw.Skip(1)).Select(segment => Closest(smooth[s], segment.First, segment.Second)).MinBy(point => point.DistanceTo(smooth[s]));
+                // Both ends land exactly where they meet a road or street.
+                var course = Resample(smooth, 10);
+                course[0] = kept[0]; course[^1] = kept[^1];
+                stretches.Add(course);
+            }
+            return stretches;
         }
 
-        // Lays a road along its course: bridges where it crosses liquid, a graded bed elsewhere. False when a span is too long.
-        bool Lay(List<Vector2> samples)
+        // Lays a road along its course: bridges where it crosses liquid, a graded bed elsewhere. False when a span is too long;
+        // a check alone only tests that.
+        bool Lay(List<Vector2> samples, bool check = false)
         {
             var n = samples.Count;
             if (n < 3) return false;
@@ -261,6 +372,7 @@ public sealed partial class BattlefieldTerrain
             var sea = spans.Select(span => Enumerable.Range(span.Item1, span.Item2 - span.Item1 + 1).Any(s => Shape(Node(samples[s])) == LiquidShape.Sea)).ToArray();
             for (var i = 0; i < spans.Count; i++)
                 if (samples[spans[i].Item1].DistanceTo(samples[spans[i].Item2]) > (sea[i] ? SeaSpan : RiverSpan)) return false;
+            if (check) return true;
             var inSpan = new int[n]; Array.Fill(inSpan, -1);
             for (var i = 0; i < spans.Count; i++) for (var s = spans[i].Item1 + 1; s < spans[i].Item2; s++) inSpan[s] = i;
             // The bed follows the ground, smoothed, and climbs no steeper than RoadGrade: half cut through rises, half filled over dips.
@@ -287,7 +399,8 @@ public sealed partial class BattlefieldTerrain
             }
             for (var s = 1; s < n; s++) if (inSpan[s] < 0) height[s] = Math.Max(height[s], height[s - 1] - RoadGrade * 10);
             for (var s = n - 2; s >= 0; s--) if (inSpan[s] < 0) height[s] = Math.Max(height[s], height[s + 1] - RoadGrade * 10);
-            // Cut and fill the bed, with banks at RoadBank, leaving pads, liquid and river trenches alone.
+            // Cut and fill the bed, with banks at RoadBank, leaving pads, liquid, river trenches and the roads already there alone.
+            var laid = (bool[])paved.Clone();
             var nearest = new int[count]; Array.Fill(nearest, -1);
             var distance = new float[count]; Array.Fill(distance, float.PositiveInfinity);
             var reach = RoadWidth / 2 + 60;
@@ -303,7 +416,7 @@ public sealed partial class BattlefieldTerrain
             }
             for (var index = 0; index < count; index++)
             {
-                if (nearest[index] < 0 || distance[index] > reach || map.Kinds[index] >= 0 || liquids.Channel[index] || street[index]) continue;
+                if (nearest[index] < 0 || distance[index] > reach || map.Kinds[index] >= 0 || liquids.Channel[index] || street[index] || laid[index]) continue;
                 var bed = height[nearest[index]]; var bank = Math.Max(0, distance[index] - RoadWidth / 2) * RoadBank;
                 relief[index] = Math.Max(Math.Clamp(relief[index], bed - bank, bed + bank), floor[index]);
                 paved[index] = paved[index] || distance[index] <= RoadWidth / 2 + CellSize / 2;
@@ -340,8 +453,10 @@ public sealed partial class BattlefieldTerrain
             var start = Enumerable.Range(0, count).Where(index => Ring(index, pads[a]) && !Wet(index) && !lakeNear[index])
                 .OrderBy(index => Point(index).DistanceSquaredTo(target.Center)).DefaultIfEmpty(-1).First();
             if (start < 0) continue;
-            var course = Route(start, index => Ring(index, target), target.Center);
-            if (course is not null) Lay(course);
+            // A link whose every stretch can be laid is built; one needing too long a bridge is not.
+            var stretches = Route(start, index => Ring(index, target), target.Center);
+            if (stretches is not null && stretches.All(stretch => stretch.Count < 3 || Lay(stretch, check: true)))
+                foreach (var stretch in stretches.Where(stretch => stretch.Count >= 3)) Lay(stretch);
         }
         // Through roads: from a map edge to the nearest road or street.
         var through = 1 + random.Next(2);
@@ -350,8 +465,8 @@ public sealed partial class BattlefieldTerrain
             var t = random.NextSingle() * 4; var side = (int)t; var along = (int)((.1f + (t - side) * .8f) * (GridSize - 1));
             var start = side switch { 0 => Index(along, 0), 1 => Index(GridSize - 1, along), 2 => Index(along, GridSize - 1), _ => Index(0, along) };
             if (Wet(start) || lakeNear[start]) continue;
-            var course = Route(start, index => !Border(index) && (paved[index] || street[index] && !interior[index]), null);
-            if (course is null) continue;
+            // The search stops at the first road or street it reaches, so a through road is one stretch.
+            if (Route(start, index => !Border(index) && (paved[index] || street[index] && !interior[index]), null) is not [var course]) continue;
             // The road runs on to the very edge.
             var edge = Point(start); var outward = Math.Abs(edge.X) >= Math.Abs(edge.Y) ? new Vector2(Math.Sign(edge.X), 0) : new Vector2(0, Math.Sign(edge.Y));
             course.Insert(0, edge + outward * 20);
