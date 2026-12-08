@@ -73,7 +73,7 @@ internal static class NetworkChecks
         var first = Encoded(battle.State());
         replica.Apply(first);
         check(first.Felled!.Length > 0 && !replica.TreeStanding(0) && replica.FelledTrees.SequenceEqual(battle.FelledTrees)
-            && replica.Vegetation(replica.Units[0]) == battle.Vegetation(mech), "a replica takes on the trees the leader's mechs knocked down");
+            && replica.Terrain.VegetationAt(mech.Position, replica.Fallen) == battle.Vegetation(mech), "a replica takes on the trees the leader's mechs knocked down");
         var sent = battle.FelledTrees.Count;
         mech.Position = mech.Destination = mech.Post = trees[^1].Position; battle.Advance(CombatRules.StepSeconds);
         var next = Encoded(battle.State(felledStart: sent));

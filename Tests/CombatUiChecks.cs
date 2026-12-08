@@ -674,7 +674,7 @@ public partial class SmokeTests
             var scene = tactical.Battlefield.FindChildren("Terrain", "Node3D", true, false).OfType<Node3D>().Single();
             // Features are named by kind or style and index.
             int Named(string name) => scene.GetChildren().Count(node => node.Name.ToString().Contains(name));
-            Check(Enum.GetNames<BuildingStyle>().Sum(Named) == view.Terrain.Buildings.Count
+            Check(Named("Building") == view.Terrain.Buildings.Count && Named("Streets") == (view.Terrain.Streets.Count > 0 ? 1 : 0)
                 && (Named("Trees") == 1) == (view.Terrain.Trees.Count > 0)
                 && Named("Rock") == view.Terrain.Patches.Count(patch => patch.Kind == TerrainKind.Rock)
                 && Enum.GetValues<LiquidShape>().All(shape => Named(shape.ToString()) == view.Terrain.Liquids.Count(body => body.Shape == shape))

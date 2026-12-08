@@ -14,29 +14,8 @@ public sealed record TerrainBridge(Vector2 From, Vector2 To, float FromHeight, f
     public float Length => From.DistanceTo(To);
 }
 
-/// <summary>A settlement's levelled pad and street grid: lots on a grid of StreetWidth + BuildingLot, ringed by a street.</summary>
-internal readonly record struct StreetGrid(Vector2 Center, Vector2 Half, float Rotation, float Level)
-{
-    public Vector2 Local(Vector2 point)
-    {
-        var offset = point - Center; var (cos, sin) = (MathF.Cos(Rotation), MathF.Sin(Rotation));
-        return new(offset.X * cos + offset.Y * sin, -offset.X * sin + offset.Y * cos);
-    }
-    public Vector2 World(Vector2 local)
-    {
-        var (cos, sin) = (MathF.Cos(Rotation), MathF.Sin(Rotation));
-        return Center + new Vector2(local.X * cos - local.Y * sin, local.X * sin + local.Y * cos);
-    }
-    /// <summary>Within the pad, out to the middle of its outer street plus this margin.</summary>
-    public bool Within(Vector2 point, float margin)
-    {
-        var local = Local(point);
-        return Math.Abs(local.X) <= Half.X + margin && Math.Abs(local.Y) <= Half.Y + margin;
-    }
-}
-
 /// <summary>Roads, bridges and settlement streets for a battlefield.</summary>
-internal sealed record RoadMap(TerrainRoad[] Roads, TerrainBridge[] Bridges, StreetGrid[] Streets);
+internal sealed record RoadMap(TerrainRoad[] Roads, TerrainBridge[] Bridges, TerrainStreet[] Streets);
 
 /// <summary>Roads join the settlements and leave the map; bridges carry them, and settlement streets, over liquid.
 /// Numbers are recorded in docs/combat-tuning.md.</summary>
@@ -48,6 +27,8 @@ public sealed partial class BattlefieldTerrain
     private const float RoadClearance = 15;
     /// <summary>The steepest grade a road's bed climbs, and its cut and fill banks.</summary>
     private const float RoadGrade = .2f, RoadBank = .5f;
+    /// <summary>Beyond a settlement's streets and the ground under its buildings, a road's cut and fill fades in over this distance.</summary>
+    private const float SettledBlend = 45;
     /// <summary>The longest bridge over a river, and over the sea.</summary>
     private const float RiverSpan = 400, SeaSpan = 1200;
     /// <summary>The longest detour a road takes to avoid building a bridge.</summary>
@@ -67,9 +48,11 @@ public sealed partial class BattlefieldTerrain
     }
     public IReadOnlyList<TerrainRoad> Roads { get; }
     public IReadOnlyList<TerrainBridge> Bridges { get; }
-    /// <summary>Settlements' street grids, for rendering.</summary>
-    internal IReadOnlyList<StreetGrid> Streets { get; }
+    /// <summary>Settlements' streets.</summary>
+    public IReadOnlyList<TerrainStreet> Streets { get; }
     private readonly bool[]? _road;
+    /// <summary>Within 5 m of a street's paving, where no tree grows.</summary>
+    private readonly bool[]? _streetSide;
     private readonly Deck[] _decks = [];
     /// <summary>Grid nodes near a deck, where height and passability must test it.</summary>
     private readonly bool[]? _deckNear;
@@ -84,17 +67,26 @@ public sealed partial class BattlefieldTerrain
         return x is >= 0 and < RoadCells && z is >= 0 and < RoadCells && _road[z * RoadCells + x];
     }
 
-    private static (bool[] Raster, Deck[] Decks, bool[] Near) RoadGrid(RoadMap map)
+    /// <summary>Near a settlement street's paving.</summary>
+    private bool NearStreet(Vector2 point)
     {
-        var raster = new bool[RoadCells * RoadCells];
-        void Mark(Vector2 point, float radius)
+        if (_streetSide is null) return false;
+        int x = (int)MathF.Round((point.X + CombatRules.ArenaHalfSize) / RoadCell), z = (int)MathF.Round((point.Y + CombatRules.ArenaHalfSize) / RoadCell);
+        return x is >= 0 and < RoadCells && z is >= 0 and < RoadCells && _streetSide[z * RoadCells + x];
+    }
+
+    private static (bool[] Raster, bool[] StreetSide, Deck[] Decks, bool[] Near) RoadGrid(RoadMap map)
+    {
+        var raster = new bool[RoadCells * RoadCells]; var side = new bool[RoadCells * RoadCells];
+        void Mark(Vector2 point, float radius) => MarkIn(raster, point, radius);
+        void MarkIn(bool[] grid, Vector2 point, float radius)
         {
             int minX = Math.Max(0, (int)MathF.Floor((point.X - radius + CombatRules.ArenaHalfSize) / RoadCell)),
                 maxX = Math.Min(RoadCells - 1, (int)MathF.Ceiling((point.X + radius + CombatRules.ArenaHalfSize) / RoadCell)),
                 minZ = Math.Max(0, (int)MathF.Floor((point.Y - radius + CombatRules.ArenaHalfSize) / RoadCell)),
                 maxZ = Math.Min(RoadCells - 1, (int)MathF.Ceiling((point.Y + radius + CombatRules.ArenaHalfSize) / RoadCell));
             for (var z = minZ; z <= maxZ; z++) for (var x = minX; x <= maxX; x++)
-                if (new Vector2(x * RoadCell - CombatRules.ArenaHalfSize, z * RoadCell - CombatRules.ArenaHalfSize).DistanceTo(point) <= radius) raster[z * RoadCells + x] = true;
+                if (new Vector2(x * RoadCell - CombatRules.ArenaHalfSize, z * RoadCell - CombatRules.ArenaHalfSize).DistanceTo(point) <= radius) grid[z * RoadCells + x] = true;
         }
         foreach (var road in map.Roads)
             foreach (var point in Resample(road.Course.ToList(), RoadCell)) Mark(point, RoadWidth / 2);
@@ -103,18 +95,18 @@ public sealed partial class BattlefieldTerrain
             for (var along = 0f; along <= deck.Length; along += RoadCell / 2)
                 for (var across = -DeckWidth / 2; across <= DeckWidth / 2; across += RoadCell / 2)
                     Mark(deck.From + deck.Direction * along + deck.Direction.Orthogonal() * across, RoadCell / 2);
-        for (var z = 0; z < RoadCells; z++) for (var x = 0; x < RoadCells; x++)
-        {
-            var point = new Vector2(x * RoadCell - CombatRules.ArenaHalfSize, z * RoadCell - CombatRules.ArenaHalfSize);
-            if (map.Streets.Any(street => street.Within(point, StreetWidth / 2))) raster[z * RoadCells + x] = true;
-        }
+        foreach (var street in map.Streets)
+            foreach (var point in Resample(street.Course.ToList(), RoadCell)) { Mark(point, StreetWidth / 2); MarkIn(side, point, StreetWidth / 2 + 5); }
         var near = new bool[GridSize * GridSize];
         var reach = DeckWidth / 2 + CombatRules.UnitRadius + 1.5f + CellSize * 1.5f;
         for (var index = 0; index < near.Length; index++)
             near[index] = decks.Any(deck => deck.Local(Point(index)) is var (along, across) && along >= -reach && along <= deck.Length + reach && Math.Abs(across) <= reach);
-        return (raster, decks, near);
+        return (raster, side, decks, near);
     }
 
+    /// <summary>Whether every road crosses deep water and lava on a bridge. Rarely a road is laid across the sea without one;
+    /// generation then tries another battlefield.</summary>
+    private bool RoadsBridged() => Roads.All(road => road.Course.All(point => LiquidAt(point) is not { Kind: TerrainKind.DeepWater or TerrainKind.Lava } || OnDeck(point)));
     /// <summary>Whether a bridge deck carries this point above the ground.</summary>
     internal bool OnDeck(Vector2 point) => DeckHeight(point) is { } deck && deck > GroundAt(point) + .01f;
     /// <summary>The deck surface at a point, where a deck spans it.</summary>
@@ -199,11 +191,7 @@ public sealed partial class BattlefieldTerrain
     public float MarkingClearance(int road, Vector2 point)
     {
         var clearance = MarkingReach;
-        foreach (var street in Streets)
-        {
-            var local = street.Local(point);
-            clearance = Math.Min(clearance, Math.Max(Math.Abs(local.X) - street.Half.X, Math.Abs(local.Y) - street.Half.Y) - StreetWidth / 2);
-        }
+        foreach (var street in Streets) clearance = Math.Min(clearance, street.Distance(point) - StreetWidth / 2);
         for (var other = 0; other < Roads.Count; other++)
         {
             if (other == road) continue;
@@ -245,7 +233,7 @@ public sealed partial class BattlefieldTerrain
     /// <summary>Joins the settlements by roads, a minimum spanning tree with one extra link, and leads one or two roads off the map.
     /// Roads climb gently on a cut-and-filled bed, keep off standing water and cross rivers, and in the Archipelago the sea, on bridges;
     /// streets crossing a river get bridges too.</summary>
-    private static RoadPlan GenerateRoads(Random random, float[] relief, IReadOnlyList<StreetGrid> pads, LiquidPlan liquids)
+    private static RoadPlan GenerateRoads(Random random, float[] relief, IReadOnlyList<TerrainStreet> streets, IReadOnlyList<TerrainBuilding> buildings, LiquidPlan liquids)
     {
         var count = relief.Length;
         var map = liquids.Map;
@@ -268,11 +256,35 @@ public sealed partial class BattlefieldTerrain
                     if (x + dx is >= 0 and < GridSize && z + dz is >= 0 and < GridSize)
                         floor[Index(x + dx, z + dz)] = Math.Max(floor[Index(x + dx, z + dz)], map.Surfaces[index] + .5f);
             }
-        // Roads keep out of settlements' lots, meeting their outer streets.
-        var interior = Enumerable.Range(0, count).Select(index => pads.Any(pad => pad.Within(Point(index), -StreetWidth / 4))).ToArray();
-        var street = Enumerable.Range(0, count).Select(index => pads.Any(pad => pad.Within(Point(index), StreetWidth / 2))).ToArray();
+        // Roads keep clear of buildings, leaving the ground they stand on alone, and meet the settlements' streets.
+        // Every node whose height shapes the ground under a building, the corners of the triangles beneath it, keeps its height.
+        var interior = new bool[count]; var footing = new bool[count];
+        foreach (var building in buildings)
+        {
+            var reach = building.Reach + CellSize * 2;
+            var (minX, minZ) = Cell(building.Center - new Vector2(reach, reach)); var (maxX, maxZ) = Cell(building.Center + new Vector2(reach, reach));
+            for (var z = minZ; z <= maxZ; z++) for (var x = minX; x <= maxX; x++)
+            {
+                var distance = building.DistanceTo(Point(Index(x, z)));
+                if (distance <= RoadWidth / 2 + 5) interior[Index(x, z)] = true;
+                if (distance <= CellSize * 1.5f) footing[Index(x, z)] = true;
+            }
+        }
+        var owner = new int[count]; Array.Fill(owner, -1);
+        foreach (var lane in streets)
+            foreach (var point in lane.Course)
+            {
+                var (minX, minZ) = Cell(point - new Vector2(CellSize, CellSize)); var (maxX, maxZ) = Cell(point + new Vector2(CellSize, CellSize));
+                for (var z = minZ; z <= maxZ; z++) for (var x = minX; x <= maxX; x++)
+                    if (Point(Index(x, z)).DistanceTo(point) <= CellSize * .75f) owner[Index(x, z)] = lane.Cluster;
+            }
+        var street = owner.Select(cluster => cluster >= 0).ToArray();
+        var settled = DistanceTo(index => street[index] || footing[index]);
+        var settlements = streets.Select(lane => lane.Cluster).Distinct().ToArray();
+        var centres = settlements.Select(cluster => streets.Where(lane => lane.Cluster == cluster).SelectMany(lane => lane.Course).ToArray())
+            .Select(points => points.Aggregate(Vector2.Zero, (sum, point) => sum + point) / points.Length).ToArray();
         bool Interior(int index) => interior[index];
-        bool Ring(int index, StreetGrid pad) => street[index] && !interior[index] && pad.Within(Point(index), StreetWidth / 2);
+        bool Ring(int index, int settlement) => owner[index] == settlements[settlement] && !interior[index];
         static bool Border(int index) => index % GridSize is 0 or GridSize - 1 || index / GridSize is 0 or GridSize - 1;
         var paved = new bool[count];
         var roads = new List<TerrainRoad>(); var bridges = new List<TerrainBridge>();
@@ -286,27 +298,26 @@ public sealed partial class BattlefieldTerrain
             var edge = CombatRules.ArenaHalfSize - Math.Max(Math.Abs(Point(to).X), Math.Abs(Point(to).Y));
             var cost = length * (1 + 10 * grade + (grade > .3f ? 20 : 0)) * (1 + 2 * Math.Clamp(1 - edge / 300, 0, 1));
             if (paved[to]) return cost * .5f;
+            // A road meets a settlement's streets rather than running along them.
+            if (street[from] && street[to]) cost *= 8;
             if (Shape(to) == LiquidShape.Sea) cost *= 3;
             else if (Wet(to)) cost *= 4;
             // Each new bridge costs as much as a kilometre of road, so a road takes any shorter detour around the liquid instead.
             return Wet(to) && !Wet(from) ? cost + BridgeDetour : cost;
         }
-        // Where a route reaches an existing road it ends on that road's centreline; where it reaches a settlement, on the middle of its
-        // outer street. The road (or -1) and pad (or -1) each end lands on tell a short hop off and back onto the same one.
-        (Vector2 Point, int Road, int Pad) Anchor(int index)
+        // Where a route reaches an existing road it ends on that road's centreline; where it reaches a settlement, on the middle of the
+        // street it meets. The road (or -1) and settlement (or -1) each end lands on tell a short hop off and back onto the same one.
+        (Vector2 Point, int Road, int Settlement) Anchor(int index)
         {
             var point = Point(index);
-            for (var p = 0; p < pads.Count; p++)
+            for (var p = 0; p < settlements.Length; p++)
             {
-                if (!Ring(index, pads[p])) continue;
-                var local = pads[p].Local(point); var half = pads[p].Half;
-                var clamped = new Vector2(Math.Clamp(local.X, -half.X, half.X), Math.Clamp(local.Y, -half.Y, half.Y));
-                // Inside the street's middle, the end moves out to the nearer side.
-                if (clamped == local)
-                    clamped = half.X - Math.Abs(local.X) < half.Y - Math.Abs(local.Y) ? new(Math.Sign(local.X) * half.X, local.Y) : new(local.X, Math.Sign(local.Y) * half.Y);
-                return (pads[p].World(clamped), -1, p);
+                if (!Ring(index, p)) continue;
+                var middle = streets.Where(lane => lane.Cluster == settlements[p]).SelectMany(lane => lane.Course.Zip(lane.Course.Skip(1)))
+                    .Select(segment => Closest(point, segment.First, segment.Second)).MinBy(on => on.DistanceSquaredTo(point));
+                return (middle, -1, p);
             }
-            var best = (Point: point, Road: -1, Pad: -1); var nearest = float.PositiveInfinity;
+            var best = (Point: point, Road: -1, Settlement: -1); var nearest = float.PositiveInfinity;
             for (var r = 0; r < roads.Count; r++)
                 foreach (var (from, to) in roads[r].Course.Zip(roads[r].Course.Skip(1)))
                     if (Closest(point, from, to) is var on && on.DistanceTo(point) < nearest) { nearest = on.DistanceTo(point); best = (on, r, -1); }
@@ -325,9 +336,9 @@ public sealed partial class BattlefieldTerrain
                 var first = i;
                 while (i + 1 < route.Count && !Covered(route[i + 1])) i++;
                 var run = route.GetRange(first, i - first + 1);
-                (Vector2 Point, int Road, int Pad)? from = first > 0 ? Anchor(route[first - 1]) : null, to = i + 1 < route.Count ? Anchor(route[i + 1]) : null;
+                (Vector2 Point, int Road, int Settlement)? from = first > 0 ? Anchor(route[first - 1]) : null, to = i + 1 < route.Count ? Anchor(route[i + 1]) : null;
                 // A short hop off a road or street and back onto the same one is left to the road already there.
-                if (from is { } a && to is { } b && run.Count < 5 && (a.Road >= 0 && a.Road == b.Road || a.Pad >= 0 && a.Pad == b.Pad)) continue;
+                if (from is { } a && to is { } b && run.Count < 5 && (a.Road >= 0 && a.Road == b.Road || a.Settlement >= 0 && a.Settlement == b.Settlement)) continue;
                 // Every other grid node, corners cut four times: the grid's stair-steps become curves.
                 var raw = run.Select(Point).ToList();
                 var kept = run.Where((_, k) => k % 2 == 0 || k == run.Count - 1).Select(Point).ToList();
@@ -399,7 +410,7 @@ public sealed partial class BattlefieldTerrain
             }
             for (var s = 1; s < n; s++) if (inSpan[s] < 0) height[s] = Math.Max(height[s], height[s - 1] - RoadGrade * 10);
             for (var s = n - 2; s >= 0; s--) if (inSpan[s] < 0) height[s] = Math.Max(height[s], height[s + 1] - RoadGrade * 10);
-            // Cut and fill the bed, with banks at RoadBank, leaving pads, liquid, river trenches and the roads already there alone.
+            // Cut and fill the bed, with banks at RoadBank, leaving streets, the ground under buildings, liquid, river trenches and the roads already there alone.
             var laid = (bool[])paved.Clone();
             var nearest = new int[count]; Array.Fill(nearest, -1);
             var distance = new float[count]; Array.Fill(distance, float.PositiveInfinity);
@@ -416,9 +427,11 @@ public sealed partial class BattlefieldTerrain
             }
             for (var index = 0; index < count; index++)
             {
-                if (nearest[index] < 0 || distance[index] > reach || map.Kinds[index] >= 0 || liquids.Channel[index] || street[index] || laid[index]) continue;
+                if (nearest[index] < 0 || distance[index] > reach || map.Kinds[index] >= 0 || liquids.Channel[index] || street[index] || footing[index] || laid[index]) continue;
                 var bed = height[nearest[index]]; var bank = Math.Max(0, distance[index] - RoadWidth / 2) * RoadBank;
-                relief[index] = Math.Max(Math.Clamp(relief[index], bed - bank, bed + bank), floor[index]);
+                // Near a street or a building, whose ground stays as it is, the earthworks fade out rather than leave a step.
+                var graded = Math.Max(Math.Clamp(relief[index], bed - bank, bed + bank), floor[index]);
+                relief[index] = Mathf.Lerp(relief[index], graded, Mathf.SmoothStep(0, 1, Math.Clamp(settled[index] / SettledBlend, 0, 1)));
                 paved[index] = paved[index] || distance[index] <= RoadWidth / 2 + CellSize / 2;
             }
             for (var i = 0; i < spans.Count; i++)
@@ -435,26 +448,25 @@ public sealed partial class BattlefieldTerrain
             return true;
         }
 
-        // The settlements' minimum spanning tree, by distance between pads, and the shortest link left over.
+        // The settlements' minimum spanning tree, by distance between their streets' centres, and the shortest link left over.
         var links = new List<(int A, int B)>();
         var joined = new List<int> { 0 };
-        while (joined.Count < pads.Count)
+        while (joined.Count < settlements.Length)
         {
-            var (a, b) = joined.SelectMany(a => Enumerable.Range(0, pads.Count).Where(b => !joined.Contains(b)).Select(b => (a, b)))
-                .MinBy(link => pads[link.a].Center.DistanceSquaredTo(pads[link.b].Center));
+            var (a, b) = joined.SelectMany(a => Enumerable.Range(0, settlements.Length).Where(b => !joined.Contains(b)).Select(b => (a, b)))
+                .MinBy(link => centres[link.a].DistanceSquaredTo(centres[link.b]));
             links.Add((a, b)); joined.Add(b);
         }
-        var extra = Enumerable.Range(0, pads.Count).SelectMany(a => Enumerable.Range(a + 1, pads.Count - a - 1).Select(b => (a, b)))
+        var extra = Enumerable.Range(0, settlements.Length).SelectMany(a => Enumerable.Range(a + 1, settlements.Length - a - 1).Select(b => (a, b)))
             .Where(link => !links.Contains(link) && !links.Contains((link.b, link.a)))
-            .OrderBy(link => pads[link.a].Center.DistanceSquaredTo(pads[link.b].Center)).Take(1);
+            .OrderBy(link => centres[link.a].DistanceSquaredTo(centres[link.b])).Take(1);
         foreach (var (a, b) in links.Concat(extra))
         {
-            var target = pads[b];
-            var start = Enumerable.Range(0, count).Where(index => Ring(index, pads[a]) && !Wet(index) && !lakeNear[index])
-                .OrderBy(index => Point(index).DistanceSquaredTo(target.Center)).DefaultIfEmpty(-1).First();
+            var start = Enumerable.Range(0, count).Where(index => Ring(index, a) && !Wet(index) && !lakeNear[index])
+                .OrderBy(index => Point(index).DistanceSquaredTo(centres[b])).DefaultIfEmpty(-1).First();
             if (start < 0) continue;
             // A link whose every stretch can be laid is built; one needing too long a bridge is not.
-            var stretches = Route(start, index => Ring(index, target), target.Center);
+            var stretches = Route(start, index => Ring(index, b), centres[b]);
             if (stretches is not null && stretches.All(stretch => stretch.Count < 3 || Lay(stretch, check: true)))
                 foreach (var stretch in stretches.Where(stretch => stretch.Count >= 3)) Lay(stretch);
         }
@@ -472,30 +484,22 @@ public sealed partial class BattlefieldTerrain
             course.Insert(0, edge + outward * 20);
             if (Lay(course)) through--;
         }
-        // Streets crossing a river get bridges at the pad's level.
-        const float pitch = StreetWidth + BuildingLot;
-        foreach (var pad in pads)
-            for (var axis = 0; axis < 2; axis++)
+        // Streets crossing a river get bridges, level with the street at each end.
+        foreach (var lane in streets.Select(lane => lane.Course))
+        {
+            var wet = lane.Select(point => Wet(Node(point))).ToArray();
+            for (var s = 0; s < lane.Count; s++)
             {
-                var (lines, extent) = axis == 0 ? (pad.Half.X, pad.Half.Y) : (pad.Half.Y, pad.Half.X);
-                for (var line = -lines; line <= lines + .1f; line += pitch)
-                {
-                    var lane = new List<Vector2>();
-                    for (var at = -extent - 30; at <= extent + 30; at += 10) lane.Add(pad.World(axis == 0 ? new(line, at) : new(at, line)));
-                    var wet = lane.Select(point => Wet(Node(point))).ToArray();
-                    for (var s = 0; s < lane.Count; s++)
-                    {
-                        if (!wet[s]) continue;
-                        var start = s;
-                        while (s + 1 < lane.Count && wet[s + 1]) s++;
-                        if (start < 1 || s > lane.Count - 2) continue;
-                        var over = map.Kinds[Node(lane[(start + s) / 2])];
-                        bridges.Add(new(lane[start - 1], lane[s + 1], pad.Level, pad.Level, over >= 0 ? (TerrainKind)over : TerrainKind.Water));
-                    }
-                }
+                if (!wet[s]) continue;
+                var start = s;
+                while (s + 1 < lane.Count && wet[s + 1]) s++;
+                if (start < 1 || s > lane.Count - 2) continue;
+                var over = map.Kinds[Node(lane[(start + s) / 2])];
+                bridges.Add(new(lane[start - 1], lane[s + 1], Sample(relief, lane[start - 1]), Sample(relief, lane[s + 1]), over >= 0 ? (TerrainKind)over : TerrainKind.Water));
             }
+        }
         foreach (var bridge in bridges)
             for (var along = 0f; along <= bridge.Length; along += 10) paved[Node(bridge.From.Lerp(bridge.To, along / Math.Max(bridge.Length, 1)))] = true;
-        return new(new([.. roads], [.. bridges], [.. pads]), DistanceTo(index => paved[index] || street[index]));
+        return new(new([.. roads], [.. bridges], [.. streets]), DistanceTo(index => paved[index] || street[index]));
     }
 }

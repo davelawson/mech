@@ -99,11 +99,13 @@ internal static class TerrainChecks
             }
             check(crowded.Count == 0, $"passable ground keeps the mech radius and {BattlefieldTerrain.SteepPadding} m clear of steep footing ({biome}: {string.Join(", ", crowded.Take(3))})");
         }
-        // On the seed-183 valley this gentle ledge lies inside a cliff, out of straight reach of every navigation point. Its heightfield
-        // triangle's slope is measured at the triangle's centre.
-        var valley = standard[Biome.Valley]; var ledge = new Vector2(-867.5f, 2482.5f);
-        check(valley.SlopeAt(new Vector2(-865, 2480)) <= BattlefieldTerrain.MaxSlope && valley.Cliff(ledge) && !valley.Passable(ledge),
-            "a ledge no route reaches counts as cliff");
+        // The seed-183 valley's cliffs enclose gentle ledges out of straight reach of every navigation point: each heightfield triangle's
+        // slope is measured at its centre, and a gentle one that counts as cliff can only be such a ledge.
+        var valley = standard[Biome.Valley]; const float cell = BattlefieldTerrain.CellSize;
+        var ledges = Enumerable.Range(1, BattlefieldTerrain.GridSize - 3).SelectMany(z => Enumerable.Range(1, BattlefieldTerrain.GridSize - 3)
+                .Select(x => new Vector2(x + 1 / 3f, z + 1 / 3f) * cell - Vector2.One * CombatRules.ArenaHalfSize))
+            .Where(centre => valley.SlopeAt(centre) <= BattlefieldTerrain.MaxSlope && valley.Cliff(centre)).Take(3).ToArray();
+        check(ledges.Length > 0 && ledges.All(ledge => !valley.Passable(ledge)), $"a ledge no route reaches counts as cliff: {string.Join(", ", ledges)}");
         // A strip along the arena edge here is passable, but reaches no navigation point in a straight walk: a jump aimed at it lands elsewhere.
         var strip = new Vector2(-957.5f, 2877.5f);
         var sim = Battle(valley); var jumper = sim.Units[0];
@@ -220,18 +222,33 @@ internal static class TerrainChecks
         CheckSliver(valley, check);
         CheckEngagement(valley, new[] { "firestarter", "griffin", "catapult", "awesome" }, check, 184);
     }
-    /// <summary>On the seed-183 valley, a mech standing still right beside steep footing it faces, where a sliver of steep footing once
-    /// wedged mechs, walks on to its goal.</summary>
+    /// <summary>On the seed-183 valley, a mech standing still right beside steep footing it faces, as a sliver of steep footing once
+    /// wedged mechs, walks on to a goal beyond it.</summary>
     private static void CheckSliver(BattlefieldTerrain terrain, Action<bool, string> check)
     {
         var sim = Battle(terrain); var unit = sim.Units[0];
-        unit.Facing = Vector2.Right.Rotated(Mathf.DegToRad(104));
-        // Mechs keep clear of steep footing, so the mech starts at the last ground it may stand on, backing off from the old spot.
-        var spot = new Vector2(-582.725f, 1184.9587f);
-        var start = Enumerable.Range(0, 400).Select(i => spot - unit.Facing * (i * .05f)).First(terrain.Passable);
-        unit.Position = start;
+        // The first cliff, in a fixed scan, with a goal on the same ground 300 m beyond it. Mechs keep clear of steep footing, so the
+        // mech starts at the last ground it may stand on, backing off from the cliff.
+        (Vector2 Start, Vector2 Facing, Vector2 Goal)? Spot()
+        {
+            for (var z = -2400f; z <= 2400; z += 45) for (var x = -2400f; x <= 2400; x += 45)
+            {
+                var cliff = new Vector2(x, z);
+                if (!terrain.Cliff(cliff)) continue;
+                for (var i = 0; i < 8; i++)
+                {
+                    var facing = Vector2.FromAngle(i * Mathf.Tau / 8 + .3f); var goal = cliff + facing * 300;
+                    var back = Enumerable.Range(1, 400).Select(k => cliff - facing * (k * .05f)).Where(terrain.Passable).Take(1).ToArray();
+                    if (back.Length == 0 || !terrain.Passable(goal) || terrain.Component(goal) != terrain.Component(back[0])) continue;
+                    return (back[0], facing, goal);
+                }
+            }
+            return null;
+        }
+        var (start, facing, goal) = Spot() ?? (Vector2.Zero, Vector2.Right, Vector2.Zero);
+        unit.Facing = facing; unit.Position = start;
         var beside = !terrain.Passable(start + unit.Facing * .05f);
-        sim.Move([unit.Id], new Vector2(-655.3015f, 1476.0475f)); sim.Paused = false;
+        sim.Move([unit.Id], goal); sim.Paused = false;
         var clear = true;
         for (var step = 0; step < 200; step++) { sim.Advance(.05); clear &= terrain.Passable(unit.Position); }
         check(beside && clear && unit.Position.DistanceTo(start) > 20,
@@ -326,7 +343,7 @@ internal static class TerrainChecks
         var through = new TerrainRoad([.. Enumerable.Range(0, 121).Select(i => new Vector2(-600 + i * 10, 0))]);
         var joining = new TerrainRoad([.. Enumerable.Range(0, 41).Select(i => new Vector2(0, -400 + i * 10))]);
         var town = new TerrainRoad([.. Enumerable.Range(0, 31).Select(i => new Vector2(300, -300 - i * 10))]);
-        var street = new StreetGrid(new(300, -700), new(100, 100), 0, 0);
+        var street = new TerrainStreet(0, [.. Enumerable.Range(0, 21).Select(i => new Vector2(200 + i * 10, -600))]);
         var terrain = new BattlefieldTerrain(8, [], [], [], null, null, null, new([through, joining, town], [], [street]));
         check(terrain.RoadJoins.SequenceEqual([(false, false), (false, true), (false, true)]),
             $"a road joins where it ends on another road or a street, not where another road ends on it: {string.Join(", ", terrain.RoadJoins)}");
@@ -337,7 +354,7 @@ internal static class TerrainChecks
             "the through road's far edge line and centreline run on past the junction");
         check(terrain.MarkingClearance(1, new(0, -5)) < 0 && terrain.MarkingClearance(1, new(line, -5)) < 0 && terrain.MarkingClearance(1, new(0, -15)) > 0,
             $"the joining road's markings stop at the through road's edge: {terrain.MarkingClearance(1, new(0, -5))} {terrain.MarkingClearance(1, new(line, -5))} {terrain.MarkingClearance(1, new(0, -15))}");
-        check(terrain.MarkingClearance(2, new(300, -590)) < 0 && terrain.MarkingClearance(2, new(300, -560)) > 0,
+        check(terrain.MarkingClearance(2, new(300, -597)) < 0 && terrain.MarkingClearance(2, new(300, -580)) > 0,
             "a road's markings stop at the settlement's streets");
         // A road joining at 45 degrees still leaves the through road's centreline and far edge line whole.
         var slant = new TerrainRoad([.. Enumerable.Range(0, 41).Select(i => new Vector2(-400 + i * 10, -400 + i * 10) * .70710677f + new Vector2(400 * .70710677f, 0))]);
@@ -404,7 +421,7 @@ internal static class TerrainChecks
             .DefaultIfEmpty(float.PositiveInfinity).Min();
         bool Meets(int road, Vector2 point) => Math.Max(Math.Abs(point.X), Math.Abs(point.Y)) > CombatRules.ArenaHalfSize - BattlefieldTerrain.CellSize * 2
             || FromCentreline(road, point) <= 1
-            || terrain.Streets.Any(street => street.Local(point) is var local && Math.Abs(Math.Max(Math.Abs(local.X) - street.Half.X, Math.Abs(local.Y) - street.Half.Y)) <= 1);
+            || terrain.Streets.Any(street => street.Distance(point) <= 1);
         var loose = terrain.Roads.SelectMany((road, index) => new[] { (index, road.Course[0]), (index, road.Course[^1]) }).Where(end => !Meets(end.index, end.Item2)).ToArray();
         check(loose.Length == 0, $"{name} roads end at the map edge, on another road's centreline or a street's middle: {string.Join("; ", loose.Take(4))}");
         // No road runs along another: away from its ends, its centreline crosses another road's paving only for a junction's width,
@@ -507,6 +524,8 @@ internal static class TerrainChecks
             var sea = all[Biome.Archipelago]; var share = (float)sea.LiquidNodes(0).Count() / (BattlefieldTerrain.GridSize * BattlefieldTerrain.GridSize);
             check(sea.Liquids.Count == 1 && share is > .3f and < .5f && Grid().Any(point => sea.LiquidAt(point)?.Kind == TerrainKind.DeepWater)
                 && Grid().Any(point => sea.LiquidAt(point)?.Kind == TerrainKind.Water), $"archipelago islands stand in a sea with shallows and deep water: {share:P0}");
+            check(all.Values.Any(terrain => terrain.Buildings.Any(building => terrain.BuildingFloor(building) - terrain.BuildingFooting(building) > 1)),
+                "buildings stand on the ground as it is, on foundations, rather than on levelled pads");
             foreach (var terrain in all.Values)
             {
                 CheckLiquids(terrain, check);
@@ -514,38 +533,72 @@ internal static class TerrainChecks
                 var clusters = terrain.Buildings.GroupBy(building => building.Cluster).ToArray();
                 check(clusters.Length is >= BattlefieldTerrain.MinClusters and <= BattlefieldTerrain.MaxClusters
                     && terrain.Buildings.Count is >= BattlefieldTerrain.MinBuildings and <= BattlefieldTerrain.MaxBuildings
-                    && terrain.Buildings.All(building => building.Height is >= 15 * CombatRules.BodyScale - .001f and <= 60 * CombatRules.BodyScale + .001f),
+                    && terrain.Buildings.All(building => building.Height is >= 3.5f and <= 14.001f),
                     $"{terrain.Biome} settlements hold 15–50 buildings, 3.5–14 m tall, in one to six clusters: {terrain.Buildings.Count} in {clusters.Length}");
-                var styles = terrain.Buildings.Select(building => building.Style).ToHashSet();
-                check(terrain.Biome switch
-                {
-                    Biome.Arctic => styles.IsSubsetOf([BuildingStyle.Block, BuildingStyle.Tank, BuildingStyle.Mast]),
-                    Biome.Lunar => styles.IsSubsetOf([BuildingStyle.Dome, BuildingStyle.Module]),
-                    Biome.Highlands => styles.IsSubsetOf([BuildingStyle.House, BuildingStyle.Block, BuildingStyle.Mast]),
-                    Biome.Desert => styles.IsSubsetOf([BuildingStyle.Block, BuildingStyle.Tank, BuildingStyle.Dome]),
-                    Biome.Tropical => styles.IsSubsetOf([BuildingStyle.House, BuildingStyle.Barn, BuildingStyle.Block]),
-                    Biome.Grassland => styles.IsSubsetOf([BuildingStyle.House, BuildingStyle.Barn, BuildingStyle.Silo]),
-                    Biome.Archipelago => styles.IsSubsetOf([BuildingStyle.House, BuildingStyle.Block, BuildingStyle.Tank]),
-                    Biome.Volcanic => styles.IsSubsetOf([BuildingStyle.Block, BuildingStyle.Tank, BuildingStyle.Stack]),
-                    Biome.Toxic => styles.IsSubsetOf([BuildingStyle.Dome, BuildingStyle.Module, BuildingStyle.Tank]),
-                    _ => styles.IsSubsetOf([BuildingStyle.House, BuildingStyle.Barn, BuildingStyle.Silo, BuildingStyle.Block]),
-                }, $"{terrain.Biome} buildings use the biome's styles");
+                check(terrain.Buildings.All(building => building.Design.Biomes.Contains(terrain.Biome!.Value)) && terrain.Buildings.Select(building => building.Design).Distinct().Count() >= 4,
+                    $"{terrain.Biome} buildings use the biome's designs, several of them");
                 check(terrain.Buildings.All(building => terrain.Patches.All(patch => patch.Center.DistanceTo(building.Center) > patch.Radius + 30)
-                    && terrain.LiquidAt(building.Center) is null), "terrain features and liquids keep clear of settlements");
-                check(clusters.All(cluster => cluster.Select(building => terrain.HeightAt(building.Center)).Distinct().Count() == 1),
-                    "each settlement stands on a levelled pad");
+                    && building.Footprint().All(point => terrain.LiquidAt(point) is null)), "terrain features and liquids keep clear of settlements");
+                CheckSettlements(terrain, check);
                 // Every building can be approached on foot from the deployment area.
                 var spawn = new Vector2(0, CombatRules.DeploymentDepth);
                 check(terrain.Buildings.All(building => Enumerable.Range(0, 16).Select(index => building.Center
-                        + Vector2.FromAngle(index * Mathf.Tau / 16) * (building.HalfSize.Length() + BattlefieldTerrain.StreetWidth / 2))
+                        + Vector2.FromAngle(index * Mathf.Tau / 16) * (building.HalfSize.Length() + BattlefieldTerrain.StreetClearance / 2))
                     .Any(point => terrain.Passable(point) && terrain.FindPath(spawn, point) is { Count: > 0 } route && route[^1].DistanceTo(point) < .3f)),
                     $"{terrain.Biome} streets leave every building reachable");
             }
         }
     }
+    /// <summary>Settlements stand on the ground as it is, their buildings facing streets that follow the land and stay clear.</summary>
+    private static void CheckSettlements(BattlefieldTerrain terrain, Action<bool, string> check)
+    {
+        var name = $"{terrain.Biome} {terrain.Seed}";
+        var drops = terrain.Buildings.Select(building => terrain.BuildingFloor(building) - terrain.BuildingFooting(building)).ToArray();
+        check(drops.All(drop => drop <= BattlefieldTerrain.MaxFoundation + .01f),
+            $"{name} buildings stand where the ground falls away at most 3 m under each: up to {drops.DefaultIfEmpty().Max():0.0} m");
+        var course = terrain.Streets.SelectMany(street => street.Course).ToArray();
+        check(terrain.Buildings.All(building => course.All(point => building.DistanceTo(point) >= BattlefieldTerrain.StreetClearance / 2 - .5f)),
+            $"{name} buildings keep the streets 30 m clear");
+        check(terrain.Buildings.All(building => terrain.Buildings.Where(other => other != building && other.Center.DistanceTo(building.Center) < other.Reach + building.Reach + 3)
+                .All(other => building.Footprint().All(point => other.DistanceTo(point) >= 2))),
+            $"{name} buildings stand apart, never overlapping");
+        check(terrain.Buildings.All(building => terrain.Streets.Any(street => street.Cluster == building.Cluster
+                && street.Course.Any(point => point.DistanceTo(building.World(new(0, -building.HalfSize.Y))) <= BattlefieldTerrain.StreetClearance / 2 + 12))),
+            $"{name} buildings face a street of their own settlement");
+        // Buildings follow their streets' bends: their facings fall into several groups, not one grid.
+        foreach (var settlement in terrain.Buildings.GroupBy(building => building.Cluster).Where(group => group.Count() >= 10))
+        {
+            var facings = settlement.Select(building => (building.Rotation % (Mathf.Pi / 2) + Mathf.Pi / 2) % (Mathf.Pi / 2)).Order().ToArray();
+            // The most facings more than 10° apart, around the quarter turn from each starting facing in turn.
+            var ways = Enumerable.Range(0, facings.Length).Max(first =>
+            {
+                var picked = new List<float>();
+                foreach (var facing in facings.Skip(first).Concat(facings.Take(first).Select(facing => facing + Mathf.Pi / 2)))
+                    if (picked.Count == 0 || facing - picked[^1] > Mathf.DegToRad(10)) picked.Add(facing);
+                if (picked.Count > 1 && picked[0] + Mathf.Pi / 2 - picked[^1] <= Mathf.DegToRad(10)) picked.RemoveAt(picked.Count - 1);
+                return picked.Count;
+            });
+            check(ways >= 3, $"{name} settlement {settlement.Key} is not laid out on a grid: its buildings face {ways} ways");
+        }
+        // The streets are walkable from end to end, and joined to the drop zones.
+        var spawn = terrain.Component(new Vector2(0, CombatRules.DeploymentDepth));
+        var rivers = terrain.Liquids.Where(body => body.Shape == LiquidShape.River).SelectMany(body => body.Course).ToArray();
+        foreach (var street in terrain.Streets)
+        {
+            var dry = street.Course.Where(point => terrain.LiquidAt(point) is null && !terrain.OnDeck(point)).ToArray();
+            var walkable = dry.Where(terrain.Passable).ToArray();
+            check(walkable.Length == dry.Length && walkable.All(point => terrain.Component(point) == spawn),
+                $"{name} street of settlement {street.Cluster} is walkable end to end: {walkable.Length} of {dry.Length}");
+            // A river's trench, carved after the settlements, may steepen the banks a street runs down to it.
+            var grades = street.Course.Zip(street.Course.Skip(1)).Where(pair => !terrain.OnDeck(pair.First) && !terrain.OnDeck(pair.Second)
+                    && terrain.LiquidAt(pair.First) is null && terrain.LiquidAt(pair.Second) is null && rivers.All(point => point.DistanceTo(pair.First) > 250))
+                .Select(pair => Math.Abs(terrain.HeightAt(pair.Second) - terrain.HeightAt(pair.First)) / pair.First.DistanceTo(pair.Second)).ToArray();
+            check(grades.All(grade => grade <= .25f), $"{name} streets follow the lie of the land: steepest {grades.DefaultIfEmpty().Max():0.00}");
+        }
+    }
     private static void CheckBuildings(Action<bool, string> check)
     {
-        var block = new TerrainBuilding(BuildingStyle.Block, 0, Vector2.Zero, new(30, 15), 0, 40);
+        var block = new TerrainBuilding(BuildingDesign.Box(new(30, 15), 40), 0, Vector2.Zero, 0);
         var solid = new BattlefieldTerrain(1, [], [], [block]);
         const float clearance = CombatRules.UnitRadius + 1.5f;
         check(!solid.Passable(new(30 + clearance - .5f, 0)) && solid.Passable(new(30 + clearance + .5f, 0))
@@ -564,21 +617,63 @@ internal static class TerrainChecks
             && solid.RayDistance(new(-100, 20, 0), Vector3.Right, 200) is { } wall && Math.Abs(wall - 70) < .01f,
             "camera and shot rays stop at roofs and walls");
         var over = new BattlefieldTerrain(4, [], [new(new Vector2(-240, 0), 120, 150), new(new Vector2(240, 0), 120, 150)],
-            [block with { Height = 20 }]);
+            [block with { Design = BuildingDesign.Box(new(30, 15), 20) }]);
         check(over.ClearSight(new(-240, 0), new(240, 0)), "height-aware sight can pass above low buildings");
         var path = solid.FindPath(new(-240, 0), new(240, 0)); var origin = new Vector2(-240, 0);
         check(path.Count > 1, "navigation detours around buildings");
         foreach (var waypoint in path) { check(solid.CanTraverse(origin, waypoint), "detours cannot clip building clearance"); origin = waypoint; }
-        var dome = new BattlefieldTerrain(5, [], [], [new(BuildingStyle.Dome, 0, Vector2.Zero, new(20, 0), 1, 30)]);
+        var dome = new BattlefieldTerrain(5, [], [], [new(BuildingDesign.Cylinder(20, 30), 0, Vector2.Zero, 1)]);
         var diagonalReach = (20 + clearance) / Mathf.Sqrt2;
         check(!dome.Passable(Vector2.One * (diagonalReach - .5f)) && dome.Passable(Vector2.One * (diagonalReach + .5f)) && !dome.ClearSight(new(-240, 10), new(240, 10)),
             "domes use round footprints");
+        // On a hillside a building's floor is the highest ground under it; its walls and roof stand on that.
+        var house = new TerrainBuilding(BuildingDesign.Box(new(10, 6), 8), 0, new(100, 0), 0);
+        var hill = new BattlefieldTerrain(6, [], [new(Vector2.Zero, 300, 60)], [house]);
+        var floor = hill.BuildingFloor(house);
+        check(Math.Abs(floor - hill.GroundAt(new(90, 0))) < .2f && hill.BuildingFooting(house) < floor - 4 && Math.Abs(hill.ObstacleTop(new(100, 0)) - (floor + 8)) < .01f
+            && hill.RayDistance(new(100, 100, 0), Vector3.Down, 200) is { } top && Math.Abs(top - (100 - floor - 8)) < .01f,
+            $"a building on a slope stands on its highest ground: floor {floor:0.0}");
+        // An irregular building blocks only where it stands, not across its bounding box.
+        var hub = BuildingDesigns.All.Single(design => design.Name == "Hub");
+        var star = new BattlefieldTerrain(7, [], [], [new(hub, 0, Vector2.Zero, 0)]);
+        var between = Enumerable.Range(0, 72).Select(i => Vector2.FromAngle(i * Mathf.Tau / 72) * (hub.Reach - 1))
+            .Where(point => Math.Abs(point.X) < hub.HalfSize.X && Math.Abs(point.Y) < hub.HalfSize.Y && star.Passable(point)).ToArray();
+        check(between.Length > 0 && !star.Passable(Vector2.Zero), "an irregular building's solid follows its shape");
+        CheckDesigns(check);
         CheckMovement(solid, check);
+    }
+    /// <summary>The 50 premade buildings: sizes, biomes, and solids that match what is drawn.</summary>
+    private static void CheckDesigns(Action<bool, string> check)
+    {
+        var all = BuildingDesigns.All;
+        check(all.Count == 50 && all.Select(design => design.Name).Distinct().Count() == 50 && all.Select((design, index) => design.Index == index).All(same => same),
+            "there are 50 premade buildings, each named");
+        check(Enum.GetValues<Biome>().All(biome => BuildingDesigns.For(biome).Count >= 8),
+            "every biome builds from at least 8 designs: " + string.Join(", ", Enum.GetValues<Biome>().Select(biome => $"{biome} {BuildingDesigns.For(biome).Count}")));
+        check(all.All(design => design.Height is >= 3.5f and <= 14.001f && Math.Max(design.HalfSize.X, design.HalfSize.Y) * 2 is >= 4 and <= 24.5f)
+            && all.Min(design => Math.Max(design.HalfSize.X, design.HalfSize.Y)) * 2 <= 6 && all.Max(design => Math.Max(design.HalfSize.X, design.HalfSize.Y)) * 2 >= 20,
+            "designs keep the mechs' scale, 3.5–14 m tall and 4–24 m across, from sheds to warehouses");
+        foreach (var design in all)
+        {
+            static IEnumerable<Vector2> Outline(BuildingPart part)
+            {
+                var (x, z) = (part.Size.X / 2, part.Size.Z / 2);
+                var round = part.Shape is PartShape.Cylinder or PartShape.Dome or PartShape.Sphere;
+                var local = round ? Enumerable.Range(0, 8).Select(i => new Vector2(MathF.Cos(i * Mathf.Tau / 8) * x, MathF.Sin(i * Mathf.Tau / 8) * z))
+                    : [new(-x, -z), new(x, -z), new(x, z), new(-x, z)];
+                var (cos, sin) = (MathF.Cos(part.Yaw), MathF.Sin(part.Yaw));
+                return local.Select(point => new Vector2(part.Base.X, part.Base.Z) + new Vector2(point.X * cos - point.Y * sin, point.X * sin + point.Y * cos));
+            }
+            var stray = design.Parts.Where(part => Outline(part).Any(point => !design.Blocks.Any(block => BuildingDesign.Inside(block, point, 1.01f)))
+                || part.Base.Y + part.Size.Y > design.Blocks.Where(block => BuildingDesign.Inside(block, new(part.Base.X, part.Base.Z), .5f))
+                    .Select(block => block.Height).DefaultIfEmpty(0).Max() + .001f).ToArray();
+            check(stray.Length == 0, $"{design.Name}: every part lies within a metre of a block and no higher: {string.Join(", ", stray.Select(part => part.Shape))}");
+        }
     }
     private static void CheckNavigationQueries(BattlefieldTerrain terrain, Action<bool, string> check)
     {
         var from = new Vector2(-360, 1920); var to = new Vector2(360, -1920);
-        Vector2[] expected = [new(-705, 1425), new(-165, -990), new(120, -1410), to];
+        Vector2[] expected = [new(-825, 1035), new(-390, -690), to];
         var retained = terrain.FindPath(from, to);
         check(retained.SequenceEqual(expected), $"seeded path retains its original waypoints and tie ordering: {string.Join(", ", retained)}");
         var rocks = new BattlefieldTerrain(1, [new(TerrainKind.Rock, Vector2.Zero, 60, 120)], []);

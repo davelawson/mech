@@ -7,14 +7,6 @@ public enum TerrainKind { Rock, Vegetation, Water, Ice, Lava, DeepWater }
 /// <summary>A rock, or a hand-built liquid or vegetation patch. A rock's <paramref name="Shape"/> only changes how it is drawn.</summary>
 public sealed record TerrainPatch(TerrainKind Kind, Vector2 Center, float Radius, float Height = 0, RockShape Shape = RockShape.Crag);
 public sealed record TerrainHill(Vector2 Center, float Radius, float Height);
-public enum BuildingStyle { House, Barn, Block, Silo, Tank, Mast, Dome, Module, Stack }
-/// <summary>A solid building. Rectangular footprints are rotated by Rotation radians from the X axis toward Z;
-/// round footprints use HalfSize.X as their radius. Height is above the ground at Center.</summary>
-public sealed record TerrainBuilding(BuildingStyle Style, int Cluster, Vector2 Center, Vector2 HalfSize, float Rotation, float Height)
-{
-    public bool Round => IsRound(Style);
-    public static bool IsRound(BuildingStyle style) => style is BuildingStyle.Silo or BuildingStyle.Tank or BuildingStyle.Mast or BuildingStyle.Dome or BuildingStyle.Stack;
-}
 
 /// <summary>Immutable terrain shared by simulation, navigation, rendering and picking. X/Y are ground X/Z.</summary>
 public sealed partial class BattlefieldTerrain
@@ -27,8 +19,6 @@ public sealed partial class BattlefieldTerrain
     /// <summary>Detection and firing height above the ground: 1.5 model units.</summary>
     public const float EyeHeight = 1.5f * CombatRules.MetresPerModelUnit;
     public const float WaterSpeed = .5f;
-    /// <summary>Clear width between neighbouring buildings of a cluster, and the lot each building stands on.</summary>
-    public const float StreetWidth = 30, BuildingLot = 25;
     public int Seed { get; }
     /// <summary>The generated biome; hand-built test terrain has none and therefore no climate.</summary>
     public Biome? Biome { get; }
@@ -114,13 +104,17 @@ public sealed partial class BattlefieldTerrain
             }
         if (liquids is not null) (_liquidKind, _liquidSurface, _liquidBody, _hazardNear, _deepDepth) = LiquidGrid(liquids, _heights);
         _ice = _liquidKind?.Contains((sbyte)TerrainKind.Ice) == true;
-        if (roads is not null) (_road, _decks, _deckNear) = RoadGrid(roads);
+        if (roads is not null) (_road, _streetSide, _decks, _deckNear) = RoadGrid(roads);
         _steep = SteepTriangles();
         _solids = Patches.Where(patch => patch.Kind == TerrainKind.Rock)
             .Select(rock => new Solid(rock.Center, new(rock.Radius, rock.Radius), 1, 0, true,
                 Math.Min(-15, HeightAt(rock.Center) - 15), HeightAt(rock.Center) + rock.Height))
-            .Concat(Buildings.Select(building => new Solid(building.Center, building.HalfSize, MathF.Cos(building.Rotation),
-                MathF.Sin(building.Rotation), building.Round, Math.Min(-15, HeightAt(building.Center) - 15), HeightAt(building.Center) + building.Height)))
+            .Concat(Buildings.SelectMany(building =>
+            {
+                var (floor, footing) = (BuildingFloor(building), BuildingFooting(building));
+                return building.Blocks.Select(block => new Solid(block.Offset, block.HalfSize, MathF.Cos(block.Yaw), MathF.Sin(block.Yaw), block.Round,
+                    Math.Min(-15, footing - 15), floor + block.Height));
+            }))
             .ToArray();
         _barriers = Patches.Where(patch => patch.Kind is TerrainKind.Lava or TerrainKind.DeepWater).ToArray();
         _solidCells = new int[SolidCells * SolidCells][];
@@ -200,15 +194,14 @@ public sealed partial class BattlefieldTerrain
 
     /// <summary>A circle of ground that generation keeps clear and connected, such as a patrol point.</summary>
     public readonly record struct Clearing(Vector2 Center, float Radius);
-    /// <summary>A settlement generation must build, centred here with this many buildings, such as a Take and Hold's objective. It is
-    /// cluster 0, on its own levelled pad, and the streets around it stay connected to the rest of the battlefield.</summary>
+    /// <summary>A settlement generation must build, its main street running through here, with this many buildings, such as a Take and
+    /// Hold's objective. It is cluster 0, every building inside the control zone around it, and its streets stay connected to the rest
+    /// of the battlefield.</summary>
     public readonly record struct ObjectiveSettlement(Vector2 Center, int Buildings);
-    /// <summary>The radius a settlement of this many buildings covers: half its street grid's diagonal and a margin.</summary>
-    public static float SettlementRadius(int buildings)
-    {
-        var columns = (int)MathF.Ceiling(MathF.Sqrt(buildings)); var rows = (int)MathF.Ceiling(buildings / (float)columns);
-        return (new Vector2(columns, rows) * (StreetWidth + BuildingLot) / 2).Length() + 60;
-    }
+    /// <summary>The floor a building stands on: the highest ground under its footprint.</summary>
+    public float BuildingFloor(TerrainBuilding building) => building.Footprint().Max(GroundAt);
+    /// <summary>The lowest ground under a building's footprint, where its foundation reaches down to.</summary>
+    public float BuildingFooting(TerrainBuilding building) => building.Footprint().Min(GroundAt);
 
     /// <summary>Generates a battlefield whose drop zones lie on <paramref name="dropEdge"/> and the edge opposite. With
     /// <paramref name="objective"/> the central rendezvous gives way to that settlement.</summary>
@@ -250,20 +243,23 @@ public sealed partial class BattlefieldTerrain
             var relief = Relief(biome, random, Place, Between, cones);
             for (var index = 0; index < relief.Length; index++)
                 relief[index] *= Mathf.SmoothStep(0, 1, Math.Clamp(ClearDistance(Point(index)) / 400, 0, 1));
-            var clusters = new List<(Vector2 Center, float Radius)>();
-            var streets = new List<Vector2>();
             // Archipelago settlements stand on dry land above the sea.
             var land = biome == Mech.Biome.Archipelago ? SeaLevel + 5 : float.NegativeInfinity;
-            var pads = new List<StreetGrid>();
-            var buildings = Settlements(biome, random, relief, clusters, Place, Between, objective, streets, land, pads);
-            if (buildings is null) continue;
+            var settlements = Settlements(biome, random, relief, ClearDistance, Place, objective, land);
+            if (settlements is null) continue;
+            var (buildings, clusters) = (settlements.Buildings, settlements.Clusters);
+            // The objective's streets must stay connected to the rest of the battlefield.
+            Vector2[] streets = objective is null ? [] : [.. settlements.Streets.Where(street => street.Cluster == 0).SelectMany(street => street.Course.Where((_, i) => i % 3 == 0))];
             var plan = GenerateLiquids(biome, random, relief, new LiquidSite(ClearDistance, OutOfDropZones, clusters, objective is not null,
                 Place, Between, cones, [.. starts, .. streets]));
             if (plan is null) continue;
-            // Lots a river runs through stay empty.
+            // Buildings a river runs through are gone; their streets cross it on bridges.
             buildings.RemoveAll(plan.Floods);
             if (buildings.Count < MinBuildings) continue;
-            var roads = GenerateRoads(random, relief, pads, plan);
+            // A settlement the river took entirely leaves no streets behind.
+            settlements.Streets.RemoveAll(street => buildings.All(building => building.Cluster != street.Cluster));
+            var roads = GenerateRoads(random, relief, settlements.Streets, buildings, plan);
+            var settled = SettledDistance(buildings, settlements.Streets);
             // Island settlements are joined by bridges first; sand bars join what is still cut off.
             if (biome == Mech.Biome.Archipelago)
             {
@@ -274,10 +270,16 @@ public sealed partial class BattlefieldTerrain
             // settlements, liquid and roads keep the ground they were planned on: roads become passes through the cliffs.
             Escarpments(biome, relief, unchecked(seed * 977 + attempt), point => Mathf.SmoothStep(0, 1, Math.Clamp(Math.Min(
                 Math.Min((ClearDistance(point) - 30) / 90, (roads.Distance(point) - 20) / 60),
-                Math.Min((plan.DryDistance(point) - 30) / 90, clusters.Min(cluster => (point.DistanceTo(cluster.Center) - cluster.Radius) / 90))), 0, 1)));
+                Math.Min((plan.DryDistance(point) - 30) / 90, (settled[Node(point)] - 30) / 90)), 0, 1)));
+            // A building whose ground was reshaped after all, past what a foundation makes up, is gone; the objective keeps all its own.
+            var unsettled = buildings.Where(building => building.Footprint().Select(point => Sample(relief, point)).ToArray() is var ground
+                && ground.Max() - ground.Min() > MaxFoundation + .01f).ToHashSet();
+            if (objective is not null && unsettled.Any(building => building.Cluster == 0)) continue;
+            buildings.RemoveAll(unsettled.Contains);
+            if (buildings.Count < MinBuildings) continue;
             var patches = new List<TerrainPatch>();
             bool Free(Vector2 point, float radius) => patches.All(patch => patch.Center.DistanceTo(point) >= patch.Radius + radius + 30)
-                && clusters.All(cluster => cluster.Center.DistanceTo(point) >= cluster.Radius + radius + 150) && plan.DryDistance(point) >= radius + 30;
+                && settled[Node(point)] >= radius + 60 && plan.DryDistance(point) >= radius + 30;
             // Rocks never stand on roads. Each is one of its biome's formations, sized for that formation.
             {
                 // Lunar boulders gather in fields; other rocks scatter.
@@ -310,7 +312,7 @@ public sealed partial class BattlefieldTerrain
                 && (objective is null || streets.Any(point => terrain.Passable(point) && terrain.Component(point) == component))
                 && patches.Any(patch => patch.Kind == TerrainKind.Rock) && (!Forested(biome) || terrain.Trees.Count > 0)
                 && LakeRules(biome).All(rule => plan.Map.Bodies.Any(body => body.Shape == LiquidShape.Lake && body.Kind == rule.Kind))
-                && roads.Map.Roads.Length > 0) return terrain;
+                && roads.Map.Roads.Length > 0 && terrain.RiversFall() && terrain.LakesHeld() && terrain.RoadsBridged()) return terrain;
         }
         throw new InvalidOperationException("Could not generate a connected battlefield.");
     }
@@ -428,105 +430,6 @@ public sealed partial class BattlefieldTerrain
         });
     }
 
-    /// <summary>Building clusters on levelled pads, the objective settlement first when there is one; null when the clusters do not
-    /// fit. Points on the street around the objective settlement are added to <paramref name="streets"/>.</summary>
-    private static List<TerrainBuilding>? Settlements(Biome biome, Random random, float[] relief, List<(Vector2 Center, float Radius)> placed,
-        Func<float, Vector2> place, Func<float, float, float> between, ObjectiveSettlement? objective, List<Vector2> streets, float land, List<StreetGrid> pads)
-    {
-        var clusterCount = MinClusters + random.Next(MaxClusters - MinClusters + 1);
-        var total = MinBuildings + random.Next(MaxBuildings - MinBuildings + 1);
-        var weights = Enumerable.Range(0, clusterCount).Select(_ => .5f + random.NextSingle()).ToArray();
-        var sizes = weights.Select(weight => Math.Max(1, (int)(total * weight / weights.Sum()))).ToArray();
-        for (var i = 0; sizes.Sum() < total; i = (i + 1) % clusterCount) sizes[i]++;
-        for (var i = 0; sizes.Sum() > total; i = (i + 1) % clusterCount) if (sizes[i] > 1) sizes[i]--;
-        const float pitch = StreetWidth + BuildingLot;
-        var buildings = new List<TerrainBuilding>();
-        var fixedClusters = objective is null ? 0 : 1;
-        for (var cluster = 0; cluster < clusterCount + fixedClusters; cluster++)
-        {
-            var objectiveCluster = cluster < fixedClusters;
-            var count = objectiveCluster ? objective!.Value.Buildings : sizes[cluster - fixedClusters];
-            var columns = (int)MathF.Ceiling(MathF.Sqrt(count)); var rows = (int)MathF.Ceiling(count / (float)columns);
-            var half = new Vector2(columns, rows) * pitch / 2;
-            var radius = half.Length() + 60;
-            Vector2 center = default; var fits = false;
-            if (objectiveCluster) { center = objective!.Value.Center; fits = true; }
-            for (var tries = 0; tries < 200 && !fits; tries++)
-            {
-                center = place(radius + 120);
-                fits = Math.Max(Math.Abs(center.X), Math.Abs(center.Y)) <= CombatRules.ArenaHalfSize - radius - 60
-                    && placed.All(other => other.Center.DistanceTo(center) >= other.Radius + radius + 120) && relief[Node(center)] >= land;
-            }
-            if (!fits) return null;
-            placed.Add((center, radius));
-            var rotation = random.NextSingle() * MathF.PI;
-            var cos = MathF.Cos(rotation); var sin = MathF.Sin(rotation);
-            Vector2 World(Vector2 local) => center + new Vector2(local.X * cos - local.Y * sin, local.X * sin + local.Y * cos);
-            // The objective's outer street, on all four sides of its pad.
-            if (objectiveCluster)
-                streets.AddRange(new[] { new Vector2(-half.X - StreetWidth / 2, 0), new Vector2(half.X + StreetWidth / 2, 0),
-                    new Vector2(0, -half.Y - StreetWidth / 2), new Vector2(0, half.Y + StreetWidth / 2) }.Select(World));
-            // Level the pad to its centre's height, blending back into the surrounding relief.
-            var level = Math.Max(relief[Node(center)], land);
-            pads.Add(new(center, half, rotation, level));
-            for (var index = 0; index < relief.Length; index++)
-            {
-                var offset = Point(index) - center;
-                var local = new Vector2(offset.X * cos + offset.Y * sin, -offset.X * sin + offset.Y * cos);
-                var outside = new Vector2(Math.Max(0, Math.Abs(local.X) - half.X - StreetWidth / 2), Math.Max(0, Math.Abs(local.Y) - half.Y - StreetWidth / 2)).Length();
-                relief[index] = Mathf.Lerp(level, relief[index], Mathf.SmoothStep(0, 1, Math.Clamp(outside / 150, 0, 1)));
-            }
-            var lots = Enumerable.Range(0, columns * rows).OrderBy(_ => random.Next()).Take(count).Order();
-            var town = count >= 10;
-            foreach (var lot in lots)
-            {
-                var lotCenter = new Vector2((lot % columns + .5f) * pitch - half.X, (lot / columns + .5f) * pitch - half.Y);
-                var (style, size, height) = BuildingShape(biome, town, random, between);
-                // Shapes are authored at the old 15-metre model unit and scale with the mechs.
-                size *= CombatRules.BodyScale; height *= CombatRules.BodyScale;
-                var extent = TerrainBuilding.IsRound(style) ? new Vector2(size.X, size.X) : size;
-                // Turning a rectangle a quarter keeps the street grid while varying the layout.
-                var quarter = random.Next(2) == 1;
-                var footprint = quarter ? new Vector2(extent.Y, extent.X) : extent;
-                var slack = new Vector2(BuildingLot / 2, BuildingLot / 2) - footprint;
-                var jitter = new Vector2(Math.Max(0, slack.X) * (random.NextSingle() * 2 - 1), Math.Max(0, slack.Y) * (random.NextSingle() * 2 - 1));
-                buildings.Add(new(style, cluster, World(lotCenter + jitter), extent, rotation + (quarter ? MathF.PI / 2 : 0), height));
-            }
-        }
-        return buildings;
-    }
-    private static (BuildingStyle Style, Vector2 HalfSize, float Height) BuildingShape(Biome biome, bool town, Random random,
-        Func<float, float, float> between)
-    {
-        var roll = random.NextSingle();
-        return biome switch
-        {
-            Mech.Biome.Arctic => roll < .6f ? (BuildingStyle.Block, new(between(10, 20), between(8, 14)), between(15, 25))
-                : roll < .9f ? (BuildingStyle.Tank, new(between(9, 14), 0), between(15, 24))
-                : (BuildingStyle.Mast, new(4, 0), between(45, 60)),
-            Mech.Biome.Lunar => roll < .45f ? Dome(between(14, 22)) : Module(),
-            Mech.Biome.Highlands => roll < .5f ? House()
-                : roll < .85f ? (BuildingStyle.Block, new(between(10, 18), between(8, 14)), between(15, 30))
-                : (BuildingStyle.Mast, new(4, 0), between(45, 60)),
-            Mech.Biome.Desert => roll < .55f ? (BuildingStyle.Block, new(between(10, 20), between(10, 18)), between(15, 25))
-                : roll < .85f ? (BuildingStyle.Tank, new(between(8, 12), 0), between(15, 22)) : Dome(between(12, 18)),
-            Mech.Biome.Tropical when town => roll < .5f ? (BuildingStyle.Block, new(between(12, 20), between(12, 20)), between(20, 45)) : House(),
-            Mech.Biome.Tropical => roll < .6f ? House() : Barn(),
-            Mech.Biome.Grassland => roll < .3f ? House() : roll < .6f ? Barn() : (BuildingStyle.Silo, new(between(7, 9), 0), between(30, 45)),
-            Mech.Biome.Archipelago when town => roll < .5f ? (BuildingStyle.Block, new(between(12, 20), between(12, 20)), between(20, 45)) : House(),
-            Mech.Biome.Archipelago => roll < .7f ? House() : (BuildingStyle.Tank, new(between(9, 14), 0), between(15, 24)),
-            Mech.Biome.Volcanic => roll < .5f ? (BuildingStyle.Block, new(between(12, 22), between(10, 16)), between(18, 30))
-                : roll < .8f ? (BuildingStyle.Tank, new(between(9, 14), 0), between(15, 24))
-                : (BuildingStyle.Stack, new(between(8, 12), 0), between(45, 60)),
-            Mech.Biome.Toxic => roll < .35f ? Dome(between(14, 22)) : roll < .75f ? Module() : (BuildingStyle.Tank, new(between(9, 14), 0), between(15, 24)),
-            _ when town => roll < .6f ? (BuildingStyle.Block, new(between(12, 22), between(12, 22)), between(25, 60)) : House(),
-            _ => roll < .4f ? House() : roll < .8f ? Barn() : (BuildingStyle.Silo, new(between(7, 9), 0), between(30, 45)),
-        };
-        static (BuildingStyle, Vector2, float) Dome(float radius) => (BuildingStyle.Dome, new(radius, 0), Math.Max(15, radius));
-        (BuildingStyle, Vector2, float) House() => (BuildingStyle.House, new(between(9, 12), between(7, 10)), between(15, 20));
-        (BuildingStyle, Vector2, float) Barn() => (BuildingStyle.Barn, new(between(14, 22), between(10, 14)), between(20, 28));
-        (BuildingStyle, Vector2, float) Module() => (BuildingStyle.Module, new(between(8, 10), between(15, 22)), 15);
-    }
 
     // Seeded value noise: engine-free, so generation stays reproducible in unit tests.
     private static float Lattice(int seed, int x, int y)

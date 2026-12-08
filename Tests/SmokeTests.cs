@@ -52,6 +52,7 @@ public partial class SmokeTests : Node
             await TestCombatLayouts(); await TestBattlefieldPicking(); await TestBattlefieldOutline(); await TestDetectionOverlay(); await TestShotEffects();
             await TestCombatUi(); await TestQuickLaunchUi(); await TestSalvageUi(); await TestCombatJumping(); await TestPatrolUi(); await TestTakeAndHoldUi(); await TestStressUi(); await TestUnitCardsUi(); await TestCombatHud(); await TestShoulderView(); await TestRockModels();
         }),
+        new("buildings", Setup.None, TestBuildingVisuals),
         new("mech-visuals", Setup.None, async () =>
         {
             TestMechTextures(); await TestMechVisuals(); await TestChassisVisuals(); await TestAdditionalChassis(); await TestFinalChassis(); await TestAdditionalBatch(); await TestWeaponMounts(); await TestJumpVisuals(); await TestStandUpVisuals(); await TestRunningGaits();

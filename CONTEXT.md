@@ -395,7 +395,7 @@ A biome's temperature on the mech heat scale. Mech heat drifts toward it: hotter
 A biome's multiplier on heat-sink output. It does not affect ambient exchange.
 
 **Settlement**:
-A cluster of solid buildings on a levelled pad of the battlefield.
+A cluster of solid premade buildings along its own streets, which follow the lie of the land; the buildings stand on the ground as it is, on foundations.
 
 **Lake**:
 A body of water, ice or lava gathered in a hollow of the battlefield's ground, with a flat surface.

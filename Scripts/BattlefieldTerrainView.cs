@@ -135,8 +135,8 @@ public static partial class BattlefieldTerrainView
         if (terrain.Trees.Count > 0) root.AddChild(Trees(terrain, palette, random));
         for (var i = 0; i < terrain.Buildings.Count; i++)
         {
-            var building = Building(terrain, terrain.Buildings[i], palette);
-            building.Name = $"{terrain.Buildings[i].Style}{i}"; root.AddChild(building);
+            var building = Building(terrain, terrain.Buildings[i]);
+            building.Name = $"Building{i}"; root.AddChild(building);
         }
         return root;
     }
@@ -576,20 +576,30 @@ public static partial class BattlefieldTerrainView
         return new MeshInstance3D { Name = "Roads", Mesh = tool.Commit(), MaterialOverride = Paving(marked: true), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
-    /// <summary>Settlement streets: the paved pad, cut away where a river runs through it.</summary>
+    /// <summary>Settlement streets: narrower unmarked ribbons draped over the ground the same way, leaving their bridges to their decks.</summary>
     private static MeshInstance3D Streets(BattlefieldTerrain terrain)
     {
         var tool = new SurfaceTool(); tool.Begin(Mesh.PrimitiveType.Triangles);
-        const float step = 10;
+        var half = BattlefieldTerrain.StreetWidth / 2;
+        float[] sides = [-half, -half / 2, 0, half / 2, half];
+        float Clear(Vector2 at) => new[] { Vector2.Zero, new(4, 0), new(-4, 0), new(0, 4), new(0, -4) }.Max(offset => terrain.HeightAt(at + offset)) + PavingLift;
         foreach (var street in terrain.Streets)
         {
-            var extent = street.Half + Vector2.One * BattlefieldTerrain.StreetWidth / 2;
-            for (var x = -extent.X; x < extent.X - .01f; x += step) for (var z = -extent.Y; z < extent.Y - .01f; z += step)
+            var course = street.Course;
+            Vector3[] Row(int i)
             {
-                var corners = new[] { new Vector2(x, z), new(x + step, z), new(x, z + step), new(x + step, z + step) }.Select(street.World).ToArray();
-                if (corners.Any(corner => Math.Abs(terrain.HeightAt(corner) - street.Level) > .5f)) continue;
-                var points = corners.Select(corner => new Vector3(corner.X, street.Level + PavingLift, corner.Y)).ToArray();
-                foreach (var i in new[] { 0, 1, 2, 1, 3, 2 }) { tool.SetNormal(Vector3.Up); tool.AddVertex(points[i]); }
+                var tangent = (course[Math.Min(i + 1, course.Count - 1)] - course[Math.Max(i - 1, 0)]).Normalized();
+                return sides.Select(side => course[i] + tangent.Orthogonal() * side).Select(at => new Vector3(at.X, Clear(at), at.Y)).ToArray();
+            }
+            var previous = Row(0);
+            for (var i = 0; i < course.Count - 1; i++)
+            {
+                var next = Row(i + 1);
+                if (!terrain.OnDeck(course[i]) && !terrain.OnDeck(course[i + 1]))
+                    for (var j = 0; j < sides.Length - 1; j++)
+                        foreach (var corner in new[] { previous[j], previous[j + 1], next[j], previous[j + 1], next[j + 1], next[j] })
+                        { tool.SetNormal(Vector3.Up); tool.AddVertex(corner); }
+                previous = next;
             }
         }
         return new MeshInstance3D { Name = "Streets", Mesh = tool.Commit(), MaterialOverride = Paving(marked: false), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -876,92 +886,260 @@ public static partial class BattlefieldTerrainView
         return mesh;
     }
 
-    /// <summary>A building assembled from primitives, never wider or taller than its simulation footprint.</summary>
-    private static Node3D Building(BattlefieldTerrain terrain, TerrainBuilding building, Palette palette)
+    /// <summary>A premade building drawn from its design's parts as one mesh, on a foundation reaching below the lowest ground under it.
+    /// Its floor is the highest ground under its footprint, as the simulation has it.</summary>
+    internal static Node3D Building(BattlefieldTerrain terrain, TerrainBuilding building)
     {
-        var ground = terrain.HeightAt(building.Center);
+        var floor = terrain.BuildingFloor(building); var footing = terrain.BuildingFooting(building);
         // Godot turns +X toward −Z for a positive yaw; the simulation turns X toward +Z.
-        // Details (bands, caps, floors, footings) are authored at the old 15-metre model unit: build at that size, then scale with the mechs.
-        const float scale = CombatRules.BodyScale;
-        var node = new Node3D { Name = building.Style.ToString(), Position = new Vector3(building.Center.X, ground, building.Center.Y),
-            Rotation = new Vector3(0, -building.Rotation, 0), Scale = Vector3.One * scale };
-        var size = building.HalfSize * 2 / scale; var height = building.Height / scale;
-        void Add(Mesh mesh, Vector3 position, Color color, float roughness = .9f, float metallic = 0, Vector3? rotation = null, Color? glow = null) =>
-            node.AddChild(new MeshInstance3D
-            {
-                Mesh = mesh, Position = position, Rotation = rotation ?? Vector3.Zero,
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = color, Roughness = roughness, Metallic = metallic,
-                    EmissionEnabled = glow is not null, Emission = glow ?? Colors.Black }
-            });
-        // Walls standing on the ground run below it, so pads on slight slopes never show a gap.
-        void Box(Vector3 extent, float bottom, Color color, float roughness = .9f)
-        {
-            var footing = bottom <= 0 ? 6 : 0;
-            Add(new BoxMesh { Size = extent with { Y = extent.Y + footing } }, new Vector3(0, bottom + (extent.Y - footing) / 2, 0), color, roughness);
-        }
-        void Roof(float width, float depth, float bottom, float rise, Color color) =>
-            Add(new PrismMesh { Size = new Vector3(width, rise, depth) }, new Vector3(0, bottom + rise / 2, 0), color);
-        void Column(float radius, float bottom, float tall, Color color, float metallic = 0) =>
-            Add(new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = tall + 6, RadialSegments = 20, Rings = 1 },
-                new Vector3(0, bottom + tall / 2 - 3, 0), color, .6f, metallic);
-        var radius = building.HalfSize.X / scale;
-        switch (building.Style)
-        {
-            case BuildingStyle.House:
-                Box(new(size.X, height * .6f, size.Y), 0, new("c9b79a")); Roof(size.X, size.Y, height * .6f, height * .4f, new("7a3b2e")); break;
-            case BuildingStyle.Barn:
-                Box(new(size.X, height * .55f, size.Y), 0, new("8e3a2c")); Roof(size.X, size.Y, height * .55f, height * .45f, new("4a4a48")); break;
-            case BuildingStyle.Block when terrain.Biome == Biome.Arctic:
-                Box(new(size.X * .98f, height, size.Y * .98f), 0, new("d27a2c"));
-                Box(new(size.X, 1.2f, size.Y), height * .5f, new("3a3f44"));
-                Box(new(size.X * .3f, 3, size.Y * .3f), height - 3, new("e0e0da")); break;
-            case BuildingStyle.Block when terrain.Biome == Biome.Desert:
-                // Flat-roofed adobe with a low parapet.
-                Box(new(size.X * .98f, height - 1.5f, size.Y * .98f), 0, new("c8a97a"));
-                Box(new(size.X, 1.5f, size.Y), height - 1.5f, new("b08f60")); break;
-            case BuildingStyle.Block when terrain.Biome == Biome.Volcanic:
-                Box(new(size.X * .98f, height, size.Y * .98f), 0, new("5c5a58"));
-                Box(new(size.X, 1.6f, size.Y), height * .6f, new("e0742a"), .4f);
-                Box(new(size.X * .4f, 3, size.Y * .4f), height - 3, new("3e3c3a")); break;
-            case BuildingStyle.Block:
-                // Window bands sit flush on slightly inset walls.
-                Box(new(size.X * .98f, height, size.Y * .98f), 0, new("9c9a93"));
-                for (var floor = 6f; floor < height - 3; floor += 7) Box(new(size.X, 1.6f, size.Y), floor, new("3b4a57"), .2f);
-                Box(new(size.X * .35f, 3, size.Y * .35f), height - 3, new("7d7b75")); break;
-            case BuildingStyle.Silo:
-                // A hemisphere mesh rises its full Height above its base.
-                Column(radius, 0, height - radius * .6f, new("b8bcbf"), .3f);
-                Add(new SphereMesh { Radius = radius, Height = radius * .6f, IsHemisphere = true, RadialSegments = 20, Rings = 6 }, new Vector3(0, height - radius * .6f, 0), new("9aa0a4"), .5f, .3f);
-                break;
-            case BuildingStyle.Tank:
-                Column(radius, 0, height, new("c9ccce"), .4f);
-                Column(radius * .2f, height - 1, 1, new("8b8f93")); break;
-            case BuildingStyle.Mast:
-                Column(radius, 0, 3, new("6c7075"));
-                Add(new CylinderMesh { TopRadius = .5f, BottomRadius = 1.6f, Height = height - 3, RadialSegments = 4, Rings = 1 }, new Vector3(0, 3 + (height - 3) / 2, 0), new("b03030"), .6f);
-                Add(new SphereMesh { Radius = 1.2f, Height = 2.4f }, new Vector3(0, height - 1.2f, 0), new("ff3a2a"), .5f, 0, null, new("ff3a2a"));
-                break;
-            case BuildingStyle.Stack:
-                // A tapering geothermal cooling stack with a dark rim.
-                Add(new CylinderMesh { TopRadius = radius * .7f, BottomRadius = radius, Height = height + 6, RadialSegments = 20, Rings = 1 },
-                    new Vector3(0, height / 2 - 3, 0), new("a7a39c"), .8f);
-                Add(new CylinderMesh { TopRadius = radius * .72f, BottomRadius = radius * .72f, Height = 1.5f, RadialSegments = 20, Rings = 1 },
-                    new Vector3(0, height - .75f, 0), new("3a3836"));
-                break;
-            case BuildingStyle.Dome:
-                Column(radius, 0, 2.5f, new("8d9298"));
-                Add(new SphereMesh { Radius = radius, Height = radius, IsHemisphere = true, RadialSegments = 28, Rings = 10 }, new Vector3(0, 2.5f, 0) , new("dfe3e6"), .25f, .2f);
-                node.GetChild<MeshInstance3D>(node.GetChildCount() - 1).Scale = new Vector3(1, (height - 2.5f) / radius, 1);
-                Add(new CylinderMesh { TopRadius = radius * .3f, BottomRadius = radius * .3f, Height = .6f, RadialSegments = 16 }, new Vector3(0, height - .1f, 0), new("ffe7a8"), .3f, 0, null, new("ffd27a"));
-                break;
-            case BuildingStyle.Module:
-                Box(new(size.X, 4, size.Y), 0, new("8d9298"));
-                Add(new CylinderMesh { TopRadius = size.X / 2 * .95f, BottomRadius = size.X / 2 * .95f, Height = size.Y, RadialSegments = 16, Rings = 1 },
-                    new Vector3(0, 4 + (height - 4) / 2, 0), new("c8ccd0"), .35f, .2f, new Vector3(Mathf.Pi / 2, 0, 0));
-                node.GetChild<MeshInstance3D>(node.GetChildCount() - 1).Scale = new Vector3(1, 1, (height - 4) / (size.X * .95f));
-                Box(new(size.X, 1, 1.2f), height * .55f, new("ffd27a"), .3f);
-                break;
-        }
+        var node = new Node3D { Position = new Vector3(building.Center.X, floor, building.Center.Y), Rotation = new Vector3(0, -building.Rotation, 0) };
+        node.AddChild(new MeshInstance3D { Name = "Mesh", Mesh = BuildingMesh(building.Design, terrain.Biome, building.Variant, floor - footing) });
         return node;
+    }
+
+    /// <summary>A design's mesh in its own frame, the floor at zero, on foundations <paramref name="drop"/> metres deep plus a metre below ground.</summary>
+    internal static ArrayMesh BuildingMesh(BuildingDesign design, Biome? biome, int variant, float drop)
+    {
+        var mesh = new PartMesh();
+        var foundation = new Color("6e6a64").Darkened(.3f);
+        foreach (var block in design.Blocks)
+        {
+            var size = new Vector3(block.HalfSize.X * 2 + .3f, drop + 1.2f, (block.Round ? block.HalfSize.X : block.HalfSize.Y) * 2 + .3f);
+            var part = new BuildingPart(block.Round ? PartShape.Cylinder : PartShape.Box, new(block.Offset.X, -drop - 1, block.Offset.Y), size, Paint.Concrete, block.Yaw);
+            mesh.Add(part, foundation, 0);
+        }
+        foreach (var part in design.Parts)
+        {
+            var bucket = part.Paint switch { Paint.Metal or Paint.Steel or Paint.Rust => 1, Paint.Glass => 2, Paint.Light => 3, _ => 0 };
+            mesh.Add(part, BuildingColor(part.Paint, biome, variant), bucket);
+        }
+        return mesh.Commit();
+    }
+
+    private static readonly Lazy<StandardMaterial3D[]> BuildingMaterials = new(() =>
+    [
+        new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .9f },
+        new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .45f, Metallic = .55f },
+        new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .12f, Metallic = .3f },
+        new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .5f, EmissionEnabled = true, Emission = new Color("ffd890"), EmissionEnergyMultiplier = 1.4f },
+    ]);
+
+    /// <summary>Colours by paint: walls, roofs and accents vary with the building's variant from its biome's choices. The battlefield's
+    /// sun and ambient light together brighten lit surfaces well past their albedo, so paints are darkened to read as their colour.</summary>
+    internal static Color BuildingColor(Paint paint, Biome? biome, int variant)
+    {
+        var color = PaintColor(paint, biome, variant);
+        return paint == Mech.Paint.Light ? color : color.Darkened(.45f);
+    }
+    private static Color PaintColor(Paint paint, Biome? biome, int variant)
+    {
+        Color Choose(string[] options, int shift) => new(options[(variant >> shift) % options.Length]);
+        return paint switch
+        {
+            Paint.Wall => Choose(biome switch
+            {
+                Biome.Grassland => ["e8e2d4", "d8cbb0", "c9b79a", "b9b4a6", "e0d6b8"],
+                Biome.Highlands => ["d9d4c6", "c2bcae", "b6aea0", "e4e0d6"],
+                Biome.Desert => ["c8a97a", "d2b48c", "bf9a6a", "e0c9a0", "b88a5e"],
+                Biome.Arctic => ["d27a2c", "b8352c", "d9b23a", "3e6e8e", "c9ccce"],
+                Biome.Lunar => ["d8dadb", "c0c4c8", "e8e8e4", "b4b8bc"],
+                Biome.Tropical => ["e8d9b5", "9bc4b0", "e3b38f", "f0e0c0", "c9d6a4"],
+                Biome.Archipelago => ["f0ede4", "8fb3c9", "e8d48a", "d98c7a", "c8dccf"],
+                Biome.Volcanic => ["7a7672", "5c5a58", "8a8580", "6e625a"],
+                Biome.Toxic => ["c8ccc4", "a9b29a", "d0d4c8", "b4b8a4"],
+                _ => ["d8cbb0", "e6e0d2", "cfc08f", "b8b4aa", "a86c56", "9fb0b8", "c9b79a"],
+            }, 0),
+            Paint.Roof => Choose(biome switch
+            {
+                Biome.Grassland => ["6b6b68", "8e3a2c", "5a4636", "4a4a48"],
+                Biome.Highlands => ["4a4e52", "55585a", "3d4144"],
+                Biome.Desert => ["b08f60", "a07a4e"],
+                Biome.Arctic => ["e6eaec", "d0d6da"],
+                Biome.Lunar => ["c0c4c8", "9aa0a6"],
+                Biome.Tropical => ["8a5a3a", "6e4a30", "4f6e5a"],
+                Biome.Archipelago => ["2f5f8a", "8e3a2c", "3f6a5a", "5a5a58"],
+                Biome.Volcanic => ["3e3c3a", "4a4440"],
+                Biome.Toxic => ["8d9298", "6e7478"],
+                _ => ["7a3b2e", "4a4a48", "5a4636", "3f5048", "8a4a32"],
+            }, 5),
+            Paint.Accent => Choose(biome switch
+            {
+                Biome.Desert => ["3b6e8f", "8a4b2a", "2f6a5a"],
+                Biome.Arctic => ["2c2f33", "d9b23a"],
+                Biome.Lunar => ["d9b13a", "3a6ea8"],
+                Biome.Tropical => ["2f7a6a", "c0603a", "3f5f9a"],
+                Biome.Archipelago => ["2f6f9f", "c03a3a", "2f8a6a"],
+                Biome.Volcanic => ["e0742a", "c0a020"],
+                Biome.Toxic => ["d9b13a", "5a9a3a"],
+                _ => ["3f5f7a", "7a3b2e", "2f5a3a", "5a3a5e", "c9a227"],
+            }, 10),
+            Paint.Trim => new("ece6da"),
+            Paint.Stone => new(biome == Biome.Highlands ? "8d877c" : "9a9488"),
+            Paint.Wood => new("7a5a3c"),
+            Paint.Concrete => new("a3a19a"),
+            Paint.Metal => new("8b8f93"),
+            Paint.Steel => new("c9ccce"),
+            Paint.Dark => new("2a2a2c"),
+            Paint.Glass => new("2c3a46"),
+            Paint.Light => new("ffe2a0"),
+            Paint.Red => new("a8322c"),
+            Paint.White => new("e8e6e0"),
+            Paint.Thatch => new("b39a5a"),
+            Paint.Turf => new("5f7040"),
+            Paint.Rust => new("8a4b2c"),
+            _ => new("dfe3e6"),
+        };
+    }
+
+    /// <summary>Builds building parts into one mesh, a surface per material: matte, metal, glass and lit.</summary>
+    private sealed class PartMesh
+    {
+        private readonly SurfaceTool?[] _tools = new SurfaceTool?[4];
+        private SurfaceTool _tool = null!;
+        private Color _color;
+        private Func<Vector3, Vector3> _place = point => point, _turn = normal => normal;
+
+        public void Add(BuildingPart part, Color color, int bucket)
+        {
+            _tool = _tools[bucket] ??= Begin();
+            _color = color;
+            var (cos, sin) = (MathF.Cos(part.Yaw), MathF.Sin(part.Yaw));
+            _turn = v => new Vector3(v.X * cos - v.Z * sin, v.Y, v.X * sin + v.Z * cos);
+            _place = v => _turn(v) + part.Base;
+            float x = part.Size.X / 2, y = part.Size.Y, z = part.Size.Z / 2;
+            var centre = new Vector3(0, y / 2, 0);
+            switch (part.Shape)
+            {
+                case PartShape.Box:
+                    Face(centre, new(-x, 0, -z), new(x, 0, -z), new(x, y, -z), new(-x, y, -z));
+                    Face(centre, new(-x, 0, z), new(x, 0, z), new(x, y, z), new(-x, y, z));
+                    Face(centre, new(-x, 0, -z), new(-x, 0, z), new(-x, y, z), new(-x, y, -z));
+                    Face(centre, new(x, 0, -z), new(x, 0, z), new(x, y, z), new(x, y, -z));
+                    Face(centre, new(-x, y, -z), new(x, y, -z), new(x, y, z), new(-x, y, z));
+                    Face(centre, new(-x, 0, -z), new(x, 0, -z), new(x, 0, z), new(-x, 0, z));
+                    break;
+                case PartShape.Gable:
+                    centre = new(0, y / 3, 0);
+                    Face(centre, new(-x, 0, -z), new(x, 0, -z), new(x, y, 0), new(-x, y, 0));
+                    Face(centre, new(-x, 0, z), new(x, 0, z), new(x, y, 0), new(-x, y, 0));
+                    Face(centre, new(-x, 0, -z), new(-x, 0, z), new(-x, y, 0));
+                    Face(centre, new(x, 0, -z), new(x, 0, z), new(x, y, 0));
+                    Face(centre, new(-x, 0, -z), new(x, 0, -z), new(x, 0, z), new(-x, 0, z));
+                    break;
+                case PartShape.Shed:
+                    centre = new(0, y / 3, z / 3);
+                    Face(centre, new(-x, 0, -z), new(x, 0, -z), new(x, y, z), new(-x, y, z));
+                    Face(centre, new(-x, 0, z), new(x, 0, z), new(x, y, z), new(-x, y, z));
+                    Face(centre, new(-x, 0, -z), new(-x, 0, z), new(-x, y, z));
+                    Face(centre, new(x, 0, -z), new(x, 0, z), new(x, y, z));
+                    Face(centre, new(-x, 0, -z), new(x, 0, -z), new(x, 0, z), new(-x, 0, z));
+                    break;
+                case PartShape.Hip:
+                {
+                    centre = new(0, y / 4, 0);
+                    // The ridge runs along the longer side, or shrinks to a point over a square.
+                    var (rx, rz) = x >= z ? (x - z, 0f) : (0f, z - x);
+                    Vector3 a = new(-x, 0, -z), b = new(x, 0, -z), c = new(x, 0, z), d = new(-x, 0, z), r1 = new(-rx, y, -rz), r2 = new(rx, y, rz);
+                    if (x >= z) { Face(centre, a, b, r2, r1); Face(centre, d, c, r2, r1); Face(centre, a, d, r1); Face(centre, b, c, r2); }
+                    else { Face(centre, a, d, r2, r1); Face(centre, b, c, r2, r1); Face(centre, a, b, r1); Face(centre, d, c, r2); }
+                    Face(centre, a, b, c, d);
+                    break;
+                }
+                case PartShape.Cylinder:
+                {
+                    var segments = Math.Max(x, z) > 3 ? 24 : 14;
+                    var top = Math.Max(part.Taper, 0);
+                    var rise = (1 - top) * Math.Max(x, z) / Math.Max(y, .01f);
+                    for (var i = 0; i < segments; i++)
+                    {
+                        float a0 = i * MathF.Tau / segments, a1 = (i + 1) * MathF.Tau / segments;
+                        Vector3 Rim(float angle, float scale, float height) => new(MathF.Cos(angle) * x * scale, height, MathF.Sin(angle) * z * scale);
+                        Vector3 Normal(float angle) => new Vector3(MathF.Cos(angle), rise, MathF.Sin(angle)).Normalized();
+                        Smooth((Rim(a0, 1, 0), Normal(a0)), (Rim(a1, 1, 0), Normal(a1)), (Rim(a1, top, y), Normal(a1)), (Rim(a0, top, y), Normal(a0)));
+                        if (top > 0) Face(centre, new(0, y, 0), Rim(a0, top, y), Rim(a1, top, y));
+                    }
+                    break;
+                }
+                case PartShape.Dome or PartShape.Sphere:
+                {
+                    var sphere = part.Shape == PartShape.Sphere;
+                    var radiusY = sphere ? y / 2 : y; var middle = sphere ? y / 2 : 0;
+                    const int segments = 20, rings = 8;
+                    var from = sphere ? -rings : 0;
+                    (Vector3, Vector3) Point(int ring, int segment)
+                    {
+                        float phi = ring * MathF.PI / 2 / rings, theta = segment * MathF.Tau / segments;
+                        var position = new Vector3(MathF.Cos(phi) * MathF.Cos(theta) * x, middle + MathF.Sin(phi) * radiusY, MathF.Cos(phi) * MathF.Sin(theta) * z);
+                        var normal = new Vector3(MathF.Cos(phi) * MathF.Cos(theta) / Math.Max(x, .01f), MathF.Sin(phi) / Math.Max(radiusY, .01f), MathF.Cos(phi) * MathF.Sin(theta) / Math.Max(z, .01f)).Normalized();
+                        return (position, normal);
+                    }
+                    for (var ring = from; ring < rings; ring++) for (var segment = 0; segment < segments; segment++)
+                        Smooth(Point(ring, segment), Point(ring, segment + 1), Point(ring + 1, segment + 1), Point(ring + 1, segment));
+                    break;
+                }
+                case PartShape.Vault or PartShape.Tube:
+                {
+                    var tube = part.Shape == PartShape.Tube;
+                    var radiusY = tube ? y / 2 : y; var middle = tube ? y / 2 : 0;
+                    var segments = tube ? 20 : 12; var sweep = tube ? MathF.Tau : MathF.PI;
+                    (Vector3, Vector3) Point(float along, int segment)
+                    {
+                        var angle = segment * sweep / segments;
+                        return (new Vector3(along, middle + MathF.Sin(angle) * radiusY, MathF.Cos(angle) * z),
+                            new Vector3(0, MathF.Sin(angle) / Math.Max(radiusY, .01f), MathF.Cos(angle) / Math.Max(z, .01f)).Normalized());
+                    }
+                    for (var segment = 0; segment < segments; segment++)
+                    {
+                        Smooth(Point(-x, segment), Point(x, segment), Point(x, segment + 1), Point(-x, segment + 1));
+                        foreach (var end in new[] { -x, x })
+                            Face(new(0, middle, 0), new(end, middle, 0), Point(end, segment).Item1, Point(end, segment + 1).Item1);
+                    }
+                    break;
+                }
+            }
+        }
+
+        /// <summary>A flat convex face, lit facing away from the shape's centre.</summary>
+        private void Face(Vector3 centre, params Vector3[] corners)
+        {
+            var normal = (corners[1] - corners[0]).Cross(corners[2] - corners[0]);
+            if (normal.LengthSquared() < 1e-10f && corners.Length > 3) normal = (corners[2] - corners[0]).Cross(corners[3] - corners[0]);
+            if (normal.LengthSquared() < 1e-10f) return;
+            var middle = corners.Aggregate(Vector3.Zero, (sum, corner) => sum + corner) / corners.Length;
+            normal = normal.Normalized() * (normal.Dot(middle - centre) < 0 ? -1 : 1);
+            for (var i = 1; i < corners.Length - 1; i++) Triangle((corners[0], normal), (corners[i], normal), (corners[i + 1], normal));
+        }
+        /// <summary>A quad with a normal at each corner, for curved surfaces.</summary>
+        private void Smooth((Vector3, Vector3) a, (Vector3, Vector3) b, (Vector3, Vector3) c, (Vector3, Vector3) d)
+        {
+            Triangle(a, b, c); Triangle(a, c, d);
+        }
+        /// <summary>Godot's front faces wind clockwise, seen from the side their normals face.</summary>
+        private void Triangle((Vector3 Point, Vector3 Normal) a, (Vector3 Point, Vector3 Normal) b, (Vector3 Point, Vector3 Normal) c)
+        {
+            var face = (b.Point - a.Point).Cross(c.Point - a.Point);
+            if (face.LengthSquared() < 1e-12f) return;
+            if (face.Dot(a.Normal + b.Normal + c.Normal) > 0) (b, c) = (c, b);
+            foreach (var (point, normal) in new[] { a, b, c })
+            {
+                _tool.SetColor(_color); _tool.SetNormal(_turn(normal)); _tool.AddVertex(_place(point));
+            }
+        }
+        private static SurfaceTool Begin()
+        {
+            var tool = new SurfaceTool(); tool.Begin(Mesh.PrimitiveType.Triangles);
+            return tool;
+        }
+        public ArrayMesh Commit()
+        {
+            var mesh = new ArrayMesh();
+            for (var bucket = 0; bucket < _tools.Length; bucket++)
+            {
+                if (_tools[bucket] is not { } tool) continue;
+                tool.Commit(mesh);
+                mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, BuildingMaterials.Value[bucket]);
+            }
+            return mesh;
+        }
     }
 }
