@@ -72,7 +72,7 @@ A mission battle counts how each friendly MechWarrior uses their skills, for the
 
 - **Piloting:** each [Piloting check](../combat/damage.md#knockdowns) made and each one passed, and the metres moved while the side identifies a fighting enemy.
 
-- **Sensors:** for each enemy, the first friendly pilot to identify it (the nearest, when several do so at once), and the seconds a pilot spends as the only friendly identifying an enemy that a friendly is aiming at. Both use the pilot's own detection radius and sight, not the side's shared contacts.
+- **Sensors:** for each enemy, the first friendly pilot to identify it (the nearest, when several do so at once), and the seconds a pilot spends as the only friendly identifying an enemy that a friendly is aiming at. Both use the pilot's own detection radius, sight and [detection delay](../combat/targeting.md#sensors-and-pilot-budgets), not the side's shared contacts.
 
 - **Grit:** each [nerve check](../combat/heat-stress.md#stress-surrender-and-ejection) with a result of 12 or more, each time a Panicked pilot holds on, and whether the pilot was ever Stressed or worse.
 

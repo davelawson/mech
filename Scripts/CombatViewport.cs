@@ -1679,7 +1679,9 @@ public partial class CombatViewport : Control
             var target = RangeTarget;
             return Selection.Select(Simulation.Unit).Where(unit => unit.Side == CombatSide.Friendly && unit.Active).Select(observer =>
             {
-                var radius = target is null ? CombatRules.DetectionRadius(observer.Warrior.Sensors, 100) : CombatRules.DetectionRadius(observer, target);
+                // Only what the side can see of the target's signature.
+                var radius = target is null ? CombatRules.DetectionRadius(observer.Warrior.Sensors, 100)
+                    : CombatRules.DetectionRadius(observer, target) * Simulation.VisibleSignature(CombatSide.Friendly, target);
                 return (observer, radius, target is null ? (float?)null : radius * .5f);
             }).ToArray();
         }

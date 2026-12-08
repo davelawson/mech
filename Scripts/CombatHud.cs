@@ -231,9 +231,11 @@ public partial class CombatScreen
         _priorityRow.Visible = !dropping && targets.Any(target => target is not null);
         _priorityInfo.Text = targets.Length > 1 ? "Priority: mixed" : targets is [{ } only] ? $"Priority: {Simulation.Unit(only).Spec.Chassis}" : "";
     }
+    /// <summary>The mech stands on the battlefield: not inbound, awaiting its drop, extracted or fled.</summary>
+    private bool OnField(CombatUnit unit) => unit.Status is not (CombatStatus.Inbound or CombatStatus.Extracted or CombatStatus.Fled)
+        && !Simulation!.AwaitingDrop(unit);
     /// <summary>"Light vegetation" or "Heavy vegetation" on a line of its own while trees stand around a mech on the field; empty otherwise.</summary>
-    private string VegetationText(CombatUnit unit) => unit.Status is CombatStatus.Inbound or CombatStatus.Extracted or CombatStatus.Fled
-        || Simulation!.AwaitingDrop(unit) ? "" : Simulation.Vegetation(unit) switch
+    private string VegetationText(CombatUnit unit) => !OnField(unit) ? "" : Simulation!.Vegetation(unit) switch
         {
             VegetationLevel.Heavy => "\nHeavy vegetation",
             VegetationLevel.Light => "\nLight vegetation",
@@ -258,5 +260,62 @@ public partial class CombatScreen
             lines.Add($"{(group.Count() > 1 ? $"{group.Count()} × " : "")}{group.Key.Name}{(group.Key.Rear ? " (rear)" : "")} · "
                 + (group.Key.Intact ? $"{group.Key.MaximumRange:0} m" : "destroyed"));
         return string.Join("\n", lines);
+    }
+}
+
+/// <summary>A phosphor oscilloscope trace of a mech's detection signature: the larger the signature, the taller, faster and hotter the
+/// wave. The share itself shows only on hover. See docs/ui/unit-details.md.</summary>
+public sealed partial class SignatureScope : Control
+{
+    /// <summary>The smallest and largest signatures the trace spans: stopped, cold, in heavy woods, and jumping fast at shutdown heat.</summary>
+    private const float Least = CombatRules.HeavyVegetationSignature * CombatRules.StillSignature,
+        Most = CombatRules.FullSpeedSignature * CombatRules.JumpingSignature * CombatRules.MaxHeatSignature;
+    private static readonly Color Cool = new("8fc77e"), Warm = new("e0b450"), Hot = new("ff6a5a");
+    private float _signature = 1;
+    private float _phase;
+
+    public SignatureScope() => MouseFilter = MouseFilterEnum.Stop;
+
+    /// <summary>The signature shown, as a multiple of the range tonnage and Sensors give.</summary>
+    public float Signature
+    {
+        get => _signature;
+        set
+        {
+            if (Math.Abs(_signature - value) < 1e-4f && TooltipText != "") return;
+            _signature = value;
+            TooltipText = $"Signature {value * 100:0}%";
+            QueueRedraw();
+        }
+    }
+    /// <summary>Where the signature sits between <see cref="Least"/> and <see cref="Most"/>, 0–1, evenly by ratio.</summary>
+    public float Level => Math.Clamp(MathF.Log(_signature / Least) / MathF.Log(Most / Least), 0, 1);
+
+    public override void _Process(double delta)
+    {
+        _phase = (_phase + (float)delta * (1.5f + Level * 9)) % MathF.Tau;
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        var rect = new Rect2(Vector2.Zero, Size);
+        DrawRect(rect, new Color("0c130f"));
+        var mid = Size.Y * .5f;
+        DrawLine(new Vector2(1, mid), new Vector2(Size.X - 1, mid), new Color("1f3227"), 1);
+        var level = Level;
+        var color = level < .5f ? Cool.Lerp(Warm, level * 2) : Warm.Lerp(Hot, level * 2 - 1);
+        var amplitude = (mid - 2.5f) * (.15f + .85f * level);
+        var cycles = 1.5f + level * 6;
+        var samples = Math.Max(24, (int)(Size.X / 2));
+        var points = new Vector2[samples];
+        for (var i = 0; i < samples; i++)
+        {
+            var t = i / (float)(samples - 1);
+            var wave = MathF.Sin(t * MathF.Tau * cycles - _phase) + level * .35f * MathF.Sin(t * MathF.Tau * cycles * 2.7f + _phase * 1.9f);
+            points[i] = new Vector2(2 + t * (Size.X - 4), Math.Clamp(mid - wave * amplitude, 2, Size.Y - 2));
+        }
+        DrawPolyline(points, new Color(color, .9f), 1.4f, antialiased: true);
+        DrawRect(rect, new Color("2a3d30"), false, 1);
     }
 }

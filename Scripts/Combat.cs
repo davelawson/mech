@@ -738,37 +738,6 @@ public sealed partial class CombatSimulation
 
     public bool DetailsVisible(CombatSide side, string id) => _contacts[side].TryGetValue(id, out var contact) && contact.DetailsVisible;
 
-    internal void RefreshDetection()
-    {
-        foreach (var side in Enum.GetValues<CombatSide>())
-        {
-            var observers = Units.Where(item => item.Side == side && item.Active).ToArray();
-            foreach (var target in Units.Where(item => item.Side != side))
-            {
-                var level = ContactLevel.Lost;
-                foreach (var observer in target.OffField ? [] : observers)
-                {
-                    var radius = CombatRules.DetectionRadius(observer, target);
-                    var distance = observer.Position.DistanceSquaredTo(target.Position);
-                    if (distance > radius * radius || !Sight(observer, target)) continue;
-                    level = distance <= radius * radius * .25f ? ContactLevel.Detailed : ContactLevel.Identified;
-                    if (level == ContactLevel.Detailed) break;
-                }
-                if (!_contacts[side].TryGetValue(target.Id, out var contact))
-                {
-                    if (level == ContactLevel.Lost) continue;
-                    // A first sighting: the closest of the mechs that see it now is the one that spotted it.
-                    contact = new CombatContact(target.Id)
-                    {
-                        SpottedBy = observers.Where(observer => Identifies(observer, target)).MinBy(observer => observer.Position.DistanceSquaredTo(target.Position))?.Id,
-                    };
-                    _contacts[side].Add(target.Id, contact);
-                }
-                contact.Level = level;
-                if (contact.Detected) { contact.LastKnownPosition = target.Position; contact.LastSeenAt = Elapsed; }
-            }
-        }
-    }
     public void Move(IEnumerable<string> ids, Vector2 destination)
     {
         var group = ids.Distinct().Select(Unit).Where(item => !item.Defeated).ToArray();

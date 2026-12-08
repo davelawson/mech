@@ -209,8 +209,9 @@ public partial class SmokeTests
         Check(tactical.Paperdoll.Unit == enemy && !displayed.Any(text => text.Contains("ARMOR / STOCK") || text.Contains("SYSTEMS ·")),
             "close enemy inspection shows condition on the paperdoll, without armour or systems text");
         Check(!tactical.Paperdoll.ShowsFuel, "detailed enemy inspection shows heat but no fuel bar");
-        var radius = CombatRules.DetectionRadius(friendly, enemy);
-        Check(field.DetectionRanges.Count == 2 && field.DetectionRanges.All(range => range.Identification == CombatRules.DetectionRadius(range.Observer, enemy)
+        var radius = sim.DetectionRadius(friendly, enemy);
+        Check(field.DetectionRanges.Count == 2 && field.DetectionRanges.All(range => range.Identification
+            == CombatRules.DetectionRadius(range.Observer, enemy) * sim.VisibleSignature(CombatSide.Friendly, enemy)
             && range.Detail == range.Identification * .5f) && field.SensorRangeText.StartsWith("Selected mechs"),
             "enemy inspection shows target-specific identification and status ranges for every selected active friendly");
         scroll.ScrollVertical = 0; await Frames(); await Capture("combat-detailed-contact");
@@ -659,15 +660,28 @@ public partial class SmokeTests
         target.Position = woods;
         friends[0].Position = Around(target.Position, 150).First(point => terrain.Passable(point) && terrain.ClearSight(point, target.Position)
             && terrain.VegetationModifier(point, target.Position) >= .5f);
-        sim.RefreshDetection(); tactical.SelectUnits([friends[0].Id], false); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
+        // Hidden among the trees, the target may take its observer a moment to make out.
+        var held = sim.Paused; sim.Paused = false; sim.Advance(CombatRules.DetectionDelay(friends[0], target) + .2); sim.Paused = held;
+        tactical.SelectUnits([friends[0].Id], false); tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.Contains("Vegetation: +")),
-            "combat information shows the vegetation hit penalty");
+            $"combat information shows the vegetation hit penalty (detected {sim.Detected(CombatSide.Friendly, target.Id)}, "
+            + $"{friends[0].Position.DistanceTo(target.Position):0} of {sim.DetectionRadius(friends[0], target):0} m)");
         friends[0].Position = terrain.Trees.Select(tree => tree.Position).First(point => terrain.TreesWithin(point, BattlefieldTerrain.VegetationRadius) >= 12
             && terrain.Passable(point) && point.DistanceTo(woods) > 100);
         tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
         Check(tactical.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text.Contains("Heavy vegetation")),
             $"the selected mech's details say it stands in heavy vegetation ({sim.Vegetation(friends[0])}): "
             + string.Join(" | ", tactical.FindChildren("*", "Label", true, false).OfType<Label>().Select(label => label.Text).Where(text => text.Contains(friends[0].Spec.DisplayName))));
+        var hidden = sim.Signature(friends[0]).Total;
+        Check(tactical.SignatureScope.IsVisibleInTree() && hidden < 1 && tactical.SignatureScope.TooltipText == $"Signature {hidden * 100:0}%"
+            && !tactical.Sidebar.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.IsVisibleInTree() && label.Text.Contains('%')),
+            $"the details trace the selected mech's signature, its share only on hover ({tactical.SignatureScope.TooltipText})");
+        var quiet = tactical.SignatureScope.Level; friends[0].AddHeat(30); tactical._Process(.15); await Frames();
+        // The battle runs on between frames (the mech cools, and fells the trunk it stands on), so only the growth is certain.
+        var shown = int.Parse(tactical.SignatureScope.TooltipText.Replace("Signature ", "").TrimEnd('%'));
+        Check(tactical.SignatureScope.Level > quiet && shown > hidden * 150,
+            $"heat swells the signature trace ({tactical.SignatureScope.TooltipText})");
+        friends[0].AddHeat(-30);
         // A mech standing on a trunk fells it; the felled tree's own shape batch draws it toppled. Headless runs read every instance back
         // upright, so only rendered runs check the drawing.
         var wasPaused = sim.Paused; sim.Paused = false;

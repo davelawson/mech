@@ -326,6 +326,12 @@ An LRM salvo at a priority or Attack target the shooter cannot see, guided by a 
 **Spotter**:
 An active friendly BattleMech with its own clear sight to the target of an indirect salvo.
 
+**Signature**:
+The multiplier a mech's vegetation, ground speed, jumping and heat apply to the range at which enemies can detect it.
+
+**Detection delay**:
+The seconds an observer must keep a target with better Sensors in range and in sight before detecting it.
+
 **Electro-interference**:
 The temporary accuracy penalty a PPC hit imposes on every attack its target makes.
 

@@ -164,7 +164,8 @@ public partial class SmokeTests
                     && sim.Terrain.ClearSight(friendly.Position, point));
             async Task ContactAt(float distance)
             {
-                enemy.Position = PositionAt(distance);
+                // Standing at heat 15, its signature is exactly ×1.
+                enemy.Position = PositionAt(distance); enemy.AddHeat(15 - enemy.Heat);
                 sim.RefreshDetection();
                 tactical._Process(.15); tactical.Battlefield._Process(.15); await Frames();
             }

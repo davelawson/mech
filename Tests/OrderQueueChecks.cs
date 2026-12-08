@@ -21,12 +21,14 @@ internal static partial class CombatChecks
     {
         var sim = Calm(); var f = Friendly(sim); f.Position = Vector2.Zero; f.Facing = Vector2.Up;
         var (first, second, third) = (new Vector2(0, -300), new Vector2(0, -600), new Vector2(300, -600));
+        // The enemy stands within sensor range; its pilot's Sensors may take a moment to see through.
+        var enemy = Enemy(sim); enemy.Position = new Vector2(-700, -300);
+        sim.Paused = false; sim.Advance(CombatRules.DetectionDelay(f, enemy) + .1); sim.Paused = true;
         sim.Execute(new MoveCommand([f.Id], first, true));
         check(f.Order == CombatOrder.Move && f.Destination == first && f.QueuedOrders.Count == 0, "an idle mech starts a queued Move at once, while paused");
         sim.Execute(new MoveCommand([f.Id], second, true)); sim.Execute(new MoveCommand([f.Id], third, true));
         check(f.Destination == first && f.QueuedOrders.Select(order => order.Point).SequenceEqual([second, third]),
             "further Moves wait behind the current one, in order");
-        var enemy = Enemy(sim); enemy.Position = new Vector2(-900, -300); sim.RefreshDetection();
         f.MaintainRange = true; f.PreferredDistance = 200; sim.SetPriority([f.Id], enemy.Id);
         check(f.QueuedOrders.Count == 2, "a priority target leaves the queue alone");
         sim.Paused = false;

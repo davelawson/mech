@@ -43,7 +43,7 @@ public sealed partial class CombatUnit
     internal float Jank { get; private set; }
 
     /// <summary>Ground speed in metres per second, reverse as positive; in flight, the jump's distance over its flight time.</summary>
-    private float ExactGroundSpeed => Airborne ? JumpFrom.DistanceTo(JumpTo) / JumpDuration : Math.Abs(CurrentSpeed);
+    internal float ExactGroundSpeed => Airborne ? JumpFrom.DistanceTo(JumpTo) / JumpDuration : Math.Abs(CurrentSpeed);
     /// <summary>Speed along the heading: the legs' facing, backward in reverse; in flight, toward the landing point.</summary>
     private Vector2 Velocity => Airborne ? (JumpTo - JumpFrom).Normalized() * ExactGroundSpeed : Facing.Normalized() * CurrentSpeed;
 

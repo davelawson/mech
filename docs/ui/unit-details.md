@@ -30,6 +30,10 @@ A pinned yellow gauge/three-shell icon below speed shows intact-bin remaining sh
 
 Tooltips: No restriction · 140/150 shots; Economy 4 · fires at +6 or better · 140/150 shots; Optimal shots only · 140/150 shots. Group readout gives economy or Mixed across ammo users, omitted if none. Full-walk reversing has +2 shooter penalty, proportionally less when slower; target modifier uses speed, reversing heat stays walking.
 
+## Signature scope
+
+Below the selected friendly's status line, a "Signature" label and a phosphor oscilloscope trace show its primary mech's [detection signature](../combat/targeting.md#sensors-and-pilot-budgets), styled after the negotiation liaison's waveform. The trace spans the signature's full range evenly by ratio, from ×²⁄₉ to ×9: a larger signature draws a taller, faster, more jagged wave, shading from green through amber to red. The trace never shows a number; hovering it shows the share as a tooltip, such as "Signature 140%". It updates with the other details, follows the primary mech of a multiple selection, and hides while an enemy is inspected and for mechs not on the battlefield (inbound, awaiting their drop, extracted or fled).
+
 ## Order shortcuts and condition displays
 
 Hovering a location of the sidebar paperdoll lists every weapon, component and ammunition bin installed there. Front and rear torso regions list the same location. Identical systems in the same condition are grouped as a count, such as "3 x Medium Laser", and rear-mounted weapons are grouped separately. Each line is coloured by condition only: green when operational, yellow when damaged and red when destroyed. Everything in a lost location is red. Empty ammunition and weapons that are intact but cannot fire stay green. An inspected enemy shows the tooltip only at Detailed contact tier, when its paperdoll is visible.

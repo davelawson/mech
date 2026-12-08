@@ -12,7 +12,7 @@ A [patrol](../campaign/missions.md#patrols) is fought on its own layout. The num
 
 - **Passive.** A group starts passive: powered and ready, but unaware of the company. It stands still and neither turns, twists its torso nor fires, and it ignores what the rest of its side has detected.
 
-- **Waking.** A group becomes active, and stays active, when one of its own mechs detects a company mech, or one second after an attack on one of its mechs resolves, hit or miss, even from beyond its sensors. An attack resolves when the shot or salvo lands or reaches its miss point, at once for a laser. Only that group wakes.
+- **Waking.** A group becomes active, and stays active, when one of its own mechs detects a company mech by its own range, sight and [detection delay](targeting.md#sensors-and-pilot-budgets), or one second after an attack on one of its mechs resolves, hit or miss, even from beyond its sensors. An attack resolves when the shot or salvo lands or reaches its miss point, at once for a laser. Only that group wakes.
 
 - **Hunting.** An active group engages the company mechs its side detects, under the [enemy tactics](tactics.md#enemy-tactics). With none detected, the group heads for its freshest unsearched lead: a company mech's last known position, or where fire on it came from. Once there it searches, each mech moving between random points within 500 m. If nothing is found within 30 seconds of arriving, the group returns to its posts, still active and ready to react to its side's contacts. Any new detection ends the search.
 

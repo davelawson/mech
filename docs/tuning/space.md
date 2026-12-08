@@ -14,8 +14,12 @@ Combat/readouts multiply imported stock minimum/maximum weapon ranges and prefer
 | Arena | 5,760 × 5,760 metres, centered on the origin |
 | Starts | Drop sites in the [drop zones](objectives.md#drop-phase) on opposite edges |
 | Occupied radius | 2.275 metres (0.65 model units), with swept-disc collision checks |
-| Identification range | `1500 × (1 + (6 − Sensors) / 4) × (0.5 + (target tons − 20) / 160)` metres |
+| Identification range | `1500 × (1 + (6 − Sensors) / 4) × (0.5 + (target tons − 20) / 160)` metres × signature × (1 − 0.25 per sensor damage level) |
 | Detailed status range | Half identification range; same terrain sight requirement |
+| Signature: vegetation | None ×1, light ×⅔, heavy ×⅓ at the target; ×1 while airborne |
+| Signature: movement | ⅔ + ⅚ × min(ground speed, 100 km/h) / 100 km/h, ×⅔–×1.5; ×2 while airborne (`StillSignature`, `FullSpeedSignature`, `SignatureReferenceKmh`, `JumpingSignature`) |
+| Signature: heat | 1 + min(heat, 60) / 30, ×1–×3 (`MaxHeatSignature`) |
+| Detection delay | max(0, observer Sensors − target Sensors) seconds, effective ratings with stress; 0 for a destroyed or disabled target (`CombatRules.DetectionDelay`) |
 | Movement limits | Walk MP × 25/9 metres per second (exactly 10 km/h per MP) for every chassis, and 1.5 × that running |
 | Walk MP | Stock walk MP × rated tons / (tons + tons over the rating), no more than +25%; see below |
 | Acceleration | Running speed × Walk MP / 9 metres per second² |

@@ -218,6 +218,9 @@ public partial class CombatScreen : Control
     public PanelContainer Sidebar => _sidebar;
     private Label _selectionTitle = null!;
     private Label _unitInfo = null!;
+    /// <summary>The primary friendly's detection signature, as a trace with its share on hover.</summary>
+    public SignatureScope SignatureScope { get; private set; } = null!;
+    private HBoxContainer _signatureRow = null!;
     private Label _targetInfo = null!;
     private Label _forceCount = null!;
     private Label _groupInfo = null!;
@@ -299,6 +302,11 @@ public partial class CombatScreen : Control
         Paperdoll.AmmoEconomyChanged += economy => Send(new AmmoEconomyCommand(
             [.. _selected.Where(id => Simulation?.Unit(id).HasAmmoWeapons == true)], economy));
         _unitInfo = RosterUi.Text(body, "", 12);
+        _signatureRow = new HBoxContainer(); _signatureRow.AddThemeConstantOverride("separation", 8); body.AddChild(_signatureRow);
+        Ui.Label(_signatureRow, "Signature", 12, Ui.Muted).VerticalAlignment = VerticalAlignment.Center;
+        SignatureScope = new SignatureScope { CustomMinimumSize = new Vector2(0, 18), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _signatureRow.AddChild(SignatureScope);
         _orderInfo = RosterUi.Text(body, "", 12);
         _priorityRow = new HBoxContainer { Visible = false }; _priorityRow.AddThemeConstantOverride("separation", 6); body.AddChild(_priorityRow);
         _priorityInfo = Ui.Label(_priorityRow, "", 12, Ui.Gold);
@@ -1658,6 +1666,8 @@ public partial class CombatScreen : Control
         // A group's ammo gauge belongs to its first mech with ammo weapons and sets every such mech.
         Paperdoll.Display(unit, unit is { HasAmmoWeapons: true } ? unit : active.FirstOrDefault(item => item.HasAmmoWeapons));
         PilotRow.Visible = unit is not null && inspected is null;
+        _signatureRow.Visible = unit is not null && inspected is null && OnField(unit);
+        if (_signatureRow.Visible) SignatureScope.Signature = Simulation.Signature(unit!).Total;
         if (unit is not null && inspected is null)
         {
             PilotInfo.Text = PilotBlock(unit);

@@ -132,17 +132,17 @@ internal static class TacticsChecks
 
     private static void CheckKnowledge(Action<bool, string> check)
     {
-        // A Lieutenant's sensors identify an Awesome out to about 2,300 m and see its condition within half that.
-        var shooter = Enemy("griffin", new(0, 1700)); var target = Friend("awesome", Vector2.Zero);
+        // A Lieutenant's sensors identify a standing, cold Awesome out to about 1,530 m and see its condition within half that.
+        var shooter = Enemy("griffin", new(0, 1300)); var target = Friend("awesome", Vector2.Zero);
         var sim = Battle(shooter, target); sim.EnemyAiEnabled = false;
         check(sim.Detected(CombatSide.Enemy, target.Id) && !sim.DetailsVisible(CombatSide.Enemy, target.Id), "the target is identified but not seen in detail");
         var score = sim.ViewOf(shooter).Score(shooter, target, null);
         target.ApplyDamage(MechLocation.LeftTorso, 400); target.Stress = StressLevel.Panicked;
         foreach (var bin in target.Ammo.ToArray()) while (target.AmmoRemaining(target.Spec.Ammo.Single(item => item.Id == bin.Id).AmmoKind) > 0 && target.ConsumeAmmo(target.Spec.Ammo.Single(item => item.Id == bin.Id).AmmoKind)) { }
         check(sim.ViewOf(shooter).Score(shooter, target, null) == score, "damage, stress and ammunition of an identified target do not change its score");
-        shooter.Position = new Vector2(0, 900); sim.RefreshDetection();
+        shooter.Position = new Vector2(0, 700); sim.RefreshDetection();
         var detailed = sim.ViewOf(shooter).Score(shooter, target, null);
-        var fresh = Friend("awesome", Vector2.Zero); var compare = Battle(Enemy("griffin", new(0, 900)), fresh); compare.EnemyAiEnabled = false;
+        var fresh = Friend("awesome", Vector2.Zero); var compare = Battle(Enemy("griffin", new(0, 700)), fresh); compare.EnemyAiEnabled = false;
         check(sim.DetailsVisible(CombatSide.Enemy, target.Id) && detailed > compare.ViewOf(compare.Units[0]).Score(compare.Units[0], fresh, null),
             "a target seen in detail scores higher for its damage");
     }
@@ -201,7 +201,8 @@ internal static class TacticsChecks
         check(corporal.AiMove == AiMovement.Keep && Math.Abs(corporal.Position.X) < 5, "a Corporal holds its range rather than strafing");
 
         // A Catapult told to stand off 1,200 m from a Locust, whose longest weapon reaches 810 m, stands still to fire.
-        var sniper = Enemy("catapult", Vector2.Zero); sniper.PreferredDistance = 1200; var locust = Friend("locust", new(0, -1200));
+        // The Locust runs hot, so the Catapult sees it that far off.
+        var sniper = Enemy("catapult", Vector2.Zero); sniper.PreferredDistance = 1200; var locust = Friend("locust", new(0, -1200)); locust.AddHeat(30);
         var range = Battle(sniper, locust); range.Advance(3);
         check(sniper.AiMove == AiMovement.Still && sniper.Position.Length() < 5 && sniper.ShotsFired > 0,
             "beyond every visible enemy's reach, a mech stands still to fire");
@@ -215,11 +216,13 @@ internal static class TacticsChecks
     {
         // The Awesome anchors the lance; a Wolverine has strayed 800 m from it. Their target is in sight but beyond their weapons.
         var anchor = Enemy("awesome", Vector2.Zero, number: 1); var stray = Enemy("wolverine", new(800, 0), number: 2);
-        var sim = Battle(anchor, stray, Friend("awesome", new(0, -2100)));
+        // The target runs hot, so they see it that far off.
+        var target = Friend("awesome", new(0, -2100)); target.AddHeat(40);
+        var sim = Battle(anchor, stray, target);
         sim.Advance(.05);
         check(stray.Order == CombatOrder.Move && stray.Destination.DistanceTo(anchor.Position) <= CombatRules.CohesionRadius / 2 && stray.Movement == MovementMode.Run
             && anchor.Order == CombatOrder.Attack, "a member separated from its group runs back to it rather than starting a fight of its own");
-        sim.Advance(60);
+        for (var second = 0; second < 60; second++) { target.AddHeat(40 - target.Heat); sim.Advance(1); }
         check(stray.Order == CombatOrder.Attack && stray.Position.DistanceTo(anchor.Position) <= CombatRules.CohesionRadius,
             "back with its group, it engages again");
 
@@ -462,6 +465,7 @@ internal static class TacticsChecks
 
         // Beyond its LRMs' reach of a target it cannot see, fire support looks for a firing position as any mech does.
         var spotter = Enemy("awesome", new(200, 0), number: 1); var seeker = Enemy("catapult", new(0, 150), number: 2); var remote = Friend("awesome", new(0, -1900));
+        remote.AddHeat(30); // Hot enough for the spotter to see it that far off.
         var far = BattleOn(screen, spotter, seeker, remote);
         far.Advance(.05);
         var outranged = seeker.Weapons.Where(weapon => CombatRules.IsLrm(weapon.Spec.Kind)).All(weapon => weapon.MaximumRange < seeker.Position.DistanceTo(remote.Position));
@@ -529,7 +533,7 @@ internal static class TacticsChecks
         wounded.Locations[MechLocation.LeftArm].Armor = 0;
         finishing.Advance(.05);
         var close = finishing.DetailsVisible(CombatSide.Enemy, wounded.Id) && hunter.HeatLimit == CombatRules.FinishingHeatLimit;
-        var far = Pair(new(0, -1700), out var distant, out _, out var stripped);
+        var far = Pair(new(0, -1200), out var distant, out _, out var stripped);
         stripped.Locations[MechLocation.LeftArm].Armor = 0;
         far.Advance(.05);
         check(close && far.Detected(CombatSide.Enemy, stripped.Id) && !far.DetailsVisible(CombatSide.Enemy, stripped.Id) && distant.HeatLimit == CombatRules.DefaultHeatLimit,

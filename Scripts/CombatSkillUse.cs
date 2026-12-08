@@ -40,13 +40,6 @@ public sealed partial class CombatSimulation
                 seeing[0].Use = seeing[0].Use with { SoleSpotterSeconds = seeing[0].Use.SoleSpotterSeconds + CombatRules.StepSeconds };
         }
     }
-    /// <summary>The observer itself identifies the target: within its detection radius, with clear sight.</summary>
-    private bool Identifies(CombatUnit observer, CombatUnit target)
-    {
-        var radius = CombatRules.DetectionRadius(observer, target);
-        return observer.Position.DistanceSquaredTo(target.Position) <= radius * radius && Sight(observer, target);
-    }
-
     /// <summary>The skills whose gain checks succeeded for a friendly MechWarrior who survived the battle: none for an enemy or a
     /// pilot killed. The draw depends only on the battle's seed, the unit and what it did, so a co-op replica rolls the same.</summary>
     public WarriorSkill[] SkillGains(CombatUnit unit)

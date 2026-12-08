@@ -126,7 +126,8 @@ internal static class PatrolChecks
         var scout = sim.Units.First(unit => unit.Side == CombatSide.Friendly);
         var post = sim.Patrol!.Layout.Posts[0];
         scout.Position = sim.Terrain.ReachableDestination(post, post + (sim.Patrol.Layout.Posts[0] - sim.Patrol.Layout.Locations[0]).Normalized() * -150);
-        sim.Advance(.1);
+        // Its pilots may need a moment to see a pilot with better Sensors.
+        sim.Advance(sim.Units.Where(unit => unit.Group == 0).Min(unit => CombatRules.DetectionDelay(unit, scout)) + .1);
         var woke = !sim.Patrol.Groups[0].Passive;
         var other = sim.Patrol.Groups[1].Passive || sim.Units.Where(unit => unit.Group == 1).Any(unit => sim.Units.Where(f => f.Side == CombatSide.Friendly)
             .Any(f => f.Position.DistanceTo(unit.Position) < 1000));

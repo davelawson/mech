@@ -10,7 +10,17 @@ Prefer engageable AI Attack target, then priority target, retained current targe
 
 Current pilot generation/skill budgets are specified in [Generated MechWarriors](../campaign/personnel.md#generated-mechwarriors); they supersede the original fixed three-skill catalog allocations.
 
-`identification radius = 1500 m × (1 + (6 − Sensors) / 4) × (0.5 + (target tonnage − 20) / 160)`; Detailed radius is half. Clamp signature mass to 20–100 t; effective Sensors extends from 2 through Untrained 7 plus stress penalties. Use continuous planar distance, boundaries included. Sensors 6 identifies 20/100 t targets at 750/1,500 m; Sensors 2 at 1,500/3,000 m. Require clear terrain sight and share each side's best active observation; disabled/destroyed observers contribute none but remain observable.
+`identification radius = 1500 m × (1 + (6 − Sensors) / 4) × (0.5 + (target tonnage − 20) / 160) × signature`, reduced by the observer's [sensor damage](damage.md#critical-hits); Detailed radius is half. Clamp target mass to 20–100 t; effective Sensors extends from 2 through Untrained 7 plus stress penalties. Use continuous planar distance, boundaries included. At signature ×1, Sensors 6 identifies 20/100 t targets at 750/1,500 m; Sensors 2 at 1,500/3,000 m. Require clear terrain sight and share each side's best active observation; disabled/destroyed observers contribute none but remain observable.
+
+**Signature** is the product of three factors of the target as it stands now ([values](../tuning/space.md#space-and-time)):
+
+- **Vegetation:** its [vegetation level](terrain.md#trees): light ×⅔, heavy ×⅓; ×1 while airborne.
+- **Movement:** its instantaneous ground speed, measured as [evasiveness](../evasiveness.md) measures speed (reverse counts; airborne, the jump's distance over flight time): ×⅔ standing still, rising evenly to ×1.5 at 100 km/h or more; doubled while airborne.
+- **Heat:** `1 + heat / 30`, from ×1 at no heat to ×3 at 60, capped there.
+
+A standing, cold mech in the open is seen at ⅔ of its range; the extremes are ×²⁄₉ (still, cold, heavy vegetation) and ×9 (jumping at 100 km/h or more at heat 60).
+
+**Detection delay.** An observer identifies a target only after keeping it within its radius, with clear sight, for one second per level by which the target's effective Sensors beats its own (lower is better), both including stress; none otherwise. A wreck (destroyed or disabled) has no Sensors skill at all and is never delayed. Each observer times each target separately, even while its side already holds the contact, so another observer takes over without a gap. Leaving range or sight restarts that observer's delay; once passed, it stays passed while observation lasts, even if stress later lengthens it. When the side loses all detection, the full delay applies again. Detailed status needs no separate delay. The spotter of a first contact is the nearest observer whose delay has passed.
 
 Identified exposes chassis model and physical clues (lost limbs, wrecks, movement); Detailed exposes live armor/rear armor/structure and effective equipment state, including lost bins/locations, but never ammo depletion. Leaving Detailed hides live condition immediately; losing all detection leaves a stationary last-known marker. Shared identification permits in-range shots with the shooter's own sight (or legal indirect fire). Post-battle reports remain fully detailed. Piloting sets knockdown target numbers and stand-up duration.
 

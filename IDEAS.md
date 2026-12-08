@@ -172,6 +172,8 @@ Starting mechs should be deducted from a budget
 
 - Scout ranging and fire-support trailing apply only to a standard battle's advance. Patrols and Take and Hold waves could use them too.
 
+- The AI ignores signature: scouts race ahead fully visible, no one waits in woods to ambush, and heat limits don't weigh being seen.
+
 - Fire support's push-back can move a firing position out of the sight it was chosen for, and the pushed goal isn't snapped to reachable ground.
 
 - Supporting forces fighting alongside the company could use the enemy tactics layer, which is written for any AI-controlled side.
@@ -185,6 +187,8 @@ Starting mechs should be deducted from a budget
 - Mechs' preferred range is a third of each weapon's reach, weighted by full damage. It ignores laser damage falloff and LRMs' freedom from the range penalty, so LRM boats could stand further off and laser mechs could close in.
 
 ### Balance
+
+- Re-measure the skill-growth averages. The Sensors and Piloting weights were calibrated on November 24, 2026 under the old detection ranges.
 
 - Whole-mech salvage cost goes by weight class (6/9/12/15 picks); consider scaling it with tonnage or the mech's value, so a 20-ton and a 35-ton Light don't cost the same.
 
@@ -290,8 +294,6 @@ Starting mechs should be deducted from a budget
 - Cliff bands around the cleared drop zones and rendezvous follow those areas' straight edges, so from above they form rectangular rings. Vary the clear areas' edges so the cliffs around them look natural.
 
 - Where a scarp is only a cell or two wide, faint streaks of grass colour show on the rock face.
-
-- Vegetation level (none/light/heavy) should affect sensors and detection: decide whose level counts, how much range it costs, and how players read it.
 
 - Weapons fire (missiles, autocannon, explosions) could knock trees down.
 

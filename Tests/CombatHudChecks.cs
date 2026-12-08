@@ -164,7 +164,7 @@ public partial class SmokeTests
                 $"every mech whose condition is known carries a condition bar, and friendlies a heat bar: {string.Join(", ", field.Labels.Select(label => label.Text))}");
             var pairs = field.Labels.SelectMany(a => field.Labels.Where(b => b != a).Select(b => a.Rect.Intersects(b.Rect)));
             Check(!pairs.Any(overlap => overlap), $"labels of mechs standing together do not overlap: {string.Join("; ", field.Labels.Select(label => label.Rect))}");
-            enemy.Position = new(0, -CombatRules.DetectionRadius(friends[0], enemy) * .75f); sim.RefreshDetection(); await Frames(); await Frames();
+            enemy.Position = new(0, -sim.DetectionRadius(friends[0], enemy) * .75f); sim.RefreshDetection(); await Frames(); await Frames();
             Check(!sim.DetailsVisible(CombatSide.Friendly, enemy.Id) && field.Labels.Single(label => label.Unit == enemy).Condition == false, "an enemy's condition stays hidden until its details are known");
             var plain = field.Labels.Single(label => label.Unit == friends[0]).Size.Y;
             friends[0].SpeedEvasiveness = 2.2; friends[0].JankEvasiveness = .4; enemy.SpeedEvasiveness = 1.6; enemy.JankEvasiveness = 2.5; await Frames();

@@ -13,7 +13,8 @@ public partial class SmokeTests
         var sim = CombatSimulation.DeployOnTerrain(roster, roster.Mechs.Select(unit => unit.Id), BattlefieldTerrain.Flat);
         var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
         for (var i = 0; i < friends.Length; i++) friends[i].Position = new(i * 600, 0);
-        var enemy = sim.Units.First(unit => unit.Side == CombatSide.Enemy); enemy.Position = new(150, 0);
+        // Standing at heat 15, the enemy's signature is exactly ×1.
+        var enemy = sim.Units.First(unit => unit.Side == CombatSide.Enemy); enemy.Position = new(150, 0); enemy.AddHeat(15);
         sim.RefreshDetection();
         var field = new CombatViewport { Size = new(900, 650) };
         AddChild(field);
@@ -33,6 +34,15 @@ public partial class SmokeTests
                 && field.SensorRangeText.Contains("identify 750–1500 m (blue) · status 375–750 m (gold)"),
                 "target-specific group readout reports separate identification and status minimum–maximum ranges");
             await Capture("combat-range-union-inspection");
+            static bool Near(IEnumerable<float> ranges, params float[] expected) => ranges.Zip(expected).All(pair => Math.Abs(pair.First - pair.Second) < .01f);
+            enemy.AddHeat(30 - enemy.Heat); sim.RefreshDetection();
+            Check(Near(field.DetectionRanges.Select(range => range.Identification), 1000, 2000),
+                "a detailed contact's rings count its whole signature: standing at heat 30, ×⅔ × 2");
+            enemy.Position = new(-1100, 0); sim.RefreshDetection();
+            Check(sim.Detected(CombatSide.Friendly, enemy.Id) && !sim.DetailsVisible(CombatSide.Friendly, enemy.Id)
+                && Near(field.DetectionRanges.Select(range => range.Identification), 500, 1000),
+                "an identified contact's rings count only the movement it can be seen making");
+            enemy.Position = new(150, 0); enemy.AddHeat(15 - enemy.Heat); sim.RefreshDetection();
             field.Selection = [friends[1].Id, friends[0].Id];
             Check(field.DetectionRanges.Select(range => range.Identification).Order().SequenceEqual([750f, 1500f]),
                 "changing selection order preserves the group's coverage");

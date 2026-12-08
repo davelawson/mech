@@ -212,25 +212,35 @@ internal static partial class CombatChecks
     /// <summary>Contact calls in co-op: the closest of the mechs that first see an enemy calls it in, heard only by its own player.</summary>
     private static void CheckContactCalls(Action<bool, string> check, ForceRoster roster)
     {
-        var sim = Deploy(roster, roster.Mechs.Select(item => item.Id)); sim.EnemyAiEnabled = false;
+        var sim = Deploy(roster, roster.Mechs.Select(item => item.Id)); sim.EnemyAiEnabled = false; sim.NerveChecksEnabled = false;
+        foreach (var unit in sim.Units) unit.Firing = FiringMode.HoldFire;
         var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray(); var foes = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).ToArray();
         var mine = friends.First(unit => unit.Lance == Campaign.LeaderSlot); var theirs = friends.First(unit => unit.Lance == 1);
+        // Lets the spotters' detection delays pass.
+        void Settle(CombatUnit foe)
+        {
+            sim.Paused = false; sim.Advance(new[] { mine, theirs }.Max(unit => CombatRules.DetectionDelay(unit, foe)) + .2); sim.Paused = true;
+        }
         // The two spotters in the middle; everyone else far apart, out of sight of each other.
         for (var i = 0; i < friends.Length; i++) friends[i].Position = new(-2800, -2800 + 40 * i);
         for (var i = 0; i < foes.Length; i++) foes[i].Position = new(2800, 2800 + 40 * i);
         mine.Position = Vector2.Zero; theirs.Position = new(0, 150); sim.RefreshDetection();
+        // The leader's pilot has the sharper Sensors; stressed, both need the same moment to see the enemy.
+        mine.Stress = StressLevel.Stressed;
+        check(CombatRules.DetectionDelay(mine, foes[0]) == CombatRules.DetectionDelay(theirs, foes[0]), "both spotters take as long to see the first enemy");
         var (leader, player) = (new CombatAlertWatch(sim, Campaign.LeaderSlot), new CombatAlertWatch(sim, 1));
         check(leader.Poll().Count == 0 && player.Poll().Count == 0 && sim.Contacts(CombatSide.Friendly).Count == 0, "no one is in sight to begin with");
         string Clip(CombatUnit spotter, CombatUnit foe, string level) => PilotVoices.Find(spotter.Warrior.Voice)!.Clip(PilotVoices.Spotted(foe.Spec.WeightClass), level);
 
-        foes[0].Position = new(0, 250); sim.RefreshDetection();
+        foes[0].Position = new(0, 250); Settle(foes[0]);
         var (heard, called) = (leader.Poll(), player.Poll());
         check(sim.Contacts(CombatSide.Friendly)[foes[0].Id].SpottedBy == theirs.Id, "of two mechs that see an enemy at once, the closer spots it");
         check(heard is [{ Kind: AlertKind.Contact, Voice: null }] && called is [{ Kind: AlertKind.Contact } call] && call.Voice == Clip(theirs, foes[0], PilotVoices.Calm),
             "a contact another player's mech spots is called on their side, and is only a line in the feed on this one");
 
         mine.Stress = StressLevel.Stressed; leader.Poll(); player.Poll();
-        foes[1].Position = new(0, -250); sim.RefreshDetection();
+        // The other spotter is out of sight meanwhile.
+        theirs.Position = new(-2800, 2800); foes[1].Position = new(0, -250); Settle(foes[1]);
         (heard, called) = (leader.Poll(), player.Poll());
         check(heard is [{ Kind: AlertKind.Contact } stressed] && stressed.Voice == Clip(mine, foes[1], PilotVoices.Stressed) && called is [{ Voice: null }],
             "a stressed MechWarrior calls a contact in stressed");

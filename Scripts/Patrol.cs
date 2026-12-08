@@ -243,14 +243,8 @@ public sealed partial class CombatSimulation
             }
             if (!group.Passive) continue;
             var company = CompanyOnField.ToArray();
-            if (Members(index).Any(member => company.Any(target => Observes(member, target)))) group.Passive = false;
+            if (Members(index).Any(member => company.Any(target => Identifies(member, target)))) group.Passive = false;
         }
-    }
-
-    private bool Observes(CombatUnit observer, CombatUnit target)
-    {
-        var radius = CombatRules.DetectionRadius(observer, target);
-        return observer.Position.DistanceSquaredTo(target.Position) <= radius * radius && Sight(observer, target);
     }
 
     /// <summary>Active groups engage the company mechs their side detects, under the group tactics. With none detected they head for the latest
