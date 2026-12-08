@@ -652,12 +652,14 @@ public partial class SmokeTests
             Check(sim.FelledTrees.Count > 0 && sim.FelledTrees.All(felled => drawnTrees[felled.Tree].Basis.Y.Normalized().Dot(Vector3.Up) < .3f),
                 $"felled trees lie toppled in their shape's batch ({sim.FelledTrees.Count} felled)");
         }
-        var hill = HighestGround(terrain);
-        friends[0].Position = hill; await Frames();
+        // Paused, so the mech stays on the hilltop however slowly frames come, while the view still draws it there.
+        var hill = HighestGround(terrain); var running = !sim.Paused; sim.Paused = true;
+        friends[0].Position = friends[0].Destination = hill; await Frames();
         Check(tactical.Battlefield.FindChildren("*", "Node3D", true, false).OfType<MechModel>().Any(model =>
             Math.Abs(model.Position.X - hill.X) < .3f && Math.Abs(model.Position.Z - hill.Y) < .3f
-            && Math.Abs(model.Position.Y - terrain.HeightAt(hill)) < .3f), "rendered mechs stand at the simulation hill elevation");
+            && Math.Abs(model.Position.Y - terrain.HeightAt(hill)) < .3f), $"rendered mechs stand at the simulation hill elevation: hill {hill} at {terrain.HeightAt(hill):0.00} m, mech at {friends[0].Position} (prone {friends[0].Prone}, altitude {friends[0].Altitude:0.00}), models at {string.Join(", ", tactical.Battlefield.FindChildren("*", "Node3D", true, false).OfType<MechModel>().Select(model => model.Position))}");
         await Capture("terrain-elevation");
+        sim.Paused = !running;
         // Close on a junction where one road ends on another, for the asphalt, its markings and the joining road tucked beneath.
         var junction = terrain.Roads.Select((road, index) => (road, joins: terrain.RoadJoins[index]))
             .SelectMany(entry => new[] { (entry.joins.Start, entry.road.Course[0]), (entry.joins.End, entry.road.Course[^1]) })

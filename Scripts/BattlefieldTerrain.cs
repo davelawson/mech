@@ -113,7 +113,7 @@ public sealed partial class BattlefieldTerrain
             {
                 var (floor, footing) = (BuildingFloor(building), BuildingFooting(building));
                 return building.Blocks.Select(block => new Solid(block.Offset, block.HalfSize, MathF.Cos(block.Yaw), MathF.Sin(block.Yaw), block.Round,
-                    Math.Min(-15, footing - 15), floor + block.Height));
+                    block.Base > 0 ? floor + block.Base : Math.Min(-15, footing - 15), floor + block.Height));
             }))
             .ToArray();
         _barriers = Patches.Where(patch => patch.Kind is TerrainKind.Lava or TerrainKind.DeepWater).ToArray();
@@ -259,7 +259,7 @@ public sealed partial class BattlefieldTerrain
             // A settlement the river took entirely leaves no streets behind.
             settlements.Streets.RemoveAll(street => buildings.All(building => building.Cluster != street.Cluster));
             var roads = GenerateRoads(random, relief, settlements.Streets, buildings, plan);
-            var settled = SettledDistance(buildings, settlements.Streets);
+            var settled = SettledDistance(buildings, roads.Map.Streets);
             // Island settlements are joined by bridges first; sand bars join what is still cut off.
             if (biome == Mech.Biome.Archipelago)
             {

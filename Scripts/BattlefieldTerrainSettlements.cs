@@ -83,15 +83,17 @@ public sealed partial class BattlefieldTerrain
     private static SettlementPlan? Settlements(Biome biome, Random random, float[] relief, Func<Vector2, float> clearDistance, Func<float, Vector2> place,
         ObjectiveSettlement? objective, float land)
     {
-        var clusterCount = MinClusters + random.Next(MaxClusters - MinClusters + 1);
-        var total = MinBuildings + random.Next(MaxBuildings - MinBuildings + 1);
+        // The objective settlement counts toward the battlefield's settlements and buildings; the others share what is left.
+        var fixedClusters = objective is null ? 0 : 1;
+        var total = Math.Max(MinBuildings + random.Next(MaxBuildings - MinBuildings + 1), objective?.Buildings ?? 0) - (objective?.Buildings ?? 0);
+        var clusterCount = Math.Min(MinClusters + random.Next(MaxClusters - MinClusters + 1), MaxClusters - fixedClusters);
+        if (objective is not null) clusterCount = Math.Min(clusterCount, total);
         var weights = Enumerable.Range(0, clusterCount).Select(_ => .5f + random.NextSingle()).ToArray();
         var sizes = weights.Select(weight => Math.Max(1, (int)(total * weight / weights.Sum()))).ToArray();
-        for (var i = 0; sizes.Sum() < total; i = (i + 1) % clusterCount) sizes[i]++;
-        for (var i = 0; sizes.Sum() > total; i = (i + 1) % clusterCount) if (sizes[i] > 1) sizes[i]--;
+        for (var i = 0; clusterCount > 0 && sizes.Sum() < total; i = (i + 1) % clusterCount) sizes[i]++;
+        for (var i = 0; clusterCount > 0 && sizes.Sum() > total; i = (i + 1) % clusterCount) if (sizes[i] > 1) sizes[i]--;
         var plan = new SettlementPlan([], [], []);
         var occupied = new List<Vector2>();
-        var fixedClusters = objective is null ? 0 : 1;
         float Ground(Vector2 point) => Sample(relief, point);
         float Between(float min, float max) => min + random.NextSingle() * (max - min);
         for (var cluster = 0; cluster < clusterCount + fixedClusters; cluster++)
@@ -167,6 +169,15 @@ public sealed partial class BattlefieldTerrain
                         var side = direction.Orthogonal() * 12;
                         var cross = Math.Abs(Ground(point + side) - Ground(point - side)) / 24;
                         if (grade > StreetGrade || cross > StreetCrossSlope) continue;
+                        // Every 5 m along the step too, so no fold of ground between steps is steeper.
+                        var even = true;
+                        for (var part = 1; part <= 3 && even; part++)
+                        {
+                            var near = at + direction * (part - 1) * 5; var far = at + direction * part * 5;
+                            even = Math.Abs(Ground(far) - Ground(near)) / 5 <= StreetGrade
+                                && Math.Abs(Ground(far + direction.Orthogonal() * 6) - Ground(far - direction.Orthogonal() * 6)) / 12 <= StreetCrossSlope;
+                        }
+                        if (!even) continue;
                         var cost = grade * 6 + cross * 1.5f + Math.Abs(turn - bend) * .6f + random.NextSingle() * .15f;
                         if (cost < best) { best = cost; next = point; turned = heading + turn; }
                     }
@@ -225,8 +236,10 @@ public sealed partial class BattlefieldTerrain
             {
                 var courses = raw.Select(points => Resample(Smooth(points, 3), 5)).ToArray();
                 var placed = Place(courses);
-                if (placed.Count >= count) return Finish(courses, placed);
-                for (int added = 0, tries = 0; added < 4 && tries < 40; tries++) if (Grown()) added++;
+                if (placed.Count < count) { for (int added = 0, tries = 0; added < 4 && tries < 40; tries++) if (Grown()) added++; continue; }
+                // A town whose buildings all face one or two ways reads as a grid: try the settlement again.
+                var finished = Finish(courses, placed);
+                return count < 10 || Facings(finished.Item1) >= 3 ? finished : null;
             }
             return null;
 
@@ -339,6 +352,20 @@ public sealed partial class BattlefieldTerrain
         }
     }
 
+    /// <summary>The most ways a settlement's buildings face, each more than 10° from the others, ignoring quarter turns.</summary>
+    internal static int Facings(IEnumerable<TerrainBuilding> buildings)
+    {
+        const float quarter = MathF.PI / 2, apart = 10 * MathF.PI / 180;
+        var facings = buildings.Select(building => (building.Rotation % quarter + quarter) % quarter).Order().ToArray();
+        return facings.Length == 0 ? 0 : Enumerable.Range(0, facings.Length).Max(first =>
+        {
+            var picked = new List<float>();
+            foreach (var facing in facings.Skip(first).Concat(facings.Take(first).Select(facing => facing + quarter)))
+                if (picked.Count == 0 || facing - picked[^1] > apart) picked.Add(facing);
+            if (picked.Count > 1 && picked[0] + quarter - picked[^1] <= apart) picked.RemoveAt(picked.Count - 1);
+            return picked.Count;
+        });
+    }
     /// <summary>Whether two convex outlines stand at least <paramref name="gap"/> apart along some edge's normal.</summary>
     private static bool Separated(Vector2[] a, Vector2[] b, float gap)
     {

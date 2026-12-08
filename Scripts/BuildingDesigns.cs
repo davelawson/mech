@@ -31,8 +31,9 @@ public enum Paint : byte { Wall, Accent, Roof, Trim, Stone, Wood, Concrete, Meta
 public readonly record struct BuildingPart(PartShape Shape, Vector3 Base, Vector3 Size, Paint Paint, float Yaw = 0, float Taper = 1);
 
 /// <summary>One solid prism of a building design: a box turned by <paramref name="Yaw"/>, or an upright cylinder of radius HalfSize.X,
-/// rising <paramref name="Height"/> above the building's floor.</summary>
-public readonly record struct BuildingBlock(Vector2 Offset, Vector2 HalfSize, float Yaw, bool Round, float Height);
+/// rising <paramref name="Height"/> above the building's floor. A raised block, such as a canopy or a tank on legs, starts
+/// <paramref name="Base"/> above the floor, so sight and fire pass beneath it; mechs still cannot walk under one.</summary>
+public readonly record struct BuildingBlock(Vector2 Offset, Vector2 HalfSize, float Yaw, bool Round, float Height, float Base = 0);
 
 /// <summary>Where in a settlement a design tends to stand: sheds and huts on the edges, landmarks and tall buildings in a town's core.</summary>
 public enum BuildingTier { Outskirts, Common, Core }
@@ -114,7 +115,7 @@ public sealed class BuildingDesign
                 if (!solid) continue;
                 var round = part.Shape is PartShape.Cylinder or PartShape.Dome or PartShape.Sphere;
                 var half = round ? Vector2.One * Math.Max(part.Size.X, part.Size.Z) / 2 : new Vector2(part.Size.X, part.Size.Z) / 2;
-                blocks.Add(new(new(part.Base.X, part.Base.Z), half, part.Yaw, round, part.Base.Y + part.Size.Y));
+                blocks.Add(new(new(part.Base.X, part.Base.Z), half, part.Yaw, round, part.Base.Y + part.Size.Y, part.Base.Y));
             }
             // Each part that is not a block itself raises the smallest block it stands on to its top.
             foreach (var (part, solid) in _parts)

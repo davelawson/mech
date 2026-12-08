@@ -28,7 +28,7 @@ public sealed partial class BattlefieldTerrain
     /// <summary>The steepest grade a road's bed climbs, and its cut and fill banks.</summary>
     private const float RoadGrade = .2f, RoadBank = .5f;
     /// <summary>Beyond a settlement's streets and the ground under its buildings, a road's cut and fill fades in over this distance.</summary>
-    private const float SettledBlend = 45;
+    private const float SettledBlend = 60;
     /// <summary>The longest bridge over a river, and over the sea.</summary>
     private const float RiverSpan = 400, SeaSpan = 1200;
     /// <summary>The longest detour a road takes to avoid building a bridge.</summary>
@@ -239,6 +239,16 @@ public sealed partial class BattlefieldTerrain
         var map = liquids.Map;
         LiquidShape? Shape(int index) => map.Owners[index] >= 0 ? map.Bodies[map.Owners[index]].Shape : null;
         bool Wet(int index) => Shape(index) is LiquidShape.River or LiquidShape.Sea || liquids.Channel[index];
+        // A street running into a river or the sea ends on dry ground a sample short of it; one crossing a river midway is bridged.
+        streets = streets.Select(lane =>
+        {
+            var course = lane.Course; int first = 0, last = course.Count - 1;
+            while (first <= last && Wet(Node(course[first]))) first++;
+            while (last >= first && Wet(Node(course[last]))) last--;
+            if (first > 0) first++;
+            if (last < course.Count - 1) last--;
+            return (last - first) * 10 >= 40 ? lane with { Course = course.Skip(first).Take(last - first + 1).ToArray() } : null;
+        }).OfType<TerrainStreet>().ToArray();
         var lakeNear = new bool[count];
         for (var index = 0; index < count; index++)
             if (Shape(index) == LiquidShape.Lake)
@@ -274,9 +284,14 @@ public sealed partial class BattlefieldTerrain
         foreach (var lane in streets)
             foreach (var point in lane.Course)
             {
-                var (minX, minZ) = Cell(point - new Vector2(CellSize, CellSize)); var (maxX, maxZ) = Cell(point + new Vector2(CellSize, CellSize));
+                var (minX, minZ) = Cell(point - new Vector2(CellSize * 2, CellSize * 2)); var (maxX, maxZ) = Cell(point + new Vector2(CellSize * 2, CellSize * 2));
                 for (var z = minZ; z <= maxZ; z++) for (var x = minX; x <= maxX; x++)
-                    if (Point(Index(x, z)).DistanceTo(point) <= CellSize * .75f) owner[Index(x, z)] = lane.Cluster;
+                {
+                    var distance = Point(Index(x, z)).DistanceTo(point);
+                    if (distance <= CellSize * .75f) owner[Index(x, z)] = lane.Cluster;
+                    // Every node whose height shapes the ground under the street keeps it.
+                    if (distance <= CellSize * 1.5f) footing[Index(x, z)] = true;
+                }
             }
         var street = owner.Select(cluster => cluster >= 0).ToArray();
         var settled = DistanceTo(index => street[index] || footing[index]);

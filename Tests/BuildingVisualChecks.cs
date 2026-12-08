@@ -58,11 +58,18 @@ public partial class SmokeTests
                     holder.AddChild(new Label3D
                     {
                         Text = design.Name, Position = at + new Vector3(0, .3f, spacing * .42f), RotationDegrees = new Vector3(-90, 0, 0),
-                        FontSize = 96, PixelSize = .02f, Modulate = Colors.White, OutlineSize = 16,
+                        FontSize = 96, PixelSize = .032f, Modulate = Colors.White, OutlineSize = 20,
                     });
                 }
-                camera.Position = new Vector3(0, 165, 100); camera.LookAt(new Vector3(0, 0, 2));
-                await Frames(); await Capture($"buildings-{sheet + 1}");
+                // Orthographic, looking down at 60°, so every row and its label fits the frame.
+                camera.Projection = Camera3D.ProjectionType.Orthogonal; camera.Size = 158;
+                camera.Position = new Vector3(0, 300 * MathF.Sin(Mathf.Pi / 3), 300 * MathF.Cos(Mathf.Pi / 3)); camera.LookAt(new Vector3(0, 0, 4));
+                await Frames();
+                var frame = viewport.GetVisibleRect();
+                Check(holder.GetChildren().OfType<Label3D>().All(label => frame.HasPoint(camera.UnprojectPosition(label.Position))
+                        && frame.HasPoint(camera.UnprojectPosition(label.Position - new Vector3(0, 0, spacing * .42f) + Vector3.Up * 14))),
+                    $"contact sheet {sheet + 1} frames every design and its label");
+                await Capture($"buildings-{sheet + 1}");
                 holder.QueueFree();
             }
 
@@ -82,6 +89,7 @@ public partial class SmokeTests
                     var middle = settlement.Aggregate(Vector2.Zero, (sum, building) => sum + building.Center) / settlement.Count();
                     var radius = settlement.Max(building => building.Center.DistanceTo(middle) + building.Reach);
                     var focus = new Vector3(middle.X, terrain.HeightAt(middle), middle.Y);
+                    camera.Projection = Camera3D.ProjectionType.Perspective;
                     camera.Position = focus + new Vector3(radius * .35f, radius * .9f + 30, radius * 1.1f + 40); camera.LookAt(focus);
                     await Frames(); await Capture($"settlement-{biome}-{seed}-{settlement.Key}".ToLowerInvariant());
                 }

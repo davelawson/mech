@@ -582,18 +582,16 @@ internal static class TerrainChecks
         }
         // The streets are walkable from end to end, and joined to the drop zones.
         var spawn = terrain.Component(new Vector2(0, CombatRules.DeploymentDepth));
-        var rivers = terrain.Liquids.Where(body => body.Shape == LiquidShape.River).SelectMany(body => body.Course).ToArray();
         foreach (var street in terrain.Streets)
         {
             var dry = street.Course.Where(point => terrain.LiquidAt(point) is null && !terrain.OnDeck(point)).ToArray();
             var walkable = dry.Where(terrain.Passable).ToArray();
             check(walkable.Length == dry.Length && walkable.All(point => terrain.Component(point) == spawn),
                 $"{name} street of settlement {street.Cluster} is walkable end to end: {walkable.Length} of {dry.Length}");
-            // A river's trench, carved after the settlements, may steepen the banks a street runs down to it.
-            var grades = street.Course.Zip(street.Course.Skip(1)).Where(pair => !terrain.OnDeck(pair.First) && !terrain.OnDeck(pair.Second)
-                    && terrain.LiquidAt(pair.First) is null && terrain.LiquidAt(pair.Second) is null && rivers.All(point => point.DistanceTo(pair.First) > 250))
+            var grades = street.Course.Zip(street.Course.Skip(1)).Where(pair => !terrain.OnDeck(pair.First) && !terrain.OnDeck(pair.Second))
                 .Select(pair => Math.Abs(terrain.HeightAt(pair.Second) - terrain.HeightAt(pair.First)) / pair.First.DistanceTo(pair.Second)).ToArray();
-            check(grades.All(grade => grade <= .25f), $"{name} streets follow the lie of the land: steepest {grades.DefaultIfEmpty().Max():0.00}");
+            check(grades.All(grade => grade <= .2f), $"{name} streets follow the lie of the land, within the road grade: steepest {grades.DefaultIfEmpty().Max():0.00}");
+            check(street.Course.All(point => terrain.LiquidAt(point) is null || terrain.OnDeck(point)), $"{name} streets cross liquid only on bridges");
         }
     }
     private static void CheckBuildings(Action<bool, string> check)
@@ -633,6 +631,13 @@ internal static class TerrainChecks
         check(Math.Abs(floor - hill.GroundAt(new(90, 0))) < .2f && hill.BuildingFooting(house) < floor - 4 && Math.Abs(hill.ObstacleTop(new(100, 0)) - (floor + 8)) < .01f
             && hill.RayDistance(new(100, 100, 0), Vector3.Down, 200) is { } top && Math.Abs(top - (100 - floor - 8)) < .01f,
             $"a building on a slope stands on its highest ground: floor {floor:0.0}");
+        // Sight and fire pass beneath a raised block, such as a fuel stop's canopy between its posts, but not through it.
+        var fuel = new TerrainBuilding(BuildingDesigns.All.Single(design => design.Name == "Fuel stop"), 0, Vector2.Zero, 0);
+        var canopy = fuel.Blocks.Single(block => block.Base > 0);
+        var forecourt = new BattlefieldTerrain(8, [], [], [fuel]);
+        check(forecourt.SolidRayDistance(new(canopy.Offset.X, 2.5f, canopy.Offset.Y - 40), Vector3.Back, 80) is null
+            && forecourt.SolidRayDistance(new(canopy.Offset.X, canopy.Base + .3f, canopy.Offset.Y - 40), Vector3.Back, 80) is { } underside && Math.Abs(underside - (40 - canopy.HalfSize.Y)) < .01f
+            && !forecourt.Passable(canopy.Offset), "sight passes beneath a raised block but not through it, and no mech walks under it");
         // An irregular building blocks only where it stands, not across its bounding box.
         var hub = BuildingDesigns.All.Single(design => design.Name == "Hub");
         var star = new BattlefieldTerrain(7, [], [], [new(hub, 0, Vector2.Zero, 0)]);
@@ -673,7 +678,7 @@ internal static class TerrainChecks
     private static void CheckNavigationQueries(BattlefieldTerrain terrain, Action<bool, string> check)
     {
         var from = new Vector2(-360, 1920); var to = new Vector2(360, -1920);
-        Vector2[] expected = [new(-825, 1035), new(-390, -690), to];
+        Vector2[] expected = [new(-720, 1500), new(-960, 1185), new(-285, 60), new(-300, -165), new(-120, -1140), new(-90, -1140), to];
         var retained = terrain.FindPath(from, to);
         check(retained.SequenceEqual(expected), $"seeded path retains its original waypoints and tie ordering: {string.Join(", ", retained)}");
         var rocks = new BattlefieldTerrain(1, [new(TerrainKind.Rock, Vector2.Zero, 60, 120)], []);
