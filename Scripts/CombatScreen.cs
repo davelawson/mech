@@ -22,7 +22,12 @@ public partial class CombatScreen : Control
     public CombatLogPanel BattleLog { get; private set; } = null!;
     /// <summary>The controls reference toggled with ?; it never pauses the battle.</summary>
     public CombatControlsPanel ControlsPanel { get; private set; } = null!;
-    public List<CheckBox> ForceChoices { get; } = [];
+    public List<Button> ForceChoices { get; } = [];
+    public PanelContainer ModalPanel => _modalPanel;
+    public Label BiomeClimateLabel => _biomeClimate;
+    public Label? MissionOppositionLabel { get; private set; }
+    public IReadOnlyList<MechPreview> ForceMechPreviews => _forceCards.Select(card => card.Preview).ToArray();
+    public IReadOnlyList<TextureRect> ForcePilotPortraits => _forceCards.Select(card => card.Portrait).ToArray();
     public Button RandomizedEnemyButton { get; private set; } = null!;
     public Button MirrorMatchButton { get; private set; } = null!;
     public Button PatrolButton { get; private set; } = null!;
@@ -35,6 +40,41 @@ public partial class CombatScreen : Control
     /// <summary>Random, then each biome in <see cref="Biomes.All"/> order.</summary>
     public OptionButton BiomePicker { get; private set; } = null!;
     private Label _biomeClimate = null!;
+    private Label _biomeDesc = null!;
+    private Label _forceTitle = null!;
+    private Label _forceHint = null!;
+    private GridContainer? _forceGrid;
+    private readonly List<PanelContainer> _infoCards = [];
+    private readonly List<ForceCard> _forceCards = [];
+    private sealed record ForceCard(Button Button, MarginContainer Padding, PanelContainer PreviewFrame, MechPreview Preview,
+        Label MechName, Label Tonnage, Label Status, PanelContainer CheckBadge, Label CheckMark, PanelContainer PortraitFrame,
+        TextureRect Portrait, Label PilotName, Label[] SkillLabels, Label[] SkillValues, string? UnavailableReason);
+    private static StyleBoxFlat CardBox(Color fill, Color border, int width = 1)
+    {
+        var box = new StyleBoxFlat { BgColor = fill, BorderColor = border };
+        box.SetBorderWidthAll(width); return box;
+    }
+    private static StyleBoxFlat PaddedBox(Color fill, Color border, int width, int horizontal, int vertical)
+    {
+        var box = Ui.Box(fill, border, width);
+        box.ContentMarginLeft = box.ContentMarginRight = horizontal;
+        box.ContentMarginTop = box.ContentMarginBottom = vertical;
+        return box;
+    }
+    private static readonly StyleBoxFlat CardNormal = CardBox(new Color("131814"), Ui.Line);
+    private static readonly StyleBoxFlat CardHover = CardBox(new Color("1c261d"), Ui.Gold);
+    private static readonly StyleBoxFlat CardSelected = CardBox(new Color("283625"), Ui.Gold, 2);
+    private static readonly StyleBoxFlat CardSelectedHover = CardBox(new Color("31412d"), Ui.Gold, 2);
+    private static readonly StyleBoxFlat CardDisabled = CardBox(new Color("111512"), new Color("252c25"));
+    private static readonly StyleBoxFlat CardFocus = CardBox(Colors.Transparent, Ui.Gold, 2);
+    private static readonly StyleBoxFlat CheckOnBox = CardBox(Ui.Gold, Ui.Gold, 2);
+    private static readonly StyleBoxFlat CheckOffBox = CardBox(Ui.Background, new Color("6b7468"), 2);
+    private static readonly StyleBoxFlat PortraitFrameBox = PaddedBox(Ui.Panel, Ui.Line, 1, 1, 1);
+    private static readonly StyleBoxFlat PreviewFrameBox = PaddedBox(new Color("0d120f"), new Color("273027"), 1, 2, 2);
+    private static readonly StyleBoxFlat InfoCardNormal = PaddedBox(Ui.Background, Ui.Line, 1, 12, 8);
+    private static readonly StyleBoxFlat InfoCardCompact = PaddedBox(Ui.Background, Ui.Line, 1, 10, 6);
+    private static readonly StyleBoxFlat ForceModalNormal = PaddedBox(Ui.Panel, Ui.Gold, 2, 16, 12);
+    private static readonly StyleBoxFlat ForceModalCompact = PaddedBox(Ui.Panel, Ui.Gold, 2, 12, 8);
     public Button LaunchButton { get; private set; } = null!;
     public Button BackButton { get; private set; } = null!;
     /// <summary>The time panel's buttons, in cassette-player order.</summary>
@@ -482,12 +522,17 @@ public partial class CombatScreen : Control
     }
     private void PlaceModal()
     {
-        // The results' tables need nearly the whole screen; the Combat menu only what it holds.
-        var results = Modal == CombatModal.Results; var menu = Modal == CombatModal.Menu;
-        var width = results ? Mathf.Round(Size.X * .9f) : Math.Min(menu ? 600 : 760, Size.X - 48);
-        if (menu) _modalPanel.Size = new Vector2(width, 0);
-        var height = results ? Mathf.Round(Size.Y * .9f) : menu ? Math.Min(_modalPanel.GetCombinedMinimumSize().Y, Size.Y - 48) : Math.Min(650, Size.Y - 48);
-        Ui.Place(_modalPanel, (Size.X - width) / 2, (Size.Y - height) / 2, width, height);
+        // The results' tables need nearly the whole screen; the Combat menu and force selection fit their contents.
+        var results = Modal == CombatModal.Results; var menu = Modal == CombatModal.Menu; var force = Modal == CombatModal.ForceSelection;
+        if (force) LayoutForceSelection(Size.X <= 1040 || Size.Y <= 560);
+        var width = results ? Mathf.Round(Size.X * .9f) : force ? Math.Min(1120, Size.X - 24) : Math.Min(menu ? 600 : 760, Size.X - 48);
+        if (menu || force) _modalPanel.Size = new Vector2(width, 0);
+        var height = results ? Mathf.Round(Size.Y * .9f)
+            : menu ? Math.Min(_modalPanel.GetCombinedMinimumSize().Y, Size.Y - 48)
+            : force ? Math.Min(Size.Y <= 560 ? _modalPanel.GetCombinedMinimumSize().Y
+                : Math.Max(_modalPanel.GetCombinedMinimumSize().Y, Math.Min(_forceCards.Count <= 2 ? 470 : 640, Size.Y - 48)), Size.Y - 24)
+            : Math.Min(650, Size.Y - 48);
+        Ui.Place(_modalPanel, Mathf.Round((Size.X - width) / 2), Mathf.Round((Size.Y - height) / 2), width, height);
     }
     private void PlaceNotice()
     {
@@ -535,11 +580,16 @@ public partial class CombatScreen : Control
         Show();
     }
     private Biome MissionBiome => StarChart.Instance[_mission!.SystemId].Biome ?? Biome.Valley;
-    private void BeginModal(CombatModal modal, string title)
+    private void BeginModal(CombatModal modal, string? title)
     {
         Modal = modal; Battlefield.CommandsEnabled = false; Battlefield.CancelDrag(); ControlsPanel.Hide();
         Battlefield.MouseFilter = MouseFilterEnum.Ignore;
-        RosterUi.Clear(_modalContent); Ui.Label(_modalContent, title, 24, Ui.Gold); _shade.Show();
+        _forceCards.Clear(); _infoCards.Clear(); _forceGrid = null; MissionOppositionLabel = null;
+        _modalPanel.AddThemeStyleboxOverride("panel", Ui.Box(Ui.Panel, Ui.Gold, 2));
+        _modalContent.AddThemeConstantOverride("separation", 12);
+        RosterUi.Clear(_modalContent);
+        if (title is not null) Ui.Label(_modalContent, title, 24, Ui.Gold);
+        _shade.Show();
         Layout();
     }
     private HBoxContainer ModalActions()
@@ -572,75 +622,280 @@ public partial class CombatScreen : Control
     }
     private void ShowForceSelection(string selectedMechId)
     {
-        BeginModal(CombatModal.ForceSelection, _mission?.Name ?? OpponentName(Opponent));
+        BeginModal(CombatModal.ForceSelection, null);
+        // Header: deployment mode eyebrow, mission/simulation title, and live selection counter.
+        var header = new HBoxContainer(); header.AddThemeConstantOverride("separation", 12); _modalContent.AddChild(header);
+        var headerLeft = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; headerLeft.AddThemeConstantOverride("separation", 1); header.AddChild(headerLeft);
+        Ui.Label(headerLeft, _mission is not null ? $"MISSION DEPLOYMENT · {_mission.KindText.ToUpperInvariant()}" : "SIMULATED DEPLOYMENT", 11, Ui.Muted);
+        _forceTitle = Ui.Label(headerLeft, _mission?.Name ?? OpponentName(Opponent), 22, Ui.Gold);
+        _forceTitle.ClipText = true; _forceTitle.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        var headerRight = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; headerRight.AddThemeConstantOverride("separation", 1); header.AddChild(headerRight);
+        _forceCount = Ui.Label(headerRight, "", 14, Ui.Gold); _forceCount.HorizontalAlignment = HorizontalAlignment.Right;
+        _forceHint = Ui.Label(headerRight, "Starts paused", 11, Ui.Muted); _forceHint.HorizontalAlignment = HorizontalAlignment.Right;
+
+        // Structured info strip: mission/simulation briefing beside battlefield settings.
+        var infoStrip = new HBoxContainer(); infoStrip.AddThemeConstantOverride("separation", 10); _modalContent.AddChild(infoStrip);
+        PanelContainer InfoCard(float stretch)
+        {
+            var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = stretch };
+            card.AddThemeStyleboxOverride("panel", InfoCardNormal); infoStrip.AddChild(card); _infoCards.Add(card); return card;
+        }
+        var briefingBody = new VBoxContainer(); briefingBody.AddThemeConstantOverride("separation", 3); InfoCard(1.06f).AddChild(briefingBody);
+        var briefingTop = new HBoxContainer(); briefingBody.AddChild(briefingTop);
+        Ui.Label(briefingTop, _mission is not null ? "BRIEFING" : "SIMULATION", 11, Ui.Muted).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        Ui.Label(briefingTop, _mission is not null ? StarChart.Instance[_mission.SystemId].Name : "Campaign preserved", 11,
+            _mission is not null ? Ui.Gold : new Color("8fc77e"));
         if (_mission is not null)
-            RosterUi.Text(_modalContent, $"Choose 1–4 BattleMechs. They deploy as they stand, and the battle's damage, losses and result are settled into your campaign.\n"
-                + (_mission.Kind == MissionKind.Patrol ? $"Patrol: {MissionsPanel.PatrolText(_mission)}.\n" : "")
-                + (_mission.Kind == MissionKind.TakeAndHold ? $"Take and Hold: {MissionsPanel.TakeAndHoldText(_mission)}.\n" : "")
-                + $"Expected opposition: {string.Join(" · ", MissionsPanel.OppositionStrengths(_mission, _roster.LanceTonnage))}", 14);
-        else if (Opponent == SimulationOpponent.Patrol)
-            RosterUi.Text(_modalContent, "Choose 1–4 BattleMechs. They keep their current condition. The patrol's points, groups and opposition are rolled at launch from your reputation. Your campaign will be preserved.", 14);
-        else if (Opponent == SimulationOpponent.TakeAndHold)
-            RosterUi.Text(_modalContent, "Choose 1–4 BattleMechs. They keep their current condition. The garrison and reinforcement waves are rolled at launch from your reputation. Your campaign will be preserved.", 14);
-        else RosterUi.Text(_modalContent, Opponent == SimulationOpponent.Mirror
-            ? "Choose 1–4 BattleMechs. Opposition mirrors your mechs and pilot skills. Both sides start fully repaired and supplied. Your campaign will be preserved."
-            : "Choose 1–4 BattleMechs. A fresh enemy draft matches your count and weight categories. Your units keep their current condition. Your campaign will be preserved.", 14);
-        RosterUi.Text(_modalContent, "Natural terrain · the same seed and biome recreate a battlefield. Combat rolls vary independently.", 12, Ui.Muted);
-        var biomeRow = new HBoxContainer(); _modalContent.AddChild(biomeRow);
-        Ui.Label(biomeRow, "Biome", 13, Ui.Gold);
-        BiomePicker = new OptionButton { FitToLongestItem = false };
+        {
+            var summary = _mission.Kind == MissionKind.Patrol ? $"Patrol: {MissionsPanel.PatrolText(_mission)}"
+                : _mission.Kind == MissionKind.TakeAndHold ? $"Take and Hold: {MissionsPanel.TakeAndHoldText(_mission)}"
+                : $"{_mission.Employer.ShortName} vs. {_mission.Opponent.ShortName}";
+            RosterUi.Text(briefingBody, summary, 12, Ui.Text);
+            MissionOppositionLabel = RosterUi.Text(briefingBody,
+                $"Expected opposition: {string.Join(" · ", MissionsPanel.OppositionStrengths(_mission, _roster.LanceTonnage))}", 12, Ui.Gold);
+            RosterUi.Text(briefingBody, "Damage, losses and result settle into your campaign.", 11, Ui.Muted);
+        }
+        else
+        {
+            var rules = Opponent switch
+            {
+                SimulationOpponent.Mirror => "Mirrors your selected BattleMechs and pilot skills.\nBoth sides start fully repaired and supplied.",
+                SimulationOpponent.Patrol => "Visit each patrol point, then extract past passive enemy groups.\nOpposition rolled from reputation · units keep current condition.",
+                SimulationOpponent.TakeAndHold => "Take the objective settlement from its garrison and hold against waves.\nOpposition rolled from reputation · units keep current condition.",
+                _ => "Fresh enemy draft matching your count and weight classes.\nUnits deploy in their current condition."
+            };
+            RosterUi.Text(briefingBody, rules, 12, Ui.Text);
+        }
+
+        var fieldBody = new VBoxContainer(); fieldBody.AddThemeConstantOverride("separation", 4); InfoCard(1f).AddChild(fieldBody);
+        var fieldTop = new HBoxContainer(); fieldTop.AddThemeConstantOverride("separation", 8); fieldBody.AddChild(fieldTop);
+        Ui.Label(fieldTop, "BATTLEFIELD", 11, Ui.Muted);
+        _biomeClimate = Ui.Label(fieldTop, "", 11, Ui.Gold);
+        _biomeClimate.SizeFlagsHorizontal = SizeFlags.ExpandFill; _biomeClimate.HorizontalAlignment = HorizontalAlignment.Right;
+        _biomeClimate.ClipText = true; _biomeClimate.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _biomeClimate.MouseFilter = MouseFilterEnum.Pass;
+        var biomeRow = new HBoxContainer(); biomeRow.AddThemeConstantOverride("separation", 8); fieldBody.AddChild(biomeRow);
+        var biomeLabel = Ui.Label(biomeRow, "Biome", 12, Ui.Muted); biomeLabel.CustomMinimumSize = new Vector2(40, 0);
+        BiomePicker = new OptionButton { FitToLongestItem = false, CustomMinimumSize = new Vector2(118, 0) };
         BiomePicker.AddItem("Random");
         foreach (var biome in Biomes.All) BiomePicker.AddItem(biome.Name);
         biomeRow.AddChild(BiomePicker);
         // A mission is fought on its system's biome.
         if (_mission is not null) { BiomePicker.Select(1 + Biomes.All.ToList().FindIndex(spec => spec.Biome == MissionBiome)); BiomePicker.Disabled = true; }
-        _biomeClimate = Ui.Label(biomeRow, "", 12, Ui.Muted);
-        _biomeClimate.SizeFlagsHorizontal = SizeFlags.ExpandFill; _biomeClimate.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _biomeDesc = Ui.Label(biomeRow, "", 11, Ui.Muted);
+        _biomeDesc.SizeFlagsHorizontal = SizeFlags.ExpandFill; _biomeDesc.ClipText = true;
+        _biomeDesc.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _biomeDesc.MouseFilter = MouseFilterEnum.Pass;
         BiomePicker.ItemSelected += _ => RefreshForceSelection();
-        var seedRow = new HBoxContainer(); _modalContent.AddChild(seedRow);
-        Ui.Label(seedRow, "Terrain seed", 13, Ui.Gold);
+        var seedRow = new HBoxContainer(); seedRow.AddThemeConstantOverride("separation", 8); fieldBody.AddChild(seedRow);
+        const string seedTip = "Natural terrain: the same seed and biome recreate a battlefield. Combat rolls vary independently.";
+        var seedLabel = Ui.Label(seedRow, "Seed", 12, Ui.Muted); seedLabel.CustomMinimumSize = new Vector2(40, 0);
+        seedLabel.TooltipText = seedTip; seedLabel.MouseFilter = MouseFilterEnum.Pass;
         TerrainSeedInput = new LineEdit { Text = Random.Shared.Next().ToString(System.Globalization.CultureInfo.InvariantCulture),
-            MaxLength = 11, SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = "Whole number" };
+            MaxLength = 11, SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = "Whole number", TooltipText = seedTip };
         seedRow.AddChild(TerrainSeedInput);
-        NewTerrainButton = Ui.Button(seedRow, "New terrain");
+        NewTerrainButton = Ui.Button(seedRow, "New terrain"); NewTerrainButton.TooltipText = seedTip;
         NewTerrainButton.Pressed += () => { TerrainSeedInput.Text = Random.Shared.Next().ToString(System.Globalization.CultureInfo.InvariantCulture); RefreshForceSelection(); };
         TerrainSeedInput.TextChanged += _ => RefreshForceSelection();
         // The leader's terrain seed recreates the battlefield on every player's machine.
         seedRow.Visible = Leading;
-        var body = RosterUi.Scroll(_modalContent); ForceChoices.Clear(); _forceIds.Clear();
+
+        // Force selection: 2x2 grid of BattleMech + MechWarrior cards, sized to fit without scrolling.
+        var lanceRow = new HBoxContainer(); _modalContent.AddChild(lanceRow);
+        Ui.Label(lanceRow, Coop ? $"{ForceRoster.LanceName(Slot).ToUpperInvariant()} · SELECT 1–4 BATTLEMECHS" : "LANCE · SELECT 1–4 BATTLEMECHS", 11, Ui.Muted)
+            .SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        Ui.Label(lanceRow, "Click a card to toggle", 11, Ui.Muted);
+
+        _forceGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        _forceGrid.AddThemeConstantOverride("h_separation", 10); _forceGrid.AddThemeConstantOverride("v_separation", 10);
+        _modalContent.AddChild(_forceGrid);
+        ForceChoices.Clear(); _forceIds.Clear(); _forceCards.Clear();
         // Only the player's own lance deploys, so only its mechs are listed.
         var offered = _roster.Mechs.Where(item => item.Lance == Slot).ToArray();
         var first = offered.FirstOrDefault(item => item.Id == selectedMechId && CombatSimulation.UnavailableReason(_roster, item) is null)
             ?? offered.FirstOrDefault(item => CombatSimulation.UnavailableReason(_roster, item) is null);
+        if (offered.Length == 0)
+            RosterUi.Text(_forceGrid, "No BattleMechs in this lance. Assign BattleMechs in the hangar.", 13, Ui.Muted);
         foreach (var mech in offered)
         {
-            var reason = CombatSimulation.UnavailableReason(_roster, mech); var warrior = _roster.Pilot(mech);
-            var choice = new CheckBox { Text = $"{mech.Spec.DisplayName} · {mech.Spec.Tonnage}t", Disabled = reason is not null, ButtonPressed = mech == first };
-            body.AddChild(choice); ForceChoices.Add(choice); _forceIds.Add(mech.Id);
-            RosterUi.Text(body, reason ?? $"{warrior!.Spec.DisplayName} · {RosterUi.SkillText(warrior.Spec)}\n{mech.Status}", 12, reason is null ? Ui.Muted : new Color("e7a185"));
-            choice.Toggled += _ => RefreshForceSelection();
+            var card = AddForceCard(_forceGrid, mech, mech == first);
+            ForceChoices.Add(card.Button); _forceIds.Add(mech.Id); _forceCards.Add(card);
         }
-        _forceCount = RosterUi.Text(_modalContent, "", 13, Ui.Gold);
-        DeploymentStatus = RosterUi.Text(_modalContent, "", 13, Ui.Muted); DeploymentStatus.Visible = Coop;
-        var actions = ModalActions(); BackButton = Ui.Sound(Ui.Button(actions, "Back to hangar"), Cue.UiCancel); BackButton.Pressed += Exit;
+        if (offered.Length == 1) _forceGrid.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+
+        // Footer: co-op readiness on the left, navigation & launch actions on the right.
+        var footer = new HBoxContainer(); footer.AddThemeConstantOverride("separation", 10); _modalContent.AddChild(footer);
+        DeploymentStatus = RosterUi.Text(footer, "", 12, Ui.Muted);
+        DeploymentStatus.SizeFlagsHorizontal = SizeFlags.ExpandFill; DeploymentStatus.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        DeploymentStatus.Visible = Coop;
+        if (!Coop) footer.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        BackButton = Ui.Sound(Ui.Button(footer, "Back to hangar"), Cue.UiCancel); BackButton.Pressed += Exit;
+        BackButton.CustomMinimumSize = new Vector2(130, 34);
         // Only the leader closes force selection; it returns every player to the hangar.
         BackButton.Visible = Leading;
-        LaunchButton = Ui.Sound(Ui.Button(actions, _mission is null ? "Launch simulation" : Leading ? "Launch mission" : "Ready"), Cue.UiConfirm); LaunchButton.Pressed += Launch;
-        RefreshForceSelection(); BackButton.CallDeferred(Control.MethodName.GrabFocus); RosterUi.TrapFocus(_shade);
+        LaunchButton = Ui.Sound(Ui.Button(footer, _mission is null ? "Launch simulation" : Leading ? "Launch mission" : "Ready"), Cue.UiConfirm); LaunchButton.Pressed += Launch;
+        LaunchButton.CustomMinimumSize = new Vector2(150, 34);
+        RefreshForceSelection(); PlaceModal();
+        (BackButton.Visible ? BackButton : LaunchButton).CallDeferred(Control.MethodName.GrabFocus);
+        RosterUi.TrapFocus(_shade);
+    }
+    private ForceCard AddForceCard(GridContainer grid, OwnedMech mech, bool selected)
+    {
+        var reason = CombatSimulation.UnavailableReason(_roster, mech); var warrior = _roster.Pilot(mech);
+        var button = new Button { ToggleMode = true, FocusMode = FocusModeEnum.All, Disabled = reason is not null, ButtonPressed = selected,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        button.AddThemeStyleboxOverride("normal", CardNormal); button.AddThemeStyleboxOverride("hover", CardHover);
+        button.AddThemeStyleboxOverride("pressed", CardSelected); button.AddThemeStyleboxOverride("hover_pressed", CardSelectedHover);
+        button.AddThemeStyleboxOverride("disabled", CardDisabled); button.AddThemeStyleboxOverride("focus", CardFocus);
+        button.TooltipText = $"{mech.Spec.DisplayName} · {mech.Spec.Tonnage}t · {CombatRules.CompactMovement(mech.Spec)}\n"
+            + (reason ?? (warrior is null ? mech.Status : $"{warrior.Spec.DisplayName} ({warrior.Spec.Experience})\n{RosterUi.SkillLines(warrior.Spec)}\n{mech.Status}"));
+        grid.AddChild(button);
+
+        var padding = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        padding.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        button.AddChild(padding);
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 10); padding.AddChild(row);
+
+        var previewFrame = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
+        previewFrame.AddThemeStyleboxOverride("panel", PreviewFrameBox); row.AddChild(previewFrame);
+        var preview = new MechPreview { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        previewFrame.AddChild(preview); preview.Display(mech);
+
+        var details = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        details.AddThemeConstantOverride("separation", 5); row.AddChild(details);
+
+        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; top.AddThemeConstantOverride("separation", 6); details.AddChild(top);
+        var mechName = Ui.Label(top, mech.Spec.DisplayName, 15, Ui.Text);
+        mechName.SizeFlagsHorizontal = SizeFlags.ExpandFill; mechName.ClipText = true; mechName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        var tonnage = Ui.Label(top, $"{mech.Spec.Tonnage}t", 12, Ui.Muted);
+        var damage = HangarScreen.DamageNotice(mech);
+        var statusText = reason is not null ? ShortUnavailableReason(mech, warrior) : damage ?? "Operational";
+        var statusColor = reason is not null ? new Color("e7a185") : damage is null ? new Color("8fb87a")
+            : mech.InternalsDamaged || mech.SystemsDamaged ? new Color("e77c6a") : new Color("e0b458");
+        var status = Ui.Label(top, statusText, 11, statusColor);
+        var checkBadge = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(20, 20), SizeFlagsVertical = SizeFlags.ShrinkCenter, Visible = reason is null };
+        checkBadge.AddThemeStyleboxOverride("panel", CheckOffBox); top.AddChild(checkBadge);
+        var checkMark = Ui.Label(checkBadge, "", 13, Ui.Background);
+        checkMark.HorizontalAlignment = HorizontalAlignment.Center; checkMark.VerticalAlignment = VerticalAlignment.Center;
+
+        details.AddChild(new ColorRect { Color = new Color(Ui.Line, .8f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+
+        var pilotRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
+        pilotRow.AddThemeConstantOverride("separation", 10); details.AddChild(pilotRow);
+        var portraitFrame = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        portraitFrame.AddThemeStyleboxOverride("panel", PortraitFrameBox); pilotRow.AddChild(portraitFrame);
+        var portrait = RosterUi.Picture(portraitFrame, "", new Vector2(64, 64));
+        portrait.Texture = warrior is not null ? RosterUi.Portrait(warrior.Spec) : RosterUi.PlaceholderPortrait;
+        if (reason is not null) portrait.Modulate = new Color(1, 1, 1, .45f);
+
+        var pilotInfo = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        pilotInfo.AddThemeConstantOverride("separation", 3); pilotRow.AddChild(pilotInfo);
+        Label pilotName;
+        var skillLabels = new List<Label>(); var skillValues = new List<Label>();
+        if (warrior is not null)
+        {
+            pilotName = Ui.Label(pilotInfo, warrior.Spec.DisplayName, 13, reason is null ? Ui.Text : Ui.Muted);
+            pilotName.ClipText = true; pilotName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            if (reason is not null)
+            {
+                var unavailable = Ui.Label(pilotInfo, reason, 11, new Color("e7a185"));
+                unavailable.ClipText = true; unavailable.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            }
+            var skills = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            skills.AddThemeConstantOverride("h_separation", 8); skills.AddThemeConstantOverride("v_separation", 1); pilotInfo.AddChild(skills);
+            foreach (var (name, rating) in new[] { ("Gunnery", warrior.Spec.Gunnery), ("Piloting", warrior.Spec.Piloting), ("Sensors", warrior.Spec.Sensors), ("Grit", warrior.Spec.Grit) })
+            {
+                var cell = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                cell.AddThemeConstantOverride("separation", 4); skills.AddChild(cell);
+                var key = Ui.Label(cell, name, 12, Ui.Muted);
+                var val = Ui.Label(cell, WarriorSkills.Descriptor(rating), 12, reason is null ? SkillColor(rating) : Ui.Muted);
+                val.ClipText = true; val.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; val.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                skillLabels.Add(key); skillValues.Add(val);
+            }
+        }
+        else
+        {
+            pilotName = Ui.Label(pilotInfo, reason ?? "No assigned MechWarrior", 12, new Color("e7a185"));
+            pilotName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            Ui.Label(pilotInfo, "Assign a MechWarrior in the hangar.", 11, Ui.Muted).ClipText = true;
+        }
+        button.Toggled += _ => RefreshForceSelection();
+        return new ForceCard(button, padding, previewFrame, preview, mechName, tonnage, status, checkBadge, checkMark, portraitFrame, portrait, pilotName,
+            [.. skillLabels], [.. skillValues], reason);
+    }
+    private static string ShortUnavailableReason(OwnedMech mech, RosterWarrior? warrior)
+    {
+        if (mech.Repair is { } repair) return repair.Refit ? repair.Started is null ? "Refit queued" : "Being refitted"
+            : repair.Started is null ? "Repair queued" : "Under repair";
+        if (!mech.Operational) return "Not operational";
+        if (warrior is null) return "No pilot";
+        if (!warrior.Ready) return "Pilot injured";
+        return "Unavailable";
+    }
+    private static Color SkillColor(int rating) => rating switch { <= 3 => Ui.Gold, 4 => new Color("c9d49a"), 5 => Ui.Text, _ => Ui.Muted };
+    private void LayoutForceSelection(bool compact)
+    {
+        if (_forceGrid is null) return;
+        _modalPanel.AddThemeStyleboxOverride("panel", compact ? ForceModalCompact : ForceModalNormal);
+        _modalContent.AddThemeConstantOverride("separation", compact ? 6 : 10);
+        _forceTitle.AddThemeFontSizeOverride("font_size", compact ? 18 : 22);
+        foreach (var card in _infoCards) card.AddThemeStyleboxOverride("panel", compact ? InfoCardCompact : InfoCardNormal);
+        _forceGrid.AddThemeConstantOverride("h_separation", compact ? 8 : 10);
+        _forceGrid.AddThemeConstantOverride("v_separation", compact ? 8 : 10);
+        var cardHeight = compact ? 98 : 144;
+        var previewSize = compact ? new Vector2(82, 82) : new Vector2(120, 120);
+        var portraitSize = compact ? new Vector2(52, 52) : new Vector2(68, 68);
+        var padH = compact ? 8 : 10; var padV = compact ? 6 : 8;
+        var skillKeyWidth = compact ? 44 : 52;
+        foreach (var card in _forceCards)
+        {
+            card.Button.CustomMinimumSize = new Vector2(0, cardHeight);
+            card.Padding.AddThemeConstantOverride("margin_left", padH); card.Padding.AddThemeConstantOverride("margin_right", padH);
+            card.Padding.AddThemeConstantOverride("margin_top", padV); card.Padding.AddThemeConstantOverride("margin_bottom", padV);
+            card.PreviewFrame.CustomMinimumSize = previewSize;
+            card.Portrait.CustomMinimumSize = portraitSize;
+            card.MechName.AddThemeFontSizeOverride("font_size", compact ? 13 : 15);
+            card.PilotName.AddThemeFontSizeOverride("font_size", compact ? 12 : 13);
+            foreach (var label in card.SkillLabels) { label.AddThemeFontSizeOverride("font_size", compact ? 11 : 12); label.CustomMinimumSize = new Vector2(skillKeyWidth, 0); }
+            foreach (var label in card.SkillValues) label.AddThemeFontSizeOverride("font_size", compact ? 11 : 12);
+        }
     }
     private void RefreshForceSelection()
     {
-        var count = ForceChoices.Count(item => item.ButtonPressed); _forceCount.Text = $"{count} / 4 selected · Starts paused";
+        var count = ForceChoices.Count(item => item.ButtonPressed);
+        var tonnage = _forceIds.Where((_, i) => ForceChoices[i].ButtonPressed).Sum(id => _roster.Mechs.Single(item => item.Id == id).Spec.Tonnage);
+        _forceCount.Text = tonnage > 0 ? $"{count} / 4 selected · {tonnage}t" : $"{count} / 4 selected";
         if (Coop && !Leading) LaunchButton.Text = ForceReady ? "Not Ready" : "Ready";
-        _biomeClimate.Text = SelectedBiome is { } chosen ? $"{Biomes.Spec(chosen).ClimateText} · {Biomes.Spec(chosen).Description}"
-            : string.Join(" · ", Biomes.All.Select(biome => FormattableString.Invariant($"{biome.Name} {biome.Ambient:0}/{biome.EfficiencyText}")));
+        if (SelectedBiome is { } chosen)
+        {
+            var spec = Biomes.Spec(chosen);
+            _biomeClimate.Text = spec.ClimateText;
+            _biomeDesc.Text = spec.Description;
+            _biomeClimate.TooltipText = _biomeDesc.TooltipText = BiomePicker.TooltipText = $"{spec.Name}: {spec.ClimateText}\n{spec.Description}";
+        }
+        else
+        {
+            var allClimates = string.Join("\n", Biomes.All.Select(biome => $"{biome.Name}: {biome.ClimateText} — {biome.Description}"));
+            _biomeClimate.Text = "Random · hover for climates";
+            _biomeDesc.Text = "A random biome is chosen at launch.";
+            _biomeClimate.TooltipText = _biomeDesc.TooltipText = allClimates;
+            BiomePicker.TooltipText = $"Choose a biome, or Random to roll one at launch.\n\n{allClimates}";
+        }
         var validSeed = int.TryParse(TerrainSeedInput.Text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _);
-        if (!validSeed) _forceCount.Text += " · Enter a seed from −2147483648 to 2147483647";
+        _forceHint.Text = validSeed ? "Starts paused" : "Enter a seed from −2147483648 to 2147483647";
+        _forceHint.AddThemeColorOverride("font_color", validSeed ? Ui.Muted : new Color("e7a185"));
         LaunchButton.Disabled = !ForceReady && (count is < 1 or > 4 || !validSeed) || Coop && Leading && !_othersReady;
         LaunchButton.TooltipText = Coop && Leading && !_othersReady ? "Every other player must be ready." : "";
         for (var i = 0; i < ForceChoices.Count; i++)
-            ForceChoices[i].Disabled = ForceReady || CombatSimulation.UnavailableReason(_roster, _roster.Mechs.Single(item => item.Id == _forceIds[i])) is not null
-                || (count >= ForceRoster.LanceSize && !ForceChoices[i].ButtonPressed);
+        {
+            var unavailable = _forceCards[i].UnavailableReason is not null;
+            var selected = ForceChoices[i].ButtonPressed;
+            ForceChoices[i].Disabled = ForceReady || unavailable || (count >= ForceRoster.LanceSize && !selected);
+            var card = _forceCards[i];
+            card.MechName.AddThemeColorOverride("font_color", unavailable ? Ui.Muted : selected ? Ui.Gold : Ui.Text);
+            card.CheckBadge.AddThemeStyleboxOverride("panel", selected ? CheckOnBox : CheckOffBox);
+            card.CheckMark.Text = selected ? "✓" : "";
+        }
     }
     private Biome? SelectedBiome => BiomePicker.Selected > 0 ? Biomes.All[BiomePicker.Selected - 1].Biome : null;
     /// <summary>Picks a biome for the next launch; null picks Random.</summary>
@@ -672,7 +927,7 @@ public partial class CombatScreen : Control
         if (Modal != CombatModal.ForceSelection || !Coop) return;
         _othersReady = othersReady;
         if (!Leading && seats.FirstOrDefault(seat => seat.Slot == Slot) is { } own) ForceReady = own.Ready;
-        DeploymentStatus.Text = string.Join("\n", seats.Select(seat => $"{ForceRoster.LanceName(seat.Slot)} · {PlayerName(seat.Slot)} · "
+        DeploymentStatus.Text = string.Join("   |   ", seats.Select(seat => $"{ForceRoster.LanceName(seat.Slot)} · {PlayerName(seat.Slot)} · "
             + (seat.Slot == Campaign.LeaderSlot ? "launches when everyone is ready" : seat.Ready ? $"Ready · {seat.Mechs.Length} {(seat.Mechs.Length == 1 ? "mech" : "mechs")}" : "Choosing")));
         RefreshForceSelection();
     }

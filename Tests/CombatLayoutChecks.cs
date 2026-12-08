@@ -6,12 +6,80 @@ public partial class SmokeTests
 {
     private async Task TestCombatLayouts()
     {
+        await TestDeploymentPanelLayout();
         await TestPaperdollScrollLayout();
         await TestContactPreviewLayout();
         await TestHeatControls();
         await TestMixedAmmoGauge();
         await TestWeaponTooltip();
         await TestTacticalEnhancements();
+    }
+
+    private async Task TestDeploymentPanelLayout()
+    {
+        var roster = ForceRoster.Create("Deployment layout check",
+            new[] { "commando", "enforcer", "jagermech", "cyclops" }.Select(DraftCatalog.Mech), TestPilots.Warriors.Take(4));
+        for (var i = 0; i < 3; i++) roster.Assign(roster.Mechs[i].Id, roster.Warriors[i].Id);
+        // Show mixed condition states: operational, armor-damaged, and unassigned.
+        var save = roster.Snapshot();
+        roster = ForceRoster.Restore(save with { Mechs = [save.Mechs[0], save.Mechs[1] with { Locations = [.. save.Mechs[1].Locations
+            .Select(item => item.Location == MechLocation.CenterTorso ? item with { Armor = Math.Max(0, item.Armor - 4) } : item)] }, save.Mechs[2], save.Mechs[3]] }, new DateOnly(3025, 1, 1));
+        var window = GetWindow();
+        var originalSize = window.Size;
+        var originalMinimum = window.MinSize;
+        var tactical = new CombatScreen { Theme = Ui.CreateTheme(), Size = new Vector2(1440, 900) };
+        AddChild(tactical);
+        try
+        {
+            window.MinSize = new Vector2I(900, 500);
+            tactical.Open(roster, roster.Mechs[0].Id);
+            tactical.MirrorMatchButton.EmitSignal(BaseButton.SignalName.Pressed);
+            tactical.ForceChoices[1].ButtonPressed = true;
+            tactical.ChooseBiome(Biome.Valley);
+            tactical.TerrainSeedInput.Text = "183";
+            tactical.TerrainSeedInput.EmitSignal(LineEdit.SignalName.TextChanged, "183");
+            foreach (var size in new[] { new Vector2I(1440, 900), new Vector2I(900, 500) })
+            {
+                window.Size = size; tactical.Size = size;
+                await Frames(); await Frames();
+                var modal = tactical.ModalPanel.GetGlobalRect();
+                Check(tactical.GetGlobalRect().Encloses(modal)
+                    && !tactical.ModalPanel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Any(scroll => scroll.IsVisibleInTree())
+                    && tactical.ForceChoices.All(choice => modal.Encloses(choice.GetGlobalRect()))
+                    && modal.Encloses(tactical.BiomePicker.GetGlobalRect())
+                    && modal.Encloses(tactical.TerrainSeedInput.GetGlobalRect())
+                    && modal.Encloses(tactical.NewTerrainButton.GetGlobalRect())
+                    && modal.Encloses(tactical.BackButton.GetGlobalRect())
+                    && modal.Encloses(tactical.LaunchButton.GetGlobalRect()),
+                    $"simulated deployment panel fits without scrolling at {size}");
+                await Capture($"deployment-sim-{size.X}x{size.Y}");
+            }
+            roster.Assign(roster.Mechs[3].Id, roster.Warriors[3].Id);
+            var offer = MissionGenerator.SimulatedPatrol(new MissionRandom(3025), new Reputation(), roster.LanceMechCount)
+                with { Name = "Border watch at Oliver", Employer = Party.Of(Faction.Marik), Opponent = Party.Of(Faction.Liao), SystemId = StarChart.Instance.StartingSystemId };
+            tactical.OpenMission(roster, offer, roster.Mechs[0].Id, null);
+            tactical.ForceChoices[1].ButtonPressed = true;
+            foreach (var size in new[] { new Vector2I(1440, 900), new Vector2I(900, 500) })
+            {
+                window.Size = size; tactical.Size = size;
+                await Frames(); await Frames();
+                var modal = tactical.ModalPanel.GetGlobalRect();
+                Check(tactical.GetGlobalRect().Encloses(modal)
+                    && !tactical.ModalPanel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Any(scroll => scroll.IsVisibleInTree())
+                    && tactical.ForceChoices.All(choice => modal.Encloses(choice.GetGlobalRect()))
+                    && modal.Encloses(tactical.BiomePicker.GetGlobalRect())
+                    && modal.Encloses(tactical.LaunchButton.GetGlobalRect()),
+                    $"mission deployment panel fits without scrolling at {size}");
+                await Capture($"deployment-mission-{size.X}x{size.Y}");
+            }
+        }
+        finally
+        {
+            window.MinSize = originalMinimum;
+            window.Size = originalSize;
+            RemoveChild(tactical); tactical.QueueFree();
+            await Frames();
+        }
     }
 
     private async Task TestPaperdollScrollLayout()

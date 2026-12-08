@@ -62,15 +62,33 @@ public partial class SmokeTests
         tactical.TerrainSeedInput.EmitSignal(LineEdit.SignalName.TextChanged, "183");
         Check(tactical.BiomePicker.ItemCount == 1 + Biomes.All.Count && tactical.BiomePicker.Selected == 0
             && tactical.BiomePicker.GetItemText(0) == "Random", "biome picker offers Random and every biome, defaulting to Random");
-        Check(TacticalText().Any(text => Biomes.All.All(biome => text.Contains(biome.Name))), "Random lists every biome's climate");
+        Check(Biomes.All.All(biome => tactical.BiomeClimateLabel.TooltipText.Contains(biome.Name)), "Random lists every biome's climate in its tooltip");
+        Check(!tactical.ModalPanel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Any(scroll => scroll.IsVisibleInTree()),
+            "force selection shows the entire panel without scrolling");
+        Check(tactical.ForceMechPreviews.Count == 4 && tactical.ForceMechPreviews.All(preview => preview.Model is not null)
+            && tactical.ForcePilotPortraits.Count == 4 && tactical.ForcePilotPortraits.All(portrait => portrait.Texture is not null),
+            "each deployment card displays its 3D mech preview and pilot portrait");
         tactical.BiomePicker.Select(1 + Biomes.All.ToList().FindIndex(spec => spec.Biome == Biome.Valley));
         tactical.BiomePicker.EmitSignal(OptionButton.SignalName.ItemSelected, (long)tactical.BiomePicker.Selected);
         Check(TacticalText().Any(text => text.Contains(Biomes.Spec(Biome.Valley).ClimateText)), "choosing a biome shows its ambient temperature and cooling efficiency");
+        var modalRect = tactical.ModalPanel.GetGlobalRect();
+        Check(tactical.GetGlobalRect().Encloses(modalRect)
+            && tactical.ForceChoices.All(choice => modalRect.Encloses(choice.GetGlobalRect()))
+            && modalRect.Encloses(tactical.BiomePicker.GetGlobalRect())
+            && modalRect.Encloses(tactical.TerrainSeedInput.GetGlobalRect())
+            && modalRect.Encloses(tactical.NewTerrainButton.GetGlobalRect())
+            && modalRect.Encloses(tactical.BackButton.GetGlobalRect())
+            && modalRect.Encloses(tactical.LaunchButton.GetGlobalRect()), "every force selection card and control fits at 1440x900 without scrolling");
         await Capture("deployment-selection");
         GetWindow().Size = new Vector2I(900, 500); await Frames();
-        Check(tactical.GetGlobalRect().Encloses(tactical.TerrainSeedInput.GetGlobalRect())
-            && tactical.GetGlobalRect().Encloses(tactical.NewTerrainButton.GetGlobalRect())
-            && tactical.GetGlobalRect().Encloses(tactical.LaunchButton.GetGlobalRect()), "terrain seed and launch controls fit the minimum window");
+        var minModal = tactical.ModalPanel.GetGlobalRect();
+        Check(tactical.GetGlobalRect().Encloses(minModal)
+            && tactical.ForceChoices.All(choice => minModal.Encloses(choice.GetGlobalRect()))
+            && minModal.Encloses(tactical.BiomePicker.GetGlobalRect())
+            && minModal.Encloses(tactical.TerrainSeedInput.GetGlobalRect())
+            && minModal.Encloses(tactical.NewTerrainButton.GetGlobalRect())
+            && minModal.Encloses(tactical.BackButton.GetGlobalRect())
+            && minModal.Encloses(tactical.LaunchButton.GetGlobalRect()), "every force selection card and control fits the minimum window without scrolling");
         await Capture("deployment-terrain-900x500");
         GetWindow().Size = new Vector2I(1440, 900); await Frames();
         await Click(tactical.LaunchButton); await CheckDropUi(tactical);
@@ -383,11 +401,19 @@ public partial class SmokeTests
             && tactical.BiomePicker.Selected == 1 + Biomes.All.ToList().FindIndex(spec => spec.Biome == biome) && tactical.LaunchButton.Text == "Launch mission",
             "Quick Launch goes straight to force selection on the mission system's biome");
         var strengths = MissionsPanel.OppositionStrengths(offer, state.Roster!.LanceTonnage).ToArray();
-        // Force selection lists the company's own mechs, so only the text about the mission is checked.
-        var about = TacticalText().Single(text => text.Contains("Choose 1–4 BattleMechs"));
+        // Force selection lists the company's own mechs, so only the mission's opposition line is checked.
+        var about = tactical.MissionOppositionLabel?.Text ?? "";
         Check(about.Contains($"Expected opposition: {string.Join(" · ", strengths)}")
             && offer.Opposition.All(item => !about.Contains(DraftCatalog.Mech(item.MechId).DisplayName)),
             $"force selection rates the opposition's relative strength without naming its mechs ({about})");
+        await Capture("deployment-mission-1440x900");
+        GetWindow().Size = new Vector2I(900, 500); await Frames();
+        var missionModal = tactical.ModalPanel.GetGlobalRect();
+        Check(tactical.GetGlobalRect().Encloses(missionModal)
+            && tactical.ForceChoices.All(choice => missionModal.Encloses(choice.GetGlobalRect()))
+            && missionModal.Encloses(tactical.LaunchButton.GetGlobalRect()), "mission force selection fits the minimum window without scrolling");
+        await Capture("deployment-mission-900x500");
+        GetWindow().Size = new Vector2I(1440, 900); await Frames();
         await PressKey(Key.Escape);
         Check(hangar.Visible && state.Missions.Current == offer && hangar.QuickLaunchButton.HasFocus(), "backing out keeps the mission and restores focus");
 
