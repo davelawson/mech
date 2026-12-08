@@ -93,7 +93,7 @@ public sealed partial class BattlefieldTerrain
 
     /// <summary>Generated trees: candidate sites on a jittered grid, each kept with the chance the biome's density field gives it there.
     /// The woods' threshold in noise is set so the forest holds about its rule's number of trees. Trees keep off roads, streets and
-    /// settlement pads, rocks and buildings, liquid and river trenches (by <paramref name="dry"/>), impassable slopes and the arena's edge.</summary>
+    /// settlement streets, rocks and buildings, liquid and river trenches (by <paramref name="dry"/>), impassable slopes and the arena's edge.</summary>
     private TerrainTree[] PlantForest(Biome biome, int seed, Func<Vector2, bool> dry)
     {
         if (ForestRules(biome) is not { } rule) return [];
@@ -104,7 +104,7 @@ public sealed partial class BattlefieldTerrain
         bool Fits(Vector2 point)
         {
             if (Math.Max(Math.Abs(point.X), Math.Abs(point.Y)) > CombatRules.ArenaHalfSize - 10 || OnRoad(point)
-                || Streets.Any(street => street.Within(point, StreetWidth / 2 + 5)) || !dry(point) || LiquidAt(point) is not null
+                || NearStreet(point) || !dry(point) || LiquidAt(point) is not null
                 || InLiquidBarrier(point) || SteepFooting(point)) return false;
             foreach (var solid in SolidsNear(point)) if (_solids[solid].Contains(point, 3)) return false;
             return true;

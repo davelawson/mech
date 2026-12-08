@@ -80,6 +80,9 @@ internal static class TakeAndHoldChecks
 
     private static void CheckLayout(Action<bool, string> check)
     {
+        // The objective's streets join the company's drop zone on a map where they once were cut off.
+        var lunar = TakeAndHoldLayout.Create(3, Biome.Lunar);
+        TerrainChecks.CheckSettlements(lunar.Terrain, check, DropZone.Standard(lunar.Layout.DropEdge).Anchor);
         var sim = Hold();
         var zone = sim.Objective!; var layout = sim.TakeAndHold!.Layout;
         var settlement = sim.Terrain.Buildings.Where(building => building.Cluster == 0).ToArray();
@@ -92,8 +95,10 @@ internal static class TakeAndHoldChecks
                 && item.Terrain.Buildings.Count(building => building.Cluster == 0) == item.Layout.Buildings
                 && item.Terrain.Buildings.Where(building => building.Cluster == 0).All(building => building.Center.DistanceTo(item.Layout.Objective)
                     + building.HalfSize.Length() <= CombatRules.ControlZoneRadius)
-                && item.Layout.DropEdge == DropZone.StandardEdge(item.Terrain.Seed)),
-            "the objective settlement of 15–25 buildings lies within 800 m of the arena centre, every building inside its zone");
+                && item.Layout.DropEdge == DropZone.StandardEdge(item.Terrain.Seed)
+                && item.Terrain.Buildings.Count <= BattlefieldTerrain.MaxBuildings
+                && item.Terrain.Buildings.Select(building => building.Cluster).Distinct().Count() <= BattlefieldTerrain.MaxClusters),
+            "the objective settlement of 15–25 buildings, one of the battlefield's six settlements and 50 buildings at most, lies within 800 m of the arena centre, every building inside its zone");
         check(placements.All(item => DropZone.Standard(item.Layout.DropEdge).Depth(item.Layout.Objective) - CombatRules.ControlZoneRadius >= CombatRules.DropZoneDepth),
             "the objective's zone keeps out of the company's drop zone");
         var again = TakeAndHoldLayout.Create(4242, Biome.Grassland);

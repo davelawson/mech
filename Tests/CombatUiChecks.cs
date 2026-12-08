@@ -652,12 +652,16 @@ public partial class SmokeTests
             Check(sim.FelledTrees.Count > 0 && sim.FelledTrees.All(felled => drawnTrees[felled.Tree].Basis.Y.Normalized().Dot(Vector3.Up) < .3f),
                 $"felled trees lie toppled in their shape's batch ({sim.FelledTrees.Count} felled)");
         }
-        var hill = HighestGround(terrain);
-        friends[0].Position = hill; await Frames();
+        // Paused, so the mech stays on the hilltop however slowly frames come, while the view still draws it there. A standing mech:
+        // in a slow run the first may have been knocked down meanwhile, and a fallen mech is drawn in its fall's pose.
+        var hill = HighestGround(terrain); var running = !sim.Paused; sim.Paused = true;
+        var climber = friends.First(unit => !unit.Prone && !unit.Defeated);
+        climber.Position = climber.Destination = hill; await Frames();
         Check(tactical.Battlefield.FindChildren("*", "Node3D", true, false).OfType<MechModel>().Any(model =>
             Math.Abs(model.Position.X - hill.X) < .3f && Math.Abs(model.Position.Z - hill.Y) < .3f
-            && Math.Abs(model.Position.Y - terrain.HeightAt(hill)) < .3f), "rendered mechs stand at the simulation hill elevation");
+            && Math.Abs(model.Position.Y - terrain.HeightAt(hill)) < .3f), $"rendered mechs stand at the simulation hill elevation: hill {hill} at {terrain.HeightAt(hill):0.00} m, mech at {climber.Position} (prone {climber.Prone}, altitude {climber.Altitude:0.00}), models at {string.Join(", ", tactical.Battlefield.FindChildren("*", "Node3D", true, false).OfType<MechModel>().Select(model => model.Position))}");
         await Capture("terrain-elevation");
+        sim.Paused = !running;
         // Close on a junction where one road ends on another, for the asphalt, its markings and the joining road tucked beneath.
         var junction = terrain.Roads.Select((road, index) => (road, joins: terrain.RoadJoins[index]))
             .SelectMany(entry => new[] { (entry.joins.Start, entry.road.Course[0]), (entry.joins.End, entry.road.Course[^1]) })
@@ -674,7 +678,7 @@ public partial class SmokeTests
             var scene = tactical.Battlefield.FindChildren("Terrain", "Node3D", true, false).OfType<Node3D>().Single();
             // Features are named by kind or style and index.
             int Named(string name) => scene.GetChildren().Count(node => node.Name.ToString().Contains(name));
-            Check(Enum.GetNames<BuildingStyle>().Sum(Named) == view.Terrain.Buildings.Count
+            Check(Named("Building") == view.Terrain.Buildings.Count && Named("Streets") == (view.Terrain.Streets.Count > 0 ? 1 : 0)
                 && (Named("Trees") == 1) == (view.Terrain.Trees.Count > 0)
                 && Named("Rock") == view.Terrain.Patches.Count(patch => patch.Kind == TerrainKind.Rock)
                 && Enum.GetValues<LiquidShape>().All(shape => Named(shape.ToString()) == view.Terrain.Liquids.Count(body => body.Shape == shape))

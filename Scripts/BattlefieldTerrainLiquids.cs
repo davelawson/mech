@@ -67,6 +67,26 @@ public sealed partial class BattlefieldTerrain
             if ((dx != 0 || dz != 0) && x + dx is >= 0 and < GridSize && z + dz is >= 0 and < GridSize) yield return Index(x + dx, z + dz);
     }
 
+    /// <summary>Whether every river's surface only falls downstream. Rarely a river is left rising where it meets a lake; generation
+    /// then tries another battlefield.</summary>
+    private bool RiversFall() => Liquids.Where(body => body.Shape == LiquidShape.River).All(river =>
+    {
+        float Surface(Vector2 point) => HeightAt(point) + (LiquidAt(point) is { Kind: not TerrainKind.Ice, Depth: var depth } ? depth : 0);
+        var wet = river.Course.Where(point => LiquidAt(point) is not null).ToArray();
+        return wet.Zip(wet.Skip(1)).All(pair => Surface(pair.Second) <= Surface(pair.First) + .6f);
+    });
+    /// <summary>Whether every lake is level and held by the ground around it. Rarely a lake is left spilling over its rim; generation
+    /// then tries another battlefield.</summary>
+    private bool LakesHeld() => Enumerable.Range(0, Liquids.Count).Where(body => Liquids[body].Shape == LiquidShape.Lake).All(lake =>
+    {
+        float Surface(Vector2 point) => HeightAt(point) + (LiquidAt(point) is { Kind: not TerrainKind.Ice, Depth: var depth } ? depth : 0);
+        var nodes = LiquidNodes(lake).ToArray();
+        if (nodes.Length == 0 || nodes.Any(point => LiquidAt(point) is null)) return false;
+        var levels = nodes.Select(Surface).ToArray(); var level = levels.Max();
+        return level - levels.Min() < .01f && nodes.All(point => Enumerable.Range(0, 8)
+            .Select(i => point + Vector2.FromAngle(i * Mathf.Tau / 8) * CellSize * (i % 2 == 0 ? 1 : Mathf.Sqrt2))
+            .All(next => LiquidAt(next) is not null || HeightAt(next) >= level - .01f));
+    });
     /// <summary>The generated liquid at a point and its depth; null on dry ground. Water deeper than the biome allows is deep water.
     /// Depth runs down from the surface to the ground, or to a bridge deck; ice keeps its depth though mechs walk on its top.</summary>
     public (TerrainKind Kind, float Depth)? LiquidAt(Vector2 point)
@@ -136,11 +156,11 @@ public sealed partial class BattlefieldTerrain
         _ => [],
     };
 
-    /// <summary>What liquid generation must respect: clear areas, drop zones, settlement pads (the objective's first), volcanic cones,
+    /// <summary>What liquid generation must respect: clear areas, drop zones, settlements (the objective's first), volcanic cones,
     /// and the points the sea must leave connected.</summary>
     private sealed record LiquidSite(Func<Vector2, float> ClearDistance, Func<Vector2, float, bool> OutOfDropZones,
         IReadOnlyList<(Vector2 Center, float Radius)> Clusters, bool Objective, Func<float, Vector2> Place, Func<float, float, float> Between,
-        IReadOnlyList<(Vector2 Center, float Radius)> Cones, IReadOnlyList<Vector2> Required);
+        IReadOnlyList<(Vector2 Center, float Radius)> Cones, IReadOnlyList<Vector2> Required, float[] SettledDistance);
 
     /// <summary>The generated liquids, and what rocks, vegetation and buildings must keep clear of.</summary>
     private sealed class LiquidPlan(LiquidMap map, float[] dryDistance, bool[] blocked, bool[] channel)
@@ -151,13 +171,10 @@ public sealed partial class BattlefieldTerrain
         /// <summary>Distance from a point to the nearest liquid or river trench.</summary>
         public float DryDistance(Vector2 point) => dryDistance[Node(point)];
         /// <summary>A building whose footprint reaches liquid or a river trench.</summary>
-        public bool Floods(TerrainBuilding building)
-        {
-            var reach = building.Round ? new Vector2(building.HalfSize.X, building.HalfSize.X) : building.HalfSize;
-            var (cos, sin) = (MathF.Cos(building.Rotation), MathF.Sin(building.Rotation));
-            return new[] { Vector2.Zero, new(reach.X, reach.Y), new(-reach.X, reach.Y), new(reach.X, -reach.Y), new(-reach.X, -reach.Y) }
-                .Any(local => blocked[Node(building.Center + new Vector2(local.X * cos - local.Y * sin, local.X * sin + local.Y * cos))]);
-        }
+        public bool Floods(TerrainBuilding building) => building.Footprint().Any(point => blocked[Node(point)]);
+        /// <summary>In a river, the sea or a river's trench.</summary>
+        public bool Wet(Vector2 point) => Map.Owners[Node(point)] is var owner && owner >= 0 && Map.Bodies[owner].Shape is LiquidShape.River or LiquidShape.Sea
+            || Channel[Node(point)];
     }
 
     /// <summary>Lakes, rivers and sea for a battlefield, carving the relief in place; null when a required river finds no course.</summary>
@@ -172,12 +189,12 @@ public sealed partial class BattlefieldTerrain
         var deep = biome is Mech.Biome.Tropical or Mech.Biome.Archipelago;
         var lowGround = relief.Order().ElementAt(relief.Length * 3 / 10);
         static bool Border(int index) => index % GridSize is 0 or GridSize - 1 || index / GridSize is 0 or GridSize - 1;
-        // Lakes keep 150 m from clear areas and settlement pads, keep out of the drop zones and never merge with other bodies.
+        // Lakes keep 150 m from clear areas and settlements' streets and buildings, keep out of the drop zones and never merge with other bodies.
         bool Reserved(int index)
         {
             var point = Point(index);
             return Border(index) || site.ClearDistance(point) < 150 || !site.OutOfDropZones(point, 0)
-                || site.Clusters.Any(cluster => cluster.Center.DistanceTo(point) < cluster.Radius + 150);
+                || site.SettledDistance[index] < 150;
         }
         bool NearOther(int index, int body)
         {
@@ -255,13 +272,13 @@ public sealed partial class BattlefieldTerrain
             float low = relief.Min(), high = relief.Max();
             // Rivers may run through settlements, whose streets bridge them, but never through a Take and Hold's objective.
             bool Forbidden(int cluster) => cluster == 0 && site.Objective;
-            float PadFactor(Vector2 point)
+            float SettlementFactor(Vector2 point)
             {
                 for (var c = 0; c < site.Clusters.Count; c++)
                     if (site.Clusters[c].Center.DistanceTo(point) < site.Clusters[c].Radius + 60) return Forbidden(c) ? float.PositiveInfinity : 4;
                 return 1;
             }
-            var pads = Enumerable.Range(0, count).Select(index => PadFactor(Point(index))).ToArray();
+            var settled = Enumerable.Range(0, count).Select(index => SettlementFactor(Point(index))).ToArray();
             int start; Func<int, bool> goal; Vector2? target = null;
             if (kind == TerrainKind.Lava)
             {
@@ -289,7 +306,7 @@ public sealed partial class BattlefieldTerrain
             var otherRivers = DistanceTo(index => owners[index] >= 0 && (bodies[owners[index]].Shape == LiquidShape.River || joined.Contains(owners[index])));
             float Step(int from, int to)
             {
-                if (float.IsPositiveInfinity(pads[to]) || otherRivers[to] < width / 2 + 75) return float.PositiveInfinity;
+                if (float.IsPositiveInfinity(settled[to]) || otherRivers[to] < width / 2 + 75) return float.PositiveInfinity;
                 var point = Point(to);
                 var length = Point(from).DistanceTo(point);
                 var lake = owners[to] >= 0 && bodies[owners[to]].Shape == LiquidShape.Lake && kinds[to] == (sbyte)kind ? .35f : 1;
@@ -297,7 +314,7 @@ public sealed partial class BattlefieldTerrain
                 var edge = CombatRules.ArenaHalfSize - Math.Max(Math.Abs(point.X), Math.Abs(point.Y));
                 var hug = 1 + 3 * Math.Clamp(1 - edge / 360, 0, 1);
                 var climb = Math.Max(0, relief[to] - relief[from]);
-                return length * (1 + 2.5f * (relief[to] - low) / (high - low + 1)) * meander[to] * lake * pads[to] * hug
+                return length * (1 + 2.5f * (relief[to] - low) / (high - low + 1)) * meander[to] * lake * settled[to] * hug
                     + climb * (kind == TerrainKind.Lava ? 10 : 6);
             }
             var route = Search(start, goal, target, Step);
@@ -312,7 +329,7 @@ public sealed partial class BattlefieldTerrain
             if (Border(route[0])) points.Insert(0, points[0] + Outward(route[0]) * 90);
             if (Border(route[^1])) points.Add(points[^1] + Outward(route[^1]) * 90);
             var smooth = Resample(Smooth(points, 4), 10);
-            // Meanders: the course winds from side to side, less so near its ends and near pads it must keep off.
+            // Meanders: the course winds from side to side, less so near its ends and near settlements it must keep off.
             var winding = new List<Vector2>();
             for (var i = 0; i < smooth.Count; i++)
             {
@@ -428,7 +445,7 @@ public sealed partial class BattlefieldTerrain
                     var d = Point(index).DistanceTo(samples[s]);
                     if (d > reach) continue;
                     if (d < distance[index]) { distance[index] = d; nearest[index] = s; }
-                    if (float.IsPositiveInfinity(pads[index]) || owners[index] >= 0 && bodies[owners[index]].Shape == LiquidShape.River) continue;
+                    if (float.IsPositiveInfinity(settled[index]) || owners[index] >= 0 && bodies[owners[index]].Shape == LiquidShape.River) continue;
                     var floor = bed[s] + Math.Max(0, d - halfBed) * BankSlope;
                     if (floor < relief[index]) { relief[index] = floor; channel[index] = true; }
                 }

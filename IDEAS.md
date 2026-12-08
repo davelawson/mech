@@ -89,6 +89,10 @@ Starting mechs should be deducted from a budget
 - The talus boulders at cliff feet still use the old lump model; draw them with the new boulder and boulder pile formations so they match.
 - Gaps in a rock formation are solid to the simulation: under a hoodoo's cap, between a boulder pile's stones, along a split boulder's crack. Sight and fire stop at an invisible cylinder. Consider a per-part solid or a radius-by-height profile.
 - Fins and slabs fill only part of their round footprint, so their solid reaches well beyond the visible rock to the sides. Consider an elongated, rotated footprint for them.
+- Buildings on a slope stand on plain concrete foundations. Consider steps, retaining walls or stilts on the downhill side for designs that suit them.
+- Buildings stand only along streets. Outbuildings in back lots, such as sheds behind farmhouses or tanks behind plant halls, would make farms and industrial sites look more natural.
+- Where two settlement streets meet, their ribbons simply overlap. Give street junctions the clean joins roads have.
+- The Urban overlay for populous systems could use the new settlements: larger towns with more side streets and more core buildings.
 
 ### Take and Hold
 - Dropship drops off reinforcements

@@ -88,7 +88,7 @@ internal static class TreeChecks
         var misplaced = valley.Trees.Where(tree => valley.OnRoad(tree.Position) || valley.LiquidAt(tree.Position) is not null || valley.Cliff(tree.Position)
             || valley.Patches.Any(rock => rock.Center.DistanceTo(tree.Position) < rock.Radius + 3)
             || Math.Max(Math.Abs(tree.Position.X), Math.Abs(tree.Position.Y)) > CombatRules.ArenaHalfSize - 10
-            || valley.Buildings.Any(building => building.Center.DistanceTo(tree.Position) < 25)).Take(3).ToArray();
+            || valley.Buildings.Any(building => building.DistanceTo(tree.Position) < 3) || valley.Streets.Any(street => street.Course.Any(point => point.DistanceTo(tree.Position) < BattlefieldTerrain.StreetWidth / 2 + 4))).Take(3).ToArray();
         check(misplaced.Length == 0, "trees keep off roads, streets, liquid, cliffs, rocks, buildings and the arena's edge: " + string.Join("; ", misplaced));
         check(valley.Trees.All(tree => valley.TreesWithin(tree.Position, 5.9f) == 1 && tree.Scale is >= .8f and <= 1.35f),
             "trees stand at least 6 m apart, at 0.8–1.35 of the standard size");
