@@ -239,16 +239,6 @@ public sealed partial class BattlefieldTerrain
         var map = liquids.Map;
         LiquidShape? Shape(int index) => map.Owners[index] >= 0 ? map.Bodies[map.Owners[index]].Shape : null;
         bool Wet(int index) => Shape(index) is LiquidShape.River or LiquidShape.Sea || liquids.Channel[index];
-        // A street running into a river or the sea ends on dry ground a sample short of it; one crossing a river midway is bridged.
-        streets = streets.Select(lane =>
-        {
-            var course = lane.Course; int first = 0, last = course.Count - 1;
-            while (first <= last && Wet(Node(course[first]))) first++;
-            while (last >= first && Wet(Node(course[last]))) last--;
-            if (first > 0) first++;
-            if (last < course.Count - 1) last--;
-            return (last - first) * 10 >= 40 ? lane with { Course = course.Skip(first).Take(last - first + 1).ToArray() } : null;
-        }).OfType<TerrainStreet>().ToArray();
         var lakeNear = new bool[count];
         for (var index = 0; index < count; index++)
             if (Shape(index) == LiquidShape.Lake)

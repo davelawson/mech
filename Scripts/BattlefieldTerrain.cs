@@ -199,9 +199,9 @@ public sealed partial class BattlefieldTerrain
     /// of the battlefield.</summary>
     public readonly record struct ObjectiveSettlement(Vector2 Center, int Buildings);
     /// <summary>The floor a building stands on: the highest ground under its footprint.</summary>
-    public float BuildingFloor(TerrainBuilding building) => building.Footprint().Max(GroundAt);
+    public float BuildingFloor(TerrainBuilding building) => building.GroundPoints().Max(GroundAt);
     /// <summary>The lowest ground under a building's footprint, where its foundation reaches down to.</summary>
-    public float BuildingFooting(TerrainBuilding building) => building.Footprint().Min(GroundAt);
+    public float BuildingFooting(TerrainBuilding building) => building.GroundPoints().Min(GroundAt);
 
     /// <summary>Generates a battlefield whose drop zones lie on <paramref name="dropEdge"/> and the edge opposite. With
     /// <paramref name="objective"/> the central rendezvous gives way to that settlement.</summary>
@@ -251,12 +251,16 @@ public sealed partial class BattlefieldTerrain
             // The objective's streets must stay connected to the rest of the battlefield.
             Vector2[] streets = objective is null ? [] : [.. settlements.Streets.Where(street => street.Cluster == 0).SelectMany(street => street.Course.Where((_, i) => i % 3 == 0))];
             var plan = GenerateLiquids(biome, random, relief, new LiquidSite(ClearDistance, OutOfDropZones, clusters, objective is not null,
-                Place, Between, cones, [.. starts, .. streets]));
+                Place, Between, cones, [.. starts, .. streets], SettledDistance(buildings, settlements.Streets)));
             if (plan is null) continue;
             // Buildings a river runs through are gone; their streets cross it on bridges.
             buildings.RemoveAll(plan.Floods);
             if (buildings.Count < MinBuildings) continue;
-            // A settlement the river took entirely leaves no streets behind.
+            // Streets end short of the river; buildings left facing none are gone, and a settlement the river took entirely leaves no streets.
+            var dry = DryStreets(settlements.Streets, plan.Wet);
+            settlements.Streets.Clear(); settlements.Streets.AddRange(dry);
+            buildings.RemoveAll(building => !Fronts(building, settlements.Streets));
+            if (buildings.Count < MinBuildings || objective is not null && buildings.Count(building => building.Cluster == 0) < objective.Value.Buildings) continue;
             settlements.Streets.RemoveAll(street => buildings.All(building => building.Cluster != street.Cluster));
             var roads = GenerateRoads(random, relief, settlements.Streets, buildings, plan);
             var settled = SettledDistance(buildings, roads.Map.Streets);
@@ -272,7 +276,7 @@ public sealed partial class BattlefieldTerrain
                 Math.Min((ClearDistance(point) - 30) / 90, (roads.Distance(point) - 20) / 60),
                 Math.Min((plan.DryDistance(point) - 30) / 90, (settled[Node(point)] - 30) / 90)), 0, 1)));
             // A building whose ground was reshaped after all, past what a foundation makes up, is gone; the objective keeps all its own.
-            var unsettled = buildings.Where(building => building.Footprint().Select(point => Sample(relief, point)).ToArray() is var ground
+            var unsettled = buildings.Where(building => building.GroundPoints().Select(point => Sample(relief, point)).ToArray() is var ground
                 && ground.Max() - ground.Min() > MaxFoundation + .01f).ToHashSet();
             if (objective is not null && unsettled.Any(building => building.Cluster == 0)) continue;
             buildings.RemoveAll(unsettled.Contains);
@@ -312,7 +316,7 @@ public sealed partial class BattlefieldTerrain
                 && (objective is null || streets.Any(point => terrain.Passable(point) && terrain.Component(point) == component))
                 && patches.Any(patch => patch.Kind == TerrainKind.Rock) && (!Forested(biome) || terrain.Trees.Count > 0)
                 && LakeRules(biome).All(rule => plan.Map.Bodies.Any(body => body.Shape == LiquidShape.Lake && body.Kind == rule.Kind))
-                && roads.Map.Roads.Length > 0 && terrain.RiversFall() && terrain.LakesHeld() && terrain.RoadsBridged()) return terrain;
+                && roads.Map.Roads.Length > 0 && terrain.RiversFall() && terrain.LakesHeld() && terrain.RoadsBridged() && terrain.StreetsSound(component)) return terrain;
         }
         throw new InvalidOperationException("Could not generate a connected battlefield.");
     }

@@ -2,8 +2,9 @@ using Godot;
 
 namespace Mech;
 
-/// <summary>A settlement street's centreline, a point every 10 m. Its first street is the main street; the rest branch from it.</summary>
-public sealed record TerrainStreet(int Cluster, IReadOnlyList<Vector2> Course)
+/// <summary>A settlement street's centreline, a point every 10 m. Its first street is the main street; the rest branch from it, each
+/// from the street <paramref name="Parent"/> places among its settlement's streets, at its own first point.</summary>
+public sealed record TerrainStreet(int Cluster, IReadOnlyList<Vector2> Course, int Parent = -1)
 {
     public float Length => Course.Zip(Course.Skip(1)).Sum(pair => pair.First.DistanceTo(pair.Second));
     /// <summary>Distance from a point to the street's centreline.</summary>
@@ -48,6 +49,31 @@ public sealed record TerrainBuilding(BuildingDesign Design, int Cluster, Vector2
             .Where(local => !block.Round || local.Length() <= half.X + .01f)
             .Concat(block.Round ? Enumerable.Range(0, 8).Select(i => Vector2.FromAngle(i * MathF.Tau / 8) * half.X) : [])
             .Select(local => block.Offset + new Vector2(local.X * cos - local.Y * sin, local.X * sin + local.Y * cos));
+    });
+    /// <summary>Every point under the footprint where the heightfield can be highest or lowest: the ground is flat across each of its
+    /// triangles, so its extremes over a block lie at the block's corners, at grid nodes inside it, or where its edges cross the triangles'
+    /// edges (grid lines in X and Z, and the diagonals X + Z). A round block is taken as a 24-sided polygon on its rim.</summary>
+    public IEnumerable<Vector2> GroundPoints() => Blocks.SelectMany(block =>
+    {
+        var outline = block.Round ? Enumerable.Range(0, 24).Select(i => block.Offset + Vector2.FromAngle(i * MathF.Tau / 24) * block.HalfSize.X).ToArray()
+            : BuildingDesign.Corners(block).ToArray();
+        var points = new List<Vector2>(outline);
+        const float cell = BattlefieldTerrain.CellSize;
+        Func<Vector2, float>[] lines = [point => point.X / cell, point => point.Y / cell, point => (point.X + point.Y) / cell];
+        for (var i = 0; i < outline.Length; i++)
+        {
+            var (from, to) = (outline[i], outline[(i + 1) % outline.Length]);
+            foreach (var line in lines)
+            {
+                var (a, b) = (line(from), line(to));
+                for (var k = MathF.Floor(Math.Min(a, b)) + 1; k < Math.Max(a, b); k++) points.Add(from.Lerp(to, (k - a) / (b - a)));
+            }
+        }
+        var min = outline.Aggregate((a, b) => a.Min(b)); var max = outline.Aggregate((a, b) => a.Max(b));
+        for (var z = MathF.Ceiling(min.Y / cell) * cell; z <= max.Y; z += cell)
+            for (var x = MathF.Ceiling(min.X / cell) * cell; x <= max.X; x += cell)
+                if (DistanceTo(new(x, z)) <= 0) points.Add(new(x, z));
+        return points;
     });
     /// <summary>Distance from a point to the nearest block, zero inside one.</summary>
     public float DistanceTo(Vector2 point) => Blocks.Min(block =>
@@ -235,6 +261,9 @@ public sealed partial class BattlefieldTerrain
             for (var round = 0; round < 5; round++)
             {
                 var courses = raw.Select(points => Resample(Smooth(points, 3), 5)).ToArray();
+                // Smoothing cuts corners: no stretch of a finished street may climb more steeply than a road.
+                if (courses.Any(course => Resample(course, 2.5f) is var fine && fine.Zip(fine.Skip(1))
+                        .Any(pair => Math.Abs(Ground(pair.Second) - Ground(pair.First)) > RoadGrade * Math.Max(pair.First.DistanceTo(pair.Second), .01f)))) return null;
                 var placed = Place(courses);
                 if (placed.Count < count) { for (int added = 0, tries = 0; added < 4 && tries < 40; tries++) if (Grown()) added++; continue; }
                 // A town whose buildings all face one or two ways reads as a grid: try the settlement again.
@@ -284,7 +313,7 @@ public sealed partial class BattlefieldTerrain
                         || clearDistance(building.Center) < building.Reach + 15
                         || occupied.Any(other => other.DistanceTo(building.Center) < SettlementGap - 40)) return false;
                     // The ground under it is gentle and falls away no more than a foundation makes up.
-                    var footprint = building.Footprint().Select(Ground).ToArray();
+                    var footprint = building.GroundPoints().Select(Ground).ToArray();
                     var drop = footprint.Max() - footprint.Min();
                     if (footprint.Min() < land + .5f || drop > Math.Min(MaxFoundation, BuildingSlope * 2 * building.Reach)) return false;
                     var blocks = building.Blocks.Select(block => BuildingDesign.Corners(block).ToArray()).ToArray();
@@ -324,15 +353,17 @@ public sealed partial class BattlefieldTerrain
                     used[parent] = true; low[parent] = Math.Min(low[parent], junction); high[parent] = Math.Max(high[parent], junction);
                 }
                 var streets = new List<TerrainStreet>();
+                var placedAt = new int[courses.Length];
                 for (var street = 0; street < courses.Length; street++)
                 {
+                    placedAt[street] = streets.Count;
                     if (!used[street]) continue;
                     var from = street == 0 ? Math.Max(0, low[street] - 35) : 0;
                     var to = Math.Min(lengths[street][^1], high[street] + 35);
                     var slice = new List<Vector2> { Along(courses[street], lengths[street], from).Point };
                     for (var i = 0; i < courses[street].Count; i++) if (lengths[street][i] > from && lengths[street][i] < to) slice.Add(courses[street][i]);
                     slice.Add(Along(courses[street], lengths[street], to).Point);
-                    streets.Add(new(cluster, Resample(slice, 10)));
+                    streets.Add(new(cluster, Resample(slice, 10), street == 0 ? -1 : placedAt[parents[street].Street]));
                 }
                 return (kept.Select(item => item.Building).ToList(), streets);
             }
@@ -366,6 +397,51 @@ public sealed partial class BattlefieldTerrain
             return picked.Count;
         });
     }
+    /// <summary>Streets clear of liquid: one running into a river, the sea or a river's trench ends on dry ground a sample short of it,
+    /// and one crossing a river midway keeps its course to be bridged. A side street whose junction is lost goes, with the side
+    /// streets branching from it, and so does any street left shorter than 40 m.</summary>
+    internal static List<TerrainStreet> DryStreets(IReadOnlyList<TerrainStreet> streets, Func<Vector2, bool> wet)
+    {
+        var dry = new List<TerrainStreet>();
+        foreach (var settlement in streets.GroupBy(street => street.Cluster))
+        {
+            var lanes = settlement.ToArray(); var kept = new int[lanes.Length]; var courses = new IReadOnlyList<Vector2>?[lanes.Length];
+            var start = dry.Count;
+            for (var i = 0; i < lanes.Length; i++)
+            {
+                kept[i] = -1;
+                var (course, parent) = (lanes[i].Course, lanes[i].Parent);
+                if (parent >= 0 && courses[parent] is null) continue;
+                int first = 0, last = course.Count - 1;
+                while (first <= last && wet(course[first])) first++;
+                while (last >= first && wet(course[last])) last--;
+                if (parent >= 0 && first > 0) continue;
+                if (first > 0) first++;
+                if (last < course.Count - 1) last--;
+                if ((last - first) * 10 < 40) continue;
+                var trimmed = course.Skip(first).Take(last - first + 1).ToArray();
+                // A side street must still meet what is left of its parent.
+                if (parent >= 0 && new TerrainStreet(0, courses[parent]!).Distance(trimmed[0]) > 15) continue;
+                courses[i] = trimmed; kept[i] = dry.Count;
+                dry.Add(lanes[i] with { Course = trimmed, Parent = parent >= 0 ? kept[parent] - start : -1 });
+            }
+        }
+        return dry;
+    }
+    /// <summary>Whether every street, every 2.5 m off its bridges and out of liquid, is ground a mech may stand on, joined to the
+    /// drop zones' <paramref name="component"/>, and no steeper than a road.</summary>
+    private bool StreetsSound(int component) => Streets.All(street =>
+    {
+        var fine = Resample(street.Course.ToList(), 2.5f);
+        bool Dry(Vector2 point) => LiquidAt(point) is null && !OnDeck(point);
+        return fine.Where(Dry).All(point => Passable(point) && Component(point) == component)
+            && fine.Zip(fine.Skip(1)).Where(pair => Dry(pair.First) && Dry(pair.Second))
+                .All(pair => Math.Abs(HeightAt(pair.Second) - HeightAt(pair.First)) <= RoadGrade * pair.First.DistanceTo(pair.Second) + .01f);
+    });
+    /// <summary>Whether a building's front still faces a street of its own settlement.</summary>
+    internal static bool Fronts(TerrainBuilding building, IEnumerable<TerrainStreet> streets) =>
+        streets.Where(street => street.Cluster == building.Cluster)
+            .Any(street => street.Course.Any(point => point.DistanceTo(building.World(new(0, -building.HalfSize.Y))) <= StreetClearance / 2 + 12));
     /// <summary>Whether two convex outlines stand at least <paramref name="gap"/> apart along some edge's normal.</summary>
     private static bool Separated(Vector2[] a, Vector2[] b, float gap)
     {

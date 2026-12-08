@@ -117,13 +117,15 @@ public sealed class BuildingDesign
                 var half = round ? Vector2.One * Math.Max(part.Size.X, part.Size.Z) / 2 : new Vector2(part.Size.X, part.Size.Z) / 2;
                 blocks.Add(new(new(part.Base.X, part.Base.Z), half, part.Yaw, round, part.Base.Y + part.Size.Y, part.Base.Y));
             }
-            // Each part that is not a block itself raises the smallest block it stands on to its top.
+            // Each part that is not a block itself raises the smallest block it stands on or in to its top: one reaching up to the part's
+            // base, not a lower block it merely overhangs.
             foreach (var (part, solid) in _parts)
             {
                 if (solid) continue;
                 var at = new Vector2(part.Base.X, part.Base.Z);
                 var owner = Enumerable.Range(0, blocks.Count).Where(i => Inside(blocks[i], at, .5f))
-                    .OrderBy(i => blocks[i].HalfSize.X * blocks[i].HalfSize.Y).DefaultIfEmpty(-1).First();
+                    .OrderBy(i => blocks[i].Base <= part.Base.Y + .001f && blocks[i].Height >= part.Base.Y - .05f ? 0 : 1)
+                    .ThenBy(i => blocks[i].HalfSize.X * blocks[i].HalfSize.Y).DefaultIfEmpty(-1).First();
                 if (owner < 0) throw new InvalidOperationException($"{name}: a {part.Shape} at {at} stands on no block");
                 blocks[owner] = blocks[owner] with { Height = Math.Max(blocks[owner].Height, part.Base.Y + part.Size.Y) };
             }
@@ -188,8 +190,8 @@ public static class BuildingDesigns
             Design("Farmhouse", Common, Valley, Grassland)
                 .Walls(0, 0, 10, 5.6f, 7.5f).Roof(PartShape.Gable, 0, 5.6f, 0, 10.6f, 3.2f, 8.1f).Bands(0, 0, 10, 7.5f, 1, 1.1f, 3.8f)
                 .Walls(7.5f, 1.5f, 5, 3.2f, 6).Roof(PartShape.Gable, 7.5f, 3.2f, 1.5f, 6.6f, 2.2f, 5.6f, yaw: Quarter)
-                .Box(0, 0, -4.55f, 6, .4f, 1.6f, Paint.Wood, true).Roof(PartShape.Shed, 0, 2.7f, -4.55f, 6.4f, .45f, 1.7f)
-                .Cyl(-2.8f, .4f, -5.2f, .12f, 2.3f, Paint.Trim).Cyl(2.8f, .4f, -5.2f, .12f, 2.3f, Paint.Trim)
+                .Box(0, 0, -4.55f, 6, .4f, 1.6f, Paint.Wood, true).Add(PartShape.Shed, 0, 2.7f, -4.55f, 6.4f, .45f, 1.7f, Paint.Roof, true)
+                .Cyl(-2.8f, .4f, -5.2f, .15f, 2.3f, Paint.Trim, true).Cyl(2.8f, .4f, -5.2f, .15f, 2.3f, Paint.Trim, true)
                 .Door(0, -3.75f, 1.2f, 2.2f, Paint.Accent).Chimney(-3.4f, 1.2f, 9.6f),
             Design("Townhouse", Common, Valley, Highlands, Archipelago)
                 .Walls(0, 0, 7, 8.5f, 9).Roof(PartShape.Gable, 0, 8.5f, 0, 9.6f, 3, 7.6f, yaw: Quarter).Bands(0, 0, 7, 9, 1.1f, 1.3f, 4.1f, 6.9f)
@@ -204,10 +206,10 @@ public static class BuildingDesigns
                 .Door(0, -9, 4.2f, 4.2f, Paint.Dark).Box(0, 4.2f, -9.08f, 4.6f, .3f, .16f, Paint.Trim)
                 .Box(0, 8.6f, 4, 1.6f, 1.4f, 1.6f, Paint.Trim, true).Roof(PartShape.Hip, 0, 10, 4, 2, .8f, 2),
             Design("Hay shed", Outskirts, Grassland, Valley, Tropical)
-                .Block(0, 0, 14, 5.2f, 8).Box(0, 0, .5f, 12.5f, 2.6f, 6.5f, Paint.Thatch)
-                .Cyl(-6.6f, 0, -3.6f, .15f, 4.6f, Paint.Wood).Cyl(6.6f, 0, -3.6f, .15f, 4.6f, Paint.Wood)
-                .Cyl(-6.6f, 0, 3.6f, .15f, 5.6f, Paint.Wood).Cyl(6.6f, 0, 3.6f, .15f, 5.6f, Paint.Wood).Cyl(0, 0, -3.6f, .15f, 4.6f, Paint.Wood)
-                .Roof(PartShape.Shed, 0, 4.6f, 0, 14.6f, 1.1f, 8.6f, Paint.Rust),
+                .Box(0, 0, .5f, 12.5f, 2.6f, 6.5f, Paint.Thatch, true)
+                .Cyl(-6.6f, 0, -3.6f, .15f, 4.6f, Paint.Wood, true).Cyl(6.6f, 0, -3.6f, .15f, 4.6f, Paint.Wood, true)
+                .Cyl(-6.6f, 0, 3.6f, .15f, 5.6f, Paint.Wood, true).Cyl(6.6f, 0, 3.6f, .15f, 5.6f, Paint.Wood, true).Cyl(0, 0, -3.6f, .15f, 4.6f, Paint.Wood, true)
+                .Add(PartShape.Shed, 0, 4.6f, 0, 14.6f, 1.1f, 8.6f, Paint.Rust, true),
             Design("Twin silos", Common, Grassland, Valley)
                 .Cyl(-3.6f, 0, 1, 3, 11.5f, Paint.Steel, true).Dome(-3.6f, 11.5f, 1, 3, 1.6f, Paint.Metal)
                 .Cyl(3.6f, 0, 1, 3, 10, Paint.Steel, true).Dome(3.6f, 10, 1, 3, 1.6f, Paint.Metal)
@@ -219,8 +221,8 @@ public static class BuildingDesigns
                 .Cyl(0, 0, -3.2f, .35f, 9, Paint.Rust, true).Box(0, 8.4f, -2.6f, .5f, .5f, 1.8f, Paint.Rust),
             Design("Water tower", Outskirts, Valley, Grassland, Desert, Tropical)
                 .Cyl(0, 7, 0, 2.6f, 4.5f, Paint.Steel, true).Cyl(0, 11.5f, 0, 2.7f, 1.4f, Paint.Metal, taper: 0)
-                .Box(-1.6f, 0, -1.6f, .3f, 7, .3f, Paint.Metal).Box(1.6f, 0, -1.6f, .3f, 7, .3f, Paint.Metal)
-                .Box(-1.6f, 0, 1.6f, .3f, 7, .3f, Paint.Metal).Box(1.6f, 0, 1.6f, .3f, 7, .3f, Paint.Metal)
+                .Box(-1.6f, 0, -1.6f, .3f, 7, .3f, Paint.Metal, true).Box(1.6f, 0, -1.6f, .3f, 7, .3f, Paint.Metal, true)
+                .Box(-1.6f, 0, 1.6f, .3f, 7, .3f, Paint.Metal, true).Box(1.6f, 0, 1.6f, .3f, 7, .3f, Paint.Metal, true)
                 .Box(0, 3.4f, -1.6f, 3.2f, .2f, .2f, Paint.Metal).Box(0, 3.4f, 1.6f, 3.2f, .2f, .2f, Paint.Metal)
                 .Box(0, 0, -2.65f, .45f, 11.5f, .1f, Paint.Dark),
             Landmark("Chapel", Valley, Highlands, Grassland)
@@ -244,7 +246,7 @@ public static class BuildingDesigns
                 .Roof(PartShape.Shed, 0, 2.8f, -6, 4.4f, .3f, 1, Paint.Accent).Door(0, -5.5f, 2, 2.6f, Paint.Glass)
                 .Box(-5, 3.6f, -6, 3, .15f, 1, Paint.Concrete).Box(5, 6.6f, -6, 3, .15f, 1, Paint.Concrete).Box(-5, 9.6f, -6, 3, .15f, 1, Paint.Concrete),
             Design("Office tower", Core, Valley)
-                .Walls(0, 0, 16, 4, 14, Paint.Concrete).Box(0, 0, 0, 16.12f, 3, 14.12f, Paint.Glass)
+                .Walls(0, 0, 16, 4, 14, Paint.Concrete).Box(0, 0, 0, 16.12f, 3, 14.12f, Paint.Glass, true)
                 .Box(0, 4, 0, 11, 9.2f, 11, Paint.Wall, true).Bands(0, 0, 11, 11, 1.8f, 4.6f, 7.4f, 10.2f)
                 .Box(0, 13.2f, 0, 11.3f, .4f, 11.3f, Paint.Trim).Cyl(3, 13.2f, 3, .2f, .8f, Paint.Metal).Box(-2, 13.2f, -1, 3, .7f, 3, Paint.Metal),
             Design("Warehouse", Common, Valley, Archipelago, Volcanic, Desert, Tropical)
@@ -255,13 +257,13 @@ public static class BuildingDesigns
                 .Walls(0, 0, 18, 8, 12, Paint.Stone).Roof(PartShape.Hip, 0, 8, 0, 18.6f, 2.5f, 12.6f).Bands(0, 0, 18, 12, 1.6f, 1.4f, 4.8f)
                 .Walls(0, -3.5f, 4, 11, 4, Paint.Stone).Roof(PartShape.Hip, 0, 11, -3.5f, 4.6f, 3, 4.6f)
                 .Box(0, 8.8f, -5.55f, 1.6f, 1.6f, .1f, Paint.White).Door(0, -6, 2, 3.2f, Paint.Wood)
-                .Cyl(-3, 0, -6.45f, .3f, 5.5f, Paint.White).Cyl(3, 0, -6.45f, .3f, 5.5f, Paint.White).Box(0, 5.5f, -6.4f, 7, .5f, 1.1f, Paint.White),
+                .Cyl(-3, 0, -6.45f, .3f, 5.5f, Paint.White, true).Cyl(3, 0, -6.45f, .3f, 5.5f, Paint.White, true).Box(0, 5.5f, -6.4f, 7, .5f, 1.1f, Paint.White),
             Design("Fuel stop", Common, Valley, Grassland, Desert)
                 .Walls(4, 1.5f, 6, 3.2f, 5).Box(4, 3.2f, 1.5f, 6.3f, .4f, 5.3f, Paint.Accent).Window(4, .9f, -1, 4, 1.5f)
-                .Box(-4, 4.5f, 0, 10, .6f, 7, Paint.Accent, true).Box(-4, 4.4f, 0, 9.6f, .1f, 6.6f, Paint.Light)
-                .Cyl(-8, 0, -2.5f, .2f, 4.5f, Paint.Trim).Cyl(0, 0, -2.5f, .2f, 4.5f, Paint.Trim)
-                .Cyl(-8, 0, 2.5f, .2f, 4.5f, Paint.Trim).Cyl(0, 0, 2.5f, .2f, 4.5f, Paint.Trim)
-                .Box(-6, 0, 0, .8f, 1.6f, .5f, Paint.Red).Box(-2, 0, 0, .8f, 1.6f, .5f, Paint.Red).Box(-4, 0, 0, 7, .2f, 1.4f, Paint.Concrete),
+                .Box(-4, 4.4f, 0, 10, .7f, 7, Paint.Accent, true).Box(-4, 4.4f, 0, 9.6f, .1f, 6.6f, Paint.Light)
+                .Cyl(-8, 0, -2.5f, .2f, 4.4f, Paint.Trim, true).Cyl(0, 0, -2.5f, .2f, 4.4f, Paint.Trim, true)
+                .Cyl(-8, 0, 2.5f, .2f, 4.4f, Paint.Trim, true).Cyl(0, 0, 2.5f, .2f, 4.4f, Paint.Trim, true)
+                .Box(-6, 0, 0, .8f, 1.6f, .5f, Paint.Red, true).Box(-2, 0, 0, .8f, 1.6f, .5f, Paint.Red, true).Box(-4, 0, 0, 7, .2f, 1.4f, Paint.Concrete, true),
             // Highland stone.
             Design("Stone longhouse", Common, Highlands)
                 .Walls(0, 0, 16, 3.4f, 7, Paint.Stone).Roof(PartShape.Gable, 0, 3.4f, 0, 16.6f, 3.6f, 7.6f)
@@ -280,22 +282,22 @@ public static class BuildingDesigns
                 .Ball(3, 10, -.7f, 1.2f, Paint.White).Ball(3, 13.3f, 0, .6f, Paint.Light),
             // Tropical and island villages.
             Design("Stilt house", Common, Tropical, Archipelago)
-                .Box(0, 2, 0, 8, 3, 7, Paint.Wood, true).Box(0, 1.8f, 0, 8.6f, .25f, 7.6f, Paint.Wood).Roof(PartShape.Hip, 0, 5, 0, 9.4f, 3, 8.4f, Paint.Thatch)
-                .Cyl(-3.8f, 0, -3.3f, .18f, 2, Paint.Wood).Cyl(3.8f, 0, -3.3f, .18f, 2, Paint.Wood).Cyl(-3.8f, 0, 3.3f, .18f, 2, Paint.Wood).Cyl(3.8f, 0, 3.3f, .18f, 2, Paint.Wood)
-                .Box(-2, 0, -3.9f, 1.2f, 1.8f, .8f, Paint.Wood).Door(-2, -3.5f, 1, 2, Paint.Dark, 2).Window(1.8f, 3, -3.5f, 1.6f, 1),
+                .Box(0, 1.8f, 0, 8, 3.2f, 7, Paint.Wood, true).Box(0, 1.8f, 0, 8.6f, .25f, 7.6f, Paint.Wood).Roof(PartShape.Hip, 0, 5, 0, 9.4f, 3, 8.4f, Paint.Thatch)
+                .Cyl(-3.8f, 0, -3.3f, .18f, 2, Paint.Wood, true).Cyl(3.8f, 0, -3.3f, .18f, 2, Paint.Wood, true).Cyl(-3.8f, 0, 3.3f, .18f, 2, Paint.Wood, true).Cyl(3.8f, 0, 3.3f, .18f, 2, Paint.Wood, true)
+                .Box(-2, 0, -3.9f, 1.2f, 1.8f, .8f, Paint.Wood, true).Door(-2, -3.5f, 1, 2, Paint.Dark, 2).Window(1.8f, 3, -3.5f, 1.6f, 1),
             Design("Plantation shed", Common, Tropical)
                 .Walls(0, 0, 18, 2.2f, 9, Paint.Wood).Box(0, 2.2f, 0, 17.6f, 2.6f, 8.6f, Paint.Dark)
                 .Roof(PartShape.Gable, 0, 4.8f, 0, 18.6f, 2.2f, 9.6f, Paint.Rust)
                 .Cyl(-8.8f, 2.2f, -4.3f, .2f, 2.6f, Paint.Wood).Cyl(0, 2.2f, -4.3f, .2f, 2.6f, Paint.Wood).Cyl(8.8f, 2.2f, -4.3f, .2f, 2.6f, Paint.Wood),
             Design("Thatched longhouse", Common, Tropical)
                 .Box(0, 1, 0, 14, 2.6f, 6, Paint.Wood, true).Roof(PartShape.Gable, 0, 3.6f, 0, 15, 5, 7.2f, Paint.Thatch)
-                .Cyl(-6, 0, -2.6f, .2f, 1, Paint.Wood).Cyl(6, 0, -2.6f, .2f, 1, Paint.Wood).Cyl(-6, 0, 2.6f, .2f, 1, Paint.Wood).Cyl(6, 0, 2.6f, .2f, 1, Paint.Wood)
-                .Door(0, -3, 1.4f, 2, Paint.Dark, 1).Box(0, 0, -3.5f, 2.4f, 1, 1, Paint.Wood),
+                .Cyl(-6, 0, -2.6f, .2f, 1, Paint.Wood, true).Cyl(6, 0, -2.6f, .2f, 1, Paint.Wood, true).Cyl(-6, 0, 2.6f, .2f, 1, Paint.Wood, true).Cyl(6, 0, 2.6f, .2f, 1, Paint.Wood, true)
+                .Door(0, -3, 1.4f, 2, Paint.Dark, 1).Box(0, 0, -3.5f, 2.4f, 1, 1, Paint.Wood, true),
             Design("Fishing hut", Outskirts, Archipelago)
                 .Walls(0, 0, 6, 2.8f, 5, Paint.Wood).Roof(PartShape.Gable, 0, 2.8f, 0, 6.6f, 2, 5.6f).Door(-1, -2.5f, 1, 2, Paint.Accent)
-                .Block(4.6f, 0, 2.6f, 2.4f, 4).Box(4.1f, 0, -1.9f, .15f, 2.4f, .15f, Paint.Wood).Box(4.1f, 0, 1.9f, .15f, 2.4f, .15f, Paint.Wood)
-                .Box(4.1f, 2.2f, 0, .15f, .15f, 4, Paint.Wood).Box(4.1f, .6f, 0, .05f, 1.6f, 3.8f, Paint.Dark)
-                .Cyl(5.3f, 0, -1, .45f, 1, Paint.Rust).Cyl(5.3f, 0, .2f, .45f, 1, Paint.Accent),
+                .Box(4.1f, 0, -1.9f, .25f, 2.4f, .25f, Paint.Wood, true).Box(4.1f, 0, 1.9f, .25f, 2.4f, .25f, Paint.Wood, true)
+                .Box(4.1f, 2.2f, 0, .2f, .2f, 4, Paint.Wood, true).Box(4.1f, .6f, 0, .1f, 1.6f, 3.8f, Paint.Dark, true)
+                .Cyl(5.3f, 0, -1, .45f, 1, Paint.Rust, true).Cyl(5.3f, 0, .2f, .45f, 1, Paint.Accent, true),
             Design("Boat shed", Common, Archipelago)
                 .Walls(0, 0, 9, 5, 14, Paint.Wood).Roof(PartShape.Gable, 0, 5, 0, 14.6f, 3, 9.6f, yaw: Quarter)
                 .Door(0, -7, 6, 4.5f, Paint.Dark).Box(0, 4.6f, -7.08f, 6.4f, .3f, .16f, Paint.Trim).Window(-3.5f, 2.6f, -7, .8f, .8f),
@@ -319,7 +321,7 @@ public static class BuildingDesigns
                 .Box(0, 4.3f, 5, 16.2f, .5f, 5.2f, Paint.Accent).Box(-6, 4.3f, -1.5f, 4.2f, .5f, 8.2f, Paint.Accent).Box(6, 4.3f, -1.5f, 4.2f, .5f, 8.2f, Paint.Accent)
                 .Door(0, 2.5f, 1.4f, 2.4f, Paint.Accent).Window(-6, 1.4f, -5.5f, 1, 1).Window(6, 1.4f, -5.5f, 1, 1),
             Design("Moisture dome", Common, Desert, Toxic)
-                .Cyl(0, 0, 0, 6.2f, .8f, Paint.Concrete).Dome(0, .8f, 0, 6, 5.5f, Paint.Panel, true)
+                .Cyl(0, 0, 0, 6.2f, .8f, Paint.Concrete, true).Dome(0, .8f, 0, 6, 5.5f, Paint.Panel, true)
                 .Cyl(2, 4.2f, 1.5f, .45f, 2.2f, Paint.Metal).Cyl(-2.2f, 4.2f, -1, .45f, 2, Paint.Metal)
                 .Box(0, 0, -6.2f, 2, 2.2f, 1.4f, Paint.Concrete, true).Door(0, -6.9f, 1, 1.9f, Paint.Steel),
             Design("Cistern", Outskirts, Desert)
@@ -332,15 +334,15 @@ public static class BuildingDesigns
             // Arctic outposts.
             Design("Prefab hut", Outskirts, Arctic)
                 .Box(0, .6f, 0, 10, 3, 5.5f, Paint.Wall, true).Roof(PartShape.Shed, 0, 3.6f, 0, 10.2f, .4f, 5.7f, Paint.White)
-                .Box(-3, 0, 0, .4f, .6f, 5.5f, Paint.Dark).Box(3, 0, 0, .4f, .6f, 5.5f, Paint.Dark)
+                .Box(-3, 0, 0, .4f, .6f, 5.5f, Paint.Dark, true).Box(3, 0, 0, .4f, .6f, 5.5f, Paint.Dark, true)
                 .Door(-3, -2.75f, 1, 2.1f, Paint.Steel, .6f).Window(1.5f, 1.8f, -2.75f, 2.2f, .9f).Cyl(3.5f, 3.6f, 1, .25f, 1.2f, Paint.Metal, true),
             Design("Quonset hut", Common, Arctic, Lunar)
                 .Add(PartShape.Vault, 0, 0, 0, 14, 4.6f, 9.2f, Paint.Steel, true, Quarter)
                 .Door(0, -7, 3.2f, 3.2f, Paint.Dark).Box(0, 0, -7.02f, 9, .5f, .1f, Paint.Concrete).Cyl(0, 4.4f, 3, .3f, .8f, Paint.Metal, true),
             Landmark("Research station", Arctic)
-                .Box(0, 2.5f, 0, 14, 5, 9, Paint.Wall, true).Box(0, 2.3f, 0, 14.4f, .3f, 9.4f, Paint.Dark).Bands(0, 0, 14, 9, .9f, 4.6f)
-                .Box(-6, 0, -3.5f, .5f, 2.5f, .5f, Paint.Dark).Box(6, 0, -3.5f, .5f, 2.5f, .5f, Paint.Dark).Box(-6, 0, 3.5f, .5f, 2.5f, .5f, Paint.Dark).Box(6, 0, 3.5f, .5f, 2.5f, .5f, Paint.Dark)
-                .Box(3, 0, -4.9f, 3, 2.5f, 1.2f, Paint.Metal).Dome(3, 7.5f, 1, 1.6f, 1.8f, Paint.White, true).Cyl(-5, 7.5f, 2, .2f, 5.5f, Paint.Metal, true)
+                .Box(0, 2.3f, 0, 14, 5.2f, 9, Paint.Wall, true).Box(0, 2.3f, 0, 14.4f, .3f, 9.4f, Paint.Dark).Bands(0, 0, 14, 9, .9f, 4.6f)
+                .Box(-6, 0, -3.5f, .5f, 2.5f, .5f, Paint.Dark, true).Box(6, 0, -3.5f, .5f, 2.5f, .5f, Paint.Dark, true).Box(-6, 0, 3.5f, .5f, 2.5f, .5f, Paint.Dark, true).Box(6, 0, 3.5f, .5f, 2.5f, .5f, Paint.Dark, true)
+                .Box(3, 0, -4.9f, 3, 2.5f, 1.2f, Paint.Metal, true).Dome(3, 7.5f, 1, 1.6f, 1.8f, Paint.White, true).Cyl(-5, 7.5f, 2, .2f, 5.5f, Paint.Metal, true)
                 .Door(3, -4.5f, 1.1f, 2.1f, Paint.Steel, 2.5f),
             Design("Radome", Common, Arctic, Highlands)
                 .Walls(0, 0, 8, 4, 8, Paint.Concrete).Ball(0, 3, 0, 9, Paint.White).Door(0, -4, 1.2f, 2.2f, Paint.Steel),
@@ -349,10 +351,10 @@ public static class BuildingDesigns
                 .Door(-4.5f, -6, 5, 4.6f, Paint.Steel).Door(4.5f, -6, 5, 4.6f, Paint.Steel).Box(0, 5, -6.1f, 16, .5f, .12f, Paint.Accent),
             // Lunar and other airless or poisoned worlds.
             Design("Habitat dome", Common, Lunar, Toxic)
-                .Cyl(0, 0, 0, 7.2f, 1, Paint.Steel).Dome(0, 1, 0, 7, 6.5f, Paint.Panel, true).Cyl(0, 7.3f, 0, 1.4f, .3f, Paint.Light)
+                .Cyl(0, 0, 0, 7.2f, 1, Paint.Steel, true).Dome(0, 1, 0, 7, 6.5f, Paint.Panel, true).Cyl(0, 7.3f, 0, 1.4f, .3f, Paint.Light)
                 .Tube(0, 0, -8, 3, 2.6f, Paint.Steel, true, Quarter).Door(0, -9.5f, 1.4f, 2.1f, Paint.Dark),
             Design("Hab module", Common, Lunar, Toxic)
-                .Tube(0, 1, 0, 14, 5, Paint.Panel, true).Box(-4.5f, 0, 0, 1, 1.4f, 4, Paint.Steel).Box(4.5f, 0, 0, 1, 1.4f, 4, Paint.Steel)
+                .Tube(0, 1, 0, 14, 5, Paint.Panel, true).Box(-4.5f, 0, 0, 1, 1.4f, 4, Paint.Steel, true).Box(4.5f, 0, 0, 1, 1.4f, 4, Paint.Steel, true)
                 .Box(0, 3.2f, 0, 10, .8f, 5.04f, Paint.Glass).Tube(-7, 1, 0, .4f, 5.3f, Paint.Steel).Tube(7, 1, 0, .4f, 5.3f, Paint.Steel)
                 .Box(0, 5.8f, 0, 4, .4f, 1.6f, Paint.Accent),
             Landmark("Hub", Lunar)
@@ -361,9 +363,9 @@ public static class BuildingDesigns
                 .Tube(MathF.Cos(Quarter / 3) * 7.5f, 0, MathF.Sin(Quarter / 3) * 7.5f, 8, 3.6f, Paint.Steel, true, Quarter / 3)
                 .Tube(MathF.Cos(Quarter * 7 / 3) * 7.5f, 0, MathF.Sin(Quarter * 7 / 3) * 7.5f, 8, 3.6f, Paint.Steel, true, Quarter * 7 / 3),
             Design("Solar array", Outskirts, Lunar, Desert)
-                .Block(0, 0, 14, 3.6f, 7.6f).Roof(PartShape.Shed, 0, 1.6f, -2, 14, 1.8f, 3.2f, Paint.Glass).Roof(PartShape.Shed, 0, 1.6f, 2, 14, 1.8f, 3.2f, Paint.Glass)
-                .Box(-6, 0, -2, .25f, 1.6f, .25f, Paint.Metal).Box(6, 0, -2, .25f, 1.6f, .25f, Paint.Metal).Box(-6, 0, 2, .25f, 1.6f, .25f, Paint.Metal).Box(6, 0, 2, .25f, 1.6f, .25f, Paint.Metal)
-                .Box(0, 0, 0, 1.2f, 1, 1, Paint.Steel),
+                .Add(PartShape.Shed, 0, 1.6f, -2, 14, 2, 3.2f, Paint.Glass, true).Add(PartShape.Shed, 0, 1.6f, 2, 14, 2, 3.2f, Paint.Glass, true)
+                .Box(-6, 0, -2, .25f, 1.6f, .25f, Paint.Metal, true).Box(6, 0, -2, .25f, 1.6f, .25f, Paint.Metal, true).Box(-6, 0, 2, .25f, 1.6f, .25f, Paint.Metal, true).Box(6, 0, 2, .25f, 1.6f, .25f, Paint.Metal, true)
+                .Box(0, 0, 0, 1.2f, 1, 1, Paint.Steel, true),
             Landmark("Control tower", Lunar, Arctic)
                 .Walls(0, 0, 6, 8.5f, 6, Paint.Concrete).Box(0, 8.5f, 0, 7, 3, 7, Paint.Glass).Box(0, 11.5f, 0, 7.4f, .5f, 7.4f, Paint.Steel)
                 .Cyl(1.5f, 12, 1.5f, .15f, 1.6f, Paint.Metal).Ball(1.5f, 13.5f, 1.5f, .3f, Paint.Light)

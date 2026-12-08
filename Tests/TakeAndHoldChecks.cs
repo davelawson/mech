@@ -80,6 +80,9 @@ internal static class TakeAndHoldChecks
 
     private static void CheckLayout(Action<bool, string> check)
     {
+        // The objective's streets join the company's drop zone on a map where they once were cut off.
+        var lunar = TakeAndHoldLayout.Create(3, Biome.Lunar);
+        TerrainChecks.CheckSettlements(lunar.Terrain, check, DropZone.Standard(lunar.Layout.DropEdge).Anchor);
         var sim = Hold();
         var zone = sim.Objective!; var layout = sim.TakeAndHold!.Layout;
         var settlement = sim.Terrain.Buildings.Where(building => building.Cluster == 0).ToArray();

@@ -160,7 +160,7 @@ public sealed partial class BattlefieldTerrain
     /// and the points the sea must leave connected.</summary>
     private sealed record LiquidSite(Func<Vector2, float> ClearDistance, Func<Vector2, float, bool> OutOfDropZones,
         IReadOnlyList<(Vector2 Center, float Radius)> Clusters, bool Objective, Func<float, Vector2> Place, Func<float, float, float> Between,
-        IReadOnlyList<(Vector2 Center, float Radius)> Cones, IReadOnlyList<Vector2> Required);
+        IReadOnlyList<(Vector2 Center, float Radius)> Cones, IReadOnlyList<Vector2> Required, float[] SettledDistance);
 
     /// <summary>The generated liquids, and what rocks, vegetation and buildings must keep clear of.</summary>
     private sealed class LiquidPlan(LiquidMap map, float[] dryDistance, bool[] blocked, bool[] channel)
@@ -172,6 +172,9 @@ public sealed partial class BattlefieldTerrain
         public float DryDistance(Vector2 point) => dryDistance[Node(point)];
         /// <summary>A building whose footprint reaches liquid or a river trench.</summary>
         public bool Floods(TerrainBuilding building) => building.Footprint().Any(point => blocked[Node(point)]);
+        /// <summary>In a river, the sea or a river's trench.</summary>
+        public bool Wet(Vector2 point) => Map.Owners[Node(point)] is var owner && owner >= 0 && Map.Bodies[owner].Shape is LiquidShape.River or LiquidShape.Sea
+            || Channel[Node(point)];
     }
 
     /// <summary>Lakes, rivers and sea for a battlefield, carving the relief in place; null when a required river finds no course.</summary>
@@ -186,12 +189,12 @@ public sealed partial class BattlefieldTerrain
         var deep = biome is Mech.Biome.Tropical or Mech.Biome.Archipelago;
         var lowGround = relief.Order().ElementAt(relief.Length * 3 / 10);
         static bool Border(int index) => index % GridSize is 0 or GridSize - 1 || index / GridSize is 0 or GridSize - 1;
-        // Lakes keep 150 m from clear areas and settlements, keep out of the drop zones and never merge with other bodies.
+        // Lakes keep 150 m from clear areas and settlements' streets and buildings, keep out of the drop zones and never merge with other bodies.
         bool Reserved(int index)
         {
             var point = Point(index);
             return Border(index) || site.ClearDistance(point) < 150 || !site.OutOfDropZones(point, 0)
-                || site.Clusters.Any(cluster => cluster.Center.DistanceTo(point) < cluster.Radius + 150);
+                || site.SettledDistance[index] < 150;
         }
         bool NearOther(int index, int body)
         {
