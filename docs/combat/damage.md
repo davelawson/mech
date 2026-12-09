@@ -80,11 +80,11 @@ Heavy damage in a short time can knock a mech off its feet. The same rules apply
 
 **What counts.** Autocannon shells, PPC bolts, LRM and SRM missiles, and ammunition explosions, whatever set them off. Lasers, machine guns, flamers and a PPC's splash never count. A shot counts its full damage, armor or structure alike.
 
-**When to check.** Each mech totals its counted damage from the last second. The hit that takes that total past 20% of its tonnage (in stock points: 10 for a 50-ton mech) makes a Piloting check at once, and the total starts again from zero. A destroyed mech makes no check, and neither does one already prone.
+**When to check.** Each mech keeps a rolling total of its counted damage from the last two seconds; each hit drops out of it two seconds after it landed. Every counted hit that leaves that total above 20% of its tonnage (in stock points: 10 for a 50-ton mech) makes a Piloting check at once, so sustained fire makes check after check against a growing total. A check does not clear the total; a fall does. A destroyed mech makes no check, and neither does one already prone or falling, nor do hits on it count toward the total.
 
 **The check.** Roll 2d6; the mech keeps its footing on a roll of at least its MechWarrior's Piloting plus:
 
-- +1 for each further 10% of tonnage in the total, rounded down
+- +1 for each further 10% of tonnage in the rolling total, rounded down
 
 - +3 per gyro damage level
 

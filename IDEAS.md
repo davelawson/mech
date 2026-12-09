@@ -1,3 +1,6 @@
+- autoselect all mechs in deployment screen
+- set in course in mission screen, once the mission has been accepted
+
 # Outstanding ideas
 
 Wishlist and known issues, not the next-task plan. Review only when game behavior changes, an idea is implemented, or an issue is found. Read the relevant section; preserve ideas unless their removal or rewording is approved.
@@ -188,7 +191,7 @@ Starting mechs should be deducted from a budget
 
 ### Balance
 
-- Re-measure the skill-growth averages. The Sensors and Piloting weights were calibrated on November 24, 2026 under the old detection ranges.
+- Re-measure the skill-growth averages. The Sensors and Piloting weights were calibrated on November 24, 2026 under the old detection ranges, and Piloting checks became far more frequent with the December 2026 rolling knockdown window.
 
 - Whole-mech salvage cost goes by weight class (6/9/12/15 picks); consider scaling it with tonnage or the mech's value, so a 20-ton and a 35-ton Light don't cost the same.
 

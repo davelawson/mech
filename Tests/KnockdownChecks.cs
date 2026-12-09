@@ -13,18 +13,22 @@ internal static partial class CombatChecks
             && !new[] { WeaponKind.MediumLaser, WeaponKind.MachineGun, WeaponKind.Flamer }.Any(CombatRules.CountsTowardKnockdown),
             "autocannons, PPCs and missiles count toward a knockdown; lasers, machine guns and flamers do not");
 
-        // The window: more than 20% of tonnage within one second makes a check, which clears it.
+        // The rolling window: every counted hit that leaves more than 20% of tonnage within two seconds makes a check.
+        check(CombatRules.KnockdownWindowSeconds == 2, "the knockdown window is two seconds");
         var sim = Battle(1, "griffin"); Arrange(sim); var unit = Friendly(sim);
         foreach (var item in sim.Units) item.Firing = FiringMode.HoldFire;
         sim.PilotingRollOverride = () => 12;
         check(sim.RecordKnockdownDamage(unit, 110) is null, "damage of exactly 20% of tonnage makes no check");
         var passed = sim.RecordKnockdownDamage(unit, 1);
         check(passed is { Damage: 111, Target: 4, Roll: 12, Fell: false } && !unit.Prone && passed.Text.Contains("keeps footing"),
-            "the hit that takes the second's damage past 20% makes a Piloting check against the MechWarrior's Piloting");
-        check(sim.RecordKnockdownDamage(unit, 100) is null, "a check clears the window");
+            "the hit that takes the window's damage past 20% makes a Piloting check against the MechWarrior's Piloting");
+        check(sim.RecordKnockdownDamage(unit, 100) is { Damage: 211, Target: 5, DamagePenalty: 1 },
+            "a check does not clear the window: the next hit checks again against the whole total");
         sim.Paused = false; sim.Advance(1.05);
-        check(sim.RecordKnockdownDamage(unit, 20) is null, "damage older than a second drops out of the window");
-        check(sim.RecordKnockdownDamage(unit, 200) is { Target: 6, DamagePenalty: 2 }, "each further 10% of tonnage adds 1 to the target number");
+        check(sim.RecordKnockdownDamage(unit, 20) is { Damage: 231 }, "damage stays in the window for two seconds");
+        sim.Advance(1);
+        check(sim.RecordKnockdownDamage(unit, 20) is null, "damage older than two seconds drops out of the window");
+        check(sim.RecordKnockdownDamage(unit, 200) is { Damage: 240, Target: 6, DamagePenalty: 2 }, "each further 10% of tonnage adds 1 to the target number");
 
         // Leg and gyro damage make the check harder.
         sim = Battle(1, "griffin"); Arrange(sim); unit = Friendly(sim);
@@ -66,6 +70,13 @@ internal static partial class CombatChecks
         check(!unit.Prone && unit.StoodAt is not null && unit.WalkingSpeed > 0, "the mech stands once its time is up");
         sim.Advance(4);
         check(unit.Position != at, "a mech back on its feet carries out its order");
+
+        // A fall clears the window, so a mech that gets up quickly does not stand into the damage that felled it.
+        sim = Battle(1, "griffin"); Arrange(sim); unit = Friendly(sim);
+        foreach (var item in sim.Units) item.Firing = FiringMode.HoldFire;
+        sim.PilotingRollOverride = () => 2; sim.RecordKnockdownDamage(unit, 111);
+        unit.StandUpRemaining = .1; sim.Paused = false; sim.Advance(.2);
+        check(!unit.Prone && sim.RecordKnockdownDamage(unit, 1) is null, "falling clears the window");
 
         // In the air, a failed check takes effect on landing.
         sim = Battle(1, "griffin"); Arrange(sim, 600); unit = Friendly(sim);

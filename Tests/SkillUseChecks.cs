@@ -11,7 +11,7 @@ internal static partial class CombatChecks
         var sim = Battle(1, "griffin"); Arrange(sim); var unit = Friendly(sim);
         foreach (var item in sim.Units) item.Firing = FiringMode.HoldFire;
         sim.PilotingRollOverride = () => 12; sim.RecordKnockdownDamage(unit, 111);
-        sim.Paused = false; sim.Advance(1.05);
+        sim.Paused = false; sim.Advance(CombatRules.KnockdownWindowSeconds + .05);
         sim.PilotingRollOverride = () => 2; sim.RecordKnockdownDamage(unit, 111);
         check(unit.Use is { PilotingChecks: 2, FootingKept: 1 }, "each Piloting check counts, and each passed one earns an extra check");
 

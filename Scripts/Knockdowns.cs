@@ -14,7 +14,7 @@ public sealed record CombatPilotingCheck(int Damage, int Target, int Roll, bool 
 public static partial class CombatRules
 {
     /// <summary>Damage counted within this many seconds can knock a mech down.</summary>
-    public const double KnockdownWindowSeconds = 1;
+    public const double KnockdownWindowSeconds = 2;
     /// <summary>A check is made once counted damage exceeds 20% of tonnage, in tenths of a stock point.</summary>
     public static int KnockdownThreshold(int tonnage) => 2 * tonnage;
     /// <summary>Each further 10% of tonnage adds 1 to the target number.</summary>
@@ -55,17 +55,16 @@ public sealed partial class CombatUnit
         }
     }
 
-    /// <summary>Adds counted damage at <paramref name="now"/>, returning the window's total once it exceeds the threshold, which
-    /// clears the window. Damage to a prone or defeated mech is not counted.</summary>
+    /// <summary>Adds counted damage at <paramref name="now"/> to the rolling window, returning the window's total whenever it
+    /// exceeds the threshold: every counted hit that leaves it there makes a check. Damage to a prone or defeated mech, or to one
+    /// already falling, is not counted.</summary>
     internal int? AccrueKnockdownDamage(double now, int damage)
     {
         if (damage <= 0 || Prone || KnockdownPending || Defeated) return null;
         _knockdownDamage.RemoveAll(item => item.Time <= now - CombatRules.KnockdownWindowSeconds + 1e-6);
         _knockdownDamage.Add((now, damage));
         var total = _knockdownDamage.Sum(item => item.Damage);
-        if (total <= CombatRules.KnockdownThreshold(Spec.Tonnage)) return null;
-        _knockdownDamage.Clear();
-        return total;
+        return total > CombatRules.KnockdownThreshold(Spec.Tonnage) ? total : null;
     }
 
     /// <summary>" · Prone · stands in 3s" for a knocked-down mech, empty otherwise.</summary>
@@ -75,7 +74,7 @@ public sealed partial class CombatUnit
 
     internal void FallProne(double now)
     {
-        KnockdownPending = false; Prone = true; FellAt = now; StoodAt = null;
+        KnockdownPending = false; Prone = true; FellAt = now; StoodAt = null; _knockdownDamage.Clear();
         StandUpRemaining = Piloting; KnockedDownSinceCheck = true;
         Moving = TorsoTurning = false; CurrentSpeed = AngularVelocity = 0;
         CurrentTarget = CurrentRearTarget = null; Route = Array.Empty<Vector2>();

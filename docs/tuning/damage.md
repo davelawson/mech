@@ -28,8 +28,8 @@ The rules are in [combat design](../combat/damage.md#knockdowns); the values liv
 
 | Value | Default |
 | --- | --- |
-| Window | 1 second |
-| Check | counted damage above 20% of tonnage (2 × tonnage in tenths) |
+| Window | 2 seconds, rolling; a check keeps the total, a fall clears it |
+| Check | every counted hit leaving the window above 20% of tonnage (2 × tonnage in tenths) |
 | Damage penalty | +1 per further 10% of tonnage, rounded down |
 | Gyro, per level | +3 |
 | Hip | +2 |
@@ -40,4 +40,4 @@ The rules are in [combat design](../combat/damage.md#knockdowns); the values liv
 | Rise animation | last 2 s of the stand-up time (all of it if shorter) |
 | Rise keys (share of the rise) | arms braced 14%, kneeling 38% (torso 48° forward), crouching 68% (torso 18° forward), standing 100% |
 
-A Griffin (55 t) checks above 110 damage: an AC/20 hit (200) makes the check at +1, so a Piloting 4 MechWarrior needs 5+ and falls 1 time in 6.
+A Griffin (55 t) checks above 110 damage: an AC/20 hit (200) makes the check at +1, so a Piloting 4 MechWarrior needs 5+ and falls 1 time in 6. A Spider (30 t) hit by two PPC bolts at once checks at +1 on the first (100) and +4 on the second (200), so a Piloting 4 MechWarrior needs 5+ then 8+ and stays up only 35% of the time.
