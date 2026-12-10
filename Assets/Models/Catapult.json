@@ -205,11 +205,12 @@
     "Weapons/Weapon_Mech_CPLT_Upperarm_Right_MH3_Missile9_SKM.gltf": "908cade0188f5d821b416f3c02c540b17be2bc8a1aba34270fef3b93881d95e6"
   },
   "runtime_triangles": 37904,
-  "render_meshes": 21,
+  "render_meshes": 22,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 9551,
+    "CenterTorso/Core": 7928,
     "CenterTorso/LaserEmitterCenter_EH1": 40,
     "CenterTorso/LaserEmitterCenter_EH2": 40,
+    "CenterTorso/Pelvis": 1623,
     "Head/AmberCanopy": 109,
     "Head/CockpitFrame": 724,
     "LeftArm/Lrm15Housing": 3120,
@@ -236,7 +237,11 @@
   "scale": 0.1710975549979524,
   "bottom": -0.006316604558378458,
   "rig": {
-    "waist": 1.2674548,
+    "waist": [
+      1e-07,
+      1.2674548,
+      -0.0060653
+    ],
     "hip": [
       0.484757,
       1.1799883,

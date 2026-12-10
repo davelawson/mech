@@ -117,11 +117,12 @@
     "Weapons/Weapon_Mech_FS9_Torso_Right_EH1_PPC_SKM.gltf": "1cf7d33aabb8de89edadcbb97b5d1a6e90f367efc28fe36d2b8fa8a2a5d3536e"
   },
   "runtime_triangles": 28442,
-  "render_meshes": 25,
+  "render_meshes": 26,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 4167,
+    "CenterTorso/Core": 2551,
     "CenterTorso/Flamer1": 214,
     "CenterTorso/Flamer2": 214,
+    "CenterTorso/Pelvis": 1616,
     "Head/AmberCanopy": 106,
     "Head/CockpitFrame": 2890,
     "LeftArm/Flamer2": 214,
@@ -152,7 +153,11 @@
   "scale": 0.16010566779656055,
   "bottom": -0.07665284723043442,
   "rig": {
-    "waist": 1.3047417,
+    "waist": [
+      3e-07,
+      1.3047417,
+      7.28e-05
+    ],
     "hip": [
       0.2858072,
       1.1469318,

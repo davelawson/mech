@@ -111,9 +111,10 @@
     "Weapons/Weapon_Mech_HGN_Torso_Right_EH3_PPC_SKM.gltf": "84c6745532b395820e51a84e5314df81ada1754bbe262ab31488e55c697704e6"
   },
   "runtime_triangles": 25285,
-  "render_meshes": 22,
+  "render_meshes": 23,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 3367,
+    "CenterTorso/Core": 1751,
+    "CenterTorso/Pelvis": 1616,
     "Head/AmberCanopy": 48,
     "Head/CockpitFrame": 1238,
     "LeftArm/ForearmAndFist": 628,
@@ -143,7 +144,11 @@
   "scale": 0.13083821954708663,
   "bottom": -0.00018565163190942258,
   "rig": {
-    "waist": 1.5131042,
+    "waist": [
+      -0.0,
+      1.5131042,
+      0.0201896
+    ],
     "hip": [
       0.3658853,
       1.2061581,

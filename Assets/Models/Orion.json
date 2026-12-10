@@ -175,9 +175,10 @@
     "Weapons/Weapon_Mech_ON1_Torso_Right_EH2_PPC_SKM.gltf": "a248641d353f170d4aa307e0f270ae106498d524fddcbc8187b85cda37edc48f"
   },
   "runtime_triangles": 30866,
-  "render_meshes": 22,
+  "render_meshes": 23,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 4295,
+    "CenterTorso/Core": 2795,
+    "CenterTorso/Pelvis": 1500,
     "Head/AmberCanopy": 34,
     "Head/CockpitFrame": 474,
     "LeftArm/ForearmAndFist": 1854,
@@ -207,7 +208,11 @@
   "scale": 0.14061792554073502,
   "bottom": -0.01293971948325634,
   "rig": {
-    "waist": 1.383288,
+    "waist": [
+      1e-07,
+      1.383288,
+      7e-07
+    ],
     "hip": [
       0.3659414,
       1.2271783,

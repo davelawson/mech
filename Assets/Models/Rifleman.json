@@ -77,9 +77,10 @@
     "Weapons/Weapon_Mech_RFL_Torso_Right_EH1_PPC_SKM.gltf": "a335bc325158548a1d634cfdb669e89d76fa20faf29a621ae5a260bd77523544"
   },
   "runtime_triangles": 26387,
-  "render_meshes": 23,
+  "render_meshes": 24,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 6631,
+    "CenterTorso/Core": 4360,
+    "CenterTorso/Pelvis": 2271,
     "Head/AmberCanopy": 182,
     "Head/CockpitFrame": 1914,
     "LeftArm/ForearmAndFist": 1071,
@@ -110,7 +111,11 @@
   "scale": 0.1598029780180948,
   "bottom": 0.06451232731342316,
   "rig": {
-    "waist": 1.4858637,
+    "waist": [
+      0.0,
+      1.4858637,
+      -3.1e-06
+    ],
     "hip": [
       0.3879883,
       1.3030269,

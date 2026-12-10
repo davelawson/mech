@@ -141,9 +141,10 @@
     "Weapons/Weapon_Mech_MAL_Torso_Right_MH1_Missile6_SKM.gltf": "2cb895f6a3c72697be0a5d1af34f077cfe08860fff09f3a263bae66f5535fe8a"
   },
   "runtime_triangles": 39087,
-  "render_meshes": 25,
+  "render_meshes": 26,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 3979,
+    "CenterTorso/Core": 2393,
+    "CenterTorso/Pelvis": 1586,
     "Head/AmberCanopy": 34,
     "Head/CockpitFrame": 796,
     "LeftArm/ForearmAndFist": 1977,
@@ -176,7 +177,11 @@
   "scale": 0.15083809185874197,
   "bottom": -0.1700059473514557,
   "rig": {
-    "waist": 1.5022575,
+    "waist": [
+      6e-07,
+      1.5022575,
+      8e-07
+    ],
     "hip": [
       0.4321021,
       1.3973468,

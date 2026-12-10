@@ -93,9 +93,10 @@
     "Weapons/Weapon_Mech_CTF_Torso_Right_EH1_PPC_SKM.gltf": "639757342c9b88e46aac607775152e571d4e20666a376dde3e6cccedbeaeb94b"
   },
   "runtime_triangles": 21756,
-  "render_meshes": 23,
+  "render_meshes": 24,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 2069,
+    "CenterTorso/Core": 1195,
+    "CenterTorso/Pelvis": 874,
     "Head/AmberCanopy": 34,
     "Head/CockpitFrame": 594,
     "LeftArm/ForearmAndFist": 2314,
@@ -126,7 +127,11 @@
   "scale": 0.1581476371969317,
   "bottom": -0.11907753348350525,
   "rig": {
-    "waist": 1.4524038,
+    "waist": [
+      2e-07,
+      1.4524038,
+      8e-07
+    ],
     "hip": [
       0.3936891,
       1.2815958,

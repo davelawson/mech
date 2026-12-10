@@ -143,9 +143,10 @@
     "Weapons/Weapon_Mech_ARC_Torso_Right_MH2_Missile6_SKM.gltf": "525986f17e327f220e0cd5b8dafa046d58cb75e6a1f82a658f991a0b5b9b4780"
   },
   "runtime_triangles": 30574,
-  "render_meshes": 23,
+  "render_meshes": 24,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 6650,
+    "CenterTorso/Core": 4780,
+    "CenterTorso/Pelvis": 1870,
     "CenterTorso/Weapon1": 430,
     "CenterTorso/Weapon2": 430,
     "Head/AmberCanopy": 128,
@@ -176,7 +177,11 @@
   "scale": 0.14398601531503621,
   "bottom": -0.03908918425440788,
   "rig": {
-    "waist": 1.4427887,
+    "waist": [
+      3.59e-05,
+      1.4427887,
+      -0.0414635
+    ],
     "hip": [
       0.3177671,
       1.2153684,

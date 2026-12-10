@@ -75,9 +75,10 @@
     "Weapons/Weapon_Mech_SDR_Torso_Center_MH1_Missile6_SKM.gltf": "2a771622edcb551f4b5655bd7fa830a983602f1b1332e43082ddef167b521982"
   },
   "runtime_triangles": 18019,
-  "render_meshes": 18,
+  "render_meshes": 19,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 2913,
+    "CenterTorso/Core": 2049,
+    "CenterTorso/Pelvis": 864,
     "CenterTorso/Weapon0": 262,
     "CenterTorso/Weapon1": 262,
     "Head/AmberCanopy": 36,
@@ -103,7 +104,11 @@
   "scale": 0.1913331864904911,
   "bottom": -0.0644206777215004,
   "rig": {
-    "waist": 1.2978742,
+    "waist": [
+      0.006263,
+      1.2978742,
+      0.0002123
+    ],
     "hip": [
       0.2644519,
       1.1986392,

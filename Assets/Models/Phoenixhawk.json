@@ -107,9 +107,10 @@
     "Weapons/Weapon_Mech_PXH_Upperarm_Left_MH2_Missile6_SKM.gltf": "1ada60f3e1c7116c34d71e4b39f09d99a8eb57977f3d9638b905d53e802c1ff1"
   },
   "runtime_triangles": 27407,
-  "render_meshes": 22,
+  "render_meshes": 23,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 4867,
+    "CenterTorso/Core": 4137,
+    "CenterTorso/Pelvis": 730,
     "Head/AmberCanopy": 172,
     "Head/CockpitFrame": 2554,
     "LeftArm/ForearmAndFist": 2187,
@@ -139,7 +140,11 @@
   "scale": 0.147170991530335,
   "bottom": -0.17112262547016144,
   "rig": {
-    "waist": 1.3599308,
+    "waist": [
+      2e-07,
+      1.3599308,
+      -4e-07
+    ],
     "hip": [
       0.3308926,
       1.2453758,

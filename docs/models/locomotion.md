@@ -4,7 +4,7 @@ Runtime model contract.
 
 ## Shared locomotion
 
-`Scripts/MechLocomotion.cs` uses a joint-position profile and gait profile per chassis. It articulates hips, knees and ankles beneath the existing leg damage roots, and shoulder pivots beneath arm roots. Upper-body weight transfer uses a waist pivot without changing location ownership. The same controller runs in combat and the hangar.
+`Scripts/MechLocomotion.cs` uses a joint-position profile and gait profile per chassis. It articulates hips, knees and ankles beneath the existing leg damage roots, and shoulder pivots beneath arm roots. Upper-body weight transfer and torso twist use a waist pivot at the source `Torso_Twist` joint (kept on the centreline) without changing location ownership. The centre torso's `Pelvis` part (source geometry outside the `Torso_Twist` subtree) stays with the hip joints: it bobs and sways with the body but does not twist, lean or roll, so a twisting mech turns at the waist rather than at the hips. The same controller runs in combat and the hangar.
 
 The grounded gait uses chassis-specific steps, overlapping stance phases, restrained shoulder movement and subtle body sway. Two-link leg articulation derives segment lengths and rest angles from each rig, lifts swing feet and keeps support feet at ground level. Cadence follows signed actual travel speed and model scale. Speeds above walking speed blend into the running stride; reversing plays walking backward. Stationary rotation produces alternating pivot steps. Stopping eases back to the neutral pose. Combat pause freezes the animation while leaving camera controls available.
 

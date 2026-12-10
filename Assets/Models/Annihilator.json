@@ -237,9 +237,10 @@
     "Weapons/Weapon_Mech_ANH_Torso_Right_MH2_Missile9_SKM.gltf": "b8f05da87e173e3b0a076978ddad0401e803ef0d19dd57ba94b0eb4755014da0"
   },
   "runtime_triangles": 28902,
-  "render_meshes": 25,
+  "render_meshes": 26,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 4702,
+    "CenterTorso/Core": 2496,
+    "CenterTorso/Pelvis": 2206,
     "CenterTorso/Weapon1": 454,
     "CenterTorso/Weapon2": 252,
     "Head/AmberCanopy": 66,
@@ -272,7 +273,11 @@
   "scale": 0.1292136950254193,
   "bottom": -0.009475784376263618,
   "rig": {
-    "waist": 1.3997016,
+    "waist": [
+      1e-07,
+      1.3997016,
+      -0.001225
+    ],
     "hip": [
       0.2659687,
       1.2609815,

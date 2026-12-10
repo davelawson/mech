@@ -113,9 +113,10 @@
     "Weapons/Weapon_Mech_RVN_Torso_Right_MH1_Missile6_SKM.gltf": "a87589e27a3b9a9a0b7715809c886e7f604070869495a96207063acc4e465878"
   },
   "runtime_triangles": 16416,
-  "render_meshes": 19,
+  "render_meshes": 20,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 3562,
+    "CenterTorso/Core": 2662,
+    "CenterTorso/Pelvis": 900,
     "Head/AmberCanopy": 32,
     "Head/CockpitFrame": 647,
     "LeftArm/ForearmAndFist": 612,
@@ -142,7 +143,11 @@
   "scale": 0.19216140779892543,
   "bottom": -0.012731604278087616,
   "rig": {
-    "waist": 1.432873,
+    "waist": [
+      1.1e-06,
+      1.432873,
+      1.2e-06
+    ],
     "hip": [
       0.3679246,
       1.3308004,

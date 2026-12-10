@@ -67,9 +67,10 @@
     "Weapons/Weapon_Mech_ENF_Torso_Left_EH2_PPC_SKM.gltf": "5a4451f4ded7e8cc14b93bd77068b2efce418bb0ea27826972d7112dd32dbb1b"
   },
   "runtime_triangles": 26166,
-  "render_meshes": 20,
+  "render_meshes": 21,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 2900,
+    "CenterTorso/Core": 2252,
+    "CenterTorso/Pelvis": 648,
     "Head/AmberCanopy": 172,
     "Head/CockpitFrame": 1542,
     "LeftArm/ForearmAndFist": 1492,
@@ -97,7 +98,11 @@
   "scale": 0.16782194407861337,
   "bottom": 0.010110724717378616,
   "rig": {
-    "waist": 1.4410542,
+    "waist": [
+      7e-07,
+      1.4410542,
+      -0.0183195
+    ],
     "hip": [
       0.3322074,
       1.325934,

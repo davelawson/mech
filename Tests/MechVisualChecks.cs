@@ -134,12 +134,23 @@ public partial class SmokeTests
         Check(ankles[0].GlobalTransform.IsEqualApprox(frozen), "zero animation time preserves the exact pose");
         var body = (Node3D)model.FindChild("BodyMotion", true, false);
         var legPoses = ankles.Select(ankle => ankle.GlobalTransform).ToArray();
+        var centre = model.Locations[MechLocation.CenterTorso];
+        var pelvis = (Node3D)centre.FindChild("Pelvis", true, false); var core = (Node3D)centre.FindChild("Core", true, false);
+        var (pelvisPose, coreCentre) = (pelvis.GlobalTransform, core.GlobalPosition);
+        var waist = body.GlobalPosition;
         model.SetTorsoTwist(Mathf.Pi / 2);
         Check(Math.Abs(body.Rotation.Y + Mathf.Pi / 2) < .0001f
             && ankles.Select((ankle, i) => ankle.GlobalTransform.IsEqualApprox(legPoses[i])).All(same => same),
             "waist yaw twists the upper body while preserving both leg poses");
+        Check(pelvis.GlobalTransform.IsEqualApprox(pelvisPose) && centre.IsAncestorOf(pelvis),
+            "the centre torso's pelvis stays with the legs through a twist and keeps its damage location");
+        var radius = new Vector2(coreCentre.X - waist.X, coreCentre.Z - waist.Z).Length();
+        Check(Math.Abs(new Vector2(core.GlobalPosition.X - waist.X, core.GlobalPosition.Z - waist.Z).Length() - radius) < .001f
+            && Math.Abs(core.GlobalPosition.Y - coreCentre.Y) < .001f, "the torso core turns about the source waist joint");
         model.AnimateLocomotion(.1f, run, walk, run);
         Check(Math.Abs(body.Rotation.Y + Mathf.Pi / 2) < .0001f, "gait animation preserves simulated torso yaw");
+        Check((pelvis.GlobalBasis * Vector3.Forward).Normalized().IsEqualApprox((model.GlobalBasis * Vector3.Forward).Normalized()),
+            "the pelvis faces the legs' way while the twisted body runs");
         model.SetTorsoTwist(0);
         hangar.Select(1); Check(hangar.Preview.Model!.HasLocomotion, "Victor exposes its imported locomotion preview");
         var generic = MechModel.Create(DraftCatalog.Mech("victor") with { Id = "future-generic" }, CombatSide.Friendly);

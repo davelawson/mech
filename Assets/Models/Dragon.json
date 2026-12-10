@@ -85,9 +85,10 @@
     "Weapons/Weapon_Mech_DRG_Torso_Right_EH1_PPC_SKM.gltf": "cf0aa503c0b80febf6485008befa6b533b3175c51ba7e30aad27d398c8d00d18"
   },
   "runtime_triangles": 21560,
-  "render_meshes": 20,
+  "render_meshes": 21,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 3694,
+    "CenterTorso/Core": 1908,
+    "CenterTorso/Pelvis": 1786,
     "CenterTorso/Weapon1": 729,
     "Head/AmberCanopy": 34,
     "Head/CockpitBody": 528,
@@ -115,7 +116,11 @@
   "scale": 0.1747931813900494,
   "bottom": -0.003916370216757059,
   "rig": {
-    "waist": 1.46725,
+    "waist": [
+      3e-07,
+      1.46725,
+      9e-07
+    ],
     "hip": [
       0.4496402,
       1.2872994,

@@ -97,9 +97,10 @@
     "Weapons/Weapon_Mech_JM6_Torso_Right_EH1_PPC_SKM.gltf": "1410e00d21074f76df6cbca1bae3a36c87fc05c56ed1f6d8c4ce008b11d9b0ee"
   },
   "runtime_triangles": 14149,
-  "render_meshes": 23,
+  "render_meshes": 24,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 1940,
+    "CenterTorso/Core": 1206,
+    "CenterTorso/Pelvis": 734,
     "Head/AmberCanopy": 24,
     "Head/CockpitFrame": 360,
     "LeftArm/ForearmAndFist": 391,
@@ -130,7 +131,11 @@
   "scale": 0.15765312786125318,
   "bottom": -0.005378104280680418,
   "rig": {
-    "waist": 1.3109823,
+    "waist": [
+      -1e-07,
+      1.3109823,
+      3e-07
+    ],
     "hip": [
       0.4045328,
       1.1549604,

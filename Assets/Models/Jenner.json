@@ -101,9 +101,10 @@
     "Weapons/Weapon_Mech_JR7_Torso_Center_MH3_Missile6_SKM.gltf": "d6feff73aba4c07ae29ed5008e25be1bb825fb13a5783e5ebd493caf26a9952e"
   },
   "runtime_triangles": 22932,
-  "render_meshes": 22,
+  "render_meshes": 23,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 3921,
+    "CenterTorso/Core": 2265,
+    "CenterTorso/Pelvis": 1656,
     "CenterTorso/Srm4Housing": 918,
     "Head/AmberCanopy": 46,
     "Head/CockpitFrame": 6339,
@@ -133,7 +134,11 @@
   "scale": 0.16756668583420806,
   "bottom": -0.00019213097402825952,
   "rig": {
-    "waist": 1.2360389,
+    "waist": [
+      0.0,
+      1.2360389,
+      7e-07
+    ],
     "hip": [
       0.4022371,
       1.1043084,

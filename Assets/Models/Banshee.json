@@ -119,9 +119,10 @@
     "Weapons/Weapon_Mech_BNC_Upperarm_Right_MH1_Missile6_SKM.gltf": "629f34234d1dcb244045f5032801374d2816a269e0abbf2361011dcb9ec37c88"
   },
   "runtime_triangles": 27443,
-  "render_meshes": 20,
+  "render_meshes": 21,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 4171,
+    "CenterTorso/Core": 2538,
+    "CenterTorso/Pelvis": 1633,
     "Head/AmberCanopy": 18,
     "Head/CockpitFrame": 346,
     "Head/Weapon0": 332,
@@ -149,7 +150,11 @@
   "scale": 0.14040804798093282,
   "bottom": -0.014396819286048412,
   "rig": {
-    "waist": 1.6266667,
+    "waist": [
+      0.0002976,
+      1.6266667,
+      0.0542239
+    ],
     "hip": [
       0.352083,
       1.2232721,

@@ -213,9 +213,10 @@
     "Weapons/Weapon_Mech_BJ_Torso_Right_MH2_Missile6_SKM.gltf": "b69866cceac939cd9d70e3294de86ce868475b39c6d4705a3e0fbe939467ca62"
   },
   "runtime_triangles": 19620,
-  "render_meshes": 21,
+  "render_meshes": 22,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 4144,
+    "CenterTorso/Core": 2184,
+    "CenterTorso/Pelvis": 1960,
     "Head/AmberCanopy": 34,
     "Head/CockpitFrame": 242,
     "LeftArm/ForearmAndFist": 394,
@@ -244,7 +245,11 @@
   "scale": 0.15189809974154064,
   "bottom": -0.011431056074798107,
   "rig": {
-    "waist": 1.3533758,
+    "waist": [
+      1e-07,
+      1.3533758,
+      7e-07
+    ],
     "hip": [
       0.3478119,
       1.1746448,

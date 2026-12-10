@@ -26,8 +26,9 @@ public partial class MechModel
     // MaxRunCadence caps running footfalls per second: a run that would step faster shortens its stance below half, so both feet
     // leave the ground between steps. FlightBounce is how far, in model units, the body arcs up while airborne; it sinks half as far
     // at mid-stance.
-    // Joint positions are model-local, on the anatomical right; the left side mirrors X.
-    internal sealed record RigProfile(float Waist, Vector3 Hip, Vector3 Knee, Vector3 Ankle, Vector3 Shoulder, GaitProfile Gait);
+    // Joint positions are model-local, on the anatomical right; the left side mirrors X. Waist is the source Torso_Twist joint on
+    // the centreline: the upper body twists, leans and rolls about it.
+    internal sealed record RigProfile(Vector3 Waist, Vector3 Hip, Vector3 Knee, Vector3 Ankle, Vector3 Shoulder, GaitProfile Gait);
     // Per-chassis profiles are generated into PreparedMechModels.cs from model manifests and Data/mech-gaits.json.
     private sealed record Leg(Node3D Hip, Node3D Knee, Node3D Ankle, Vector3 Rest,
         Vector3 KneeRest, Vector3 AnkleRest, int Side);
@@ -36,11 +37,20 @@ public partial class MechModel
     // Each arm's rest angle from hanging straight down (positive points forward), from its geometry around the shoulder.
     private readonly List<float> _armRest = [];
     private Node3D? _body;
+    // Holds the centre torso's pelvis at the waist pivot, undoing the body's rotation so it stays with the hip joints.
+    private Node3D? _pelvis;
     private float _torsoTwist;
     public void SetTorsoTwist(float radians)
     {
         _torsoTwist = Math.Clamp(radians, -CombatRules.MaxTorsoTwist, CombatRules.MaxTorsoTwist);
-        if (_body is not null) _body.Rotation = new(_body.Rotation.X, -_torsoTwist, _body.Rotation.Z);
+        if (_body is not null) TiltBody(_body.Rotation.X, _body.Rotation.Z);
+    }
+    /// <summary>Leans (about X) and rolls (about Z) the upper body over its torso twist. The pelvis bobs and sways with the body
+    /// but neither twists, leans nor rolls, like the hip joints beneath it.</summary>
+    private void TiltBody(float lean, float roll)
+    {
+        _body!.Rotation = new(lean, -_torsoTwist, roll);
+        if (_pelvis is not null) _pelvis.Basis = _body.Basis.Inverse();
     }
     private RigProfile? _rig;
     public bool HasLocomotion => _rig is not null;
@@ -71,10 +81,14 @@ public partial class MechModel
     private void BuildLocomotionRig(RigProfile rig)
     {
         _rig = rig;
-        _body = new Node3D { Name = "BodyMotion", Position = new(0, rig.Waist, 0) }; AddChild(_body);
+        _body = new Node3D { Name = "BodyMotion", Position = rig.Waist }; AddChild(_body);
         foreach (var (location, root) in _locations)
             if (location is not (MechLocation.LeftLeg or MechLocation.RightLeg))
-            { root.Reparent(_body, false); root.Position = new(0, -rig.Waist, 0); }
+            { root.Reparent(_body, false); root.Position = -rig.Waist; }
+        // The pelvis keeps its centre torso damage location; its pivot sits on the body's origin so undoing the rotation moves nothing.
+        var centre = _locations[MechLocation.CenterTorso];
+        if (centre.GetChildren().Any(child => child.Name == "Pelvis"))
+            _pelvis = Pivot(centre, "PelvisPivot", rig.Waist, child => child.Name == "Pelvis");
         foreach (var sign in new[] { -1, 1 })
         {
             var leg = _locations[sign < 0 ? MechLocation.LeftLeg : MechLocation.RightLeg];
@@ -227,8 +241,8 @@ public partial class MechModel
             FlightBob(phase % .5f, Math.Min(.5f, stance), gait.RunDip * runUse, gait.FlightBounce), RunBlend);
         var bob = (-gait.BodyDrop - RunBlend * gait.RunDrop + bounce + lowered) * _motionBlend;
         var sway = wave * gait.Sway * _motionBlend;
-        _body.Position = new(sway, _rig.Waist + bob, 0);
-        _body.Rotation = new(-gait.Lean * RunBlend * _motionBlend, -_torsoTwist, -wave * gait.Roll * _motionBlend);
+        _body.Position = _rig.Waist + new Vector3(sway, bob, 0);
+        TiltBody(-gait.Lean * RunBlend * _motionBlend, -wave * gait.Roll * _motionBlend);
         while (_lastStep.Count < _legs.Count) _lastStep.Add(-1);
         for (var index = 0; index < _legs.Count; index++)
         {
@@ -262,7 +276,7 @@ public partial class MechModel
     /// <summary>A surrendered mech's pose: arms hanging straight down and the body leaning slightly forward, powered down.</summary>
     public void PoseSurrender()
     {
-        if (_body is not null) _body.Rotation = new(-.12f, -_torsoTwist, 0);
+        if (_body is not null) TiltBody(-.12f, 0);
         for (var i = 0; i < _shoulders.Count; i++) _shoulders[i].Rotation = new(-_armRest[i], 0, 0);
     }
     /// <summary>Jump pose for flight progress 0–1: spring from a crouch, tuck the legs through the apex, then reach for the ground.</summary>
@@ -282,8 +296,8 @@ public partial class MechModel
         if (_body is null || _rig is null) return;
         var gait = _rig.Gait;
         var drop = gait.BodyDrop * 2.5f * crouch;
-        _body.Position = new(0, _rig.Waist - drop, 0);
-        _body.Rotation = new(-gait.Lean * (crouch + tuck), -_torsoTwist, 0);
+        _body.Position = _rig.Waist + new Vector3(0, -drop, 0);
+        TiltBody(-gait.Lean * (crouch + tuck), 0);
         foreach (var leg in _legs)
         {
             var length = leg.KneeRest.Length() + leg.AnkleRest.Length();
@@ -327,8 +341,8 @@ public partial class MechModel
         var t = to.At > from.At ? Mathf.SmoothStep(0, 1, (progress - from.At) / (to.At - from.At)) : 1;
         var torso = Mathf.DegToRad(Mathf.Lerp(from.Torso, to.Torso, t));
         if (_body is null || _rig is null) return torso;
-        _body.Position = new(0, _rig.Waist, 0);
-        _body.Rotation = new(0, -_torsoTwist, 0);
+        _body.Position = _rig.Waist;
+        TiltBody(0, 0);
         foreach (var leg in _legs)
         {
             var restHip = Mathf.Atan2(-leg.KneeRest.Z, -leg.KneeRest.Y);

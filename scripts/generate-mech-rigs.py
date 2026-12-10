@@ -49,7 +49,9 @@ for mech in catalog['Mechs']:
     # Tuned or default settings override the weighted ones.
     gait = weighted(mech) | gaits['tuned'].get(mech['Id'], gaits['default'])
     gait_args = ', '.join(f'{name}: {value}f' for name, value in gait.items())
-    lines.append(f'        ["{mech["Id"]}"] = new("{chassis}", new({f(rig["waist"])}, {vec(rig["hip"])}, {vec(rig["knee"])},')
+    # The torso twists about its source Torso_Twist joint, kept on the centreline (exports carry millimetres of lateral noise).
+    waist = [0, rig['waist'][1], rig['waist'][2]]
+    lines.append(f'        ["{mech["Id"]}"] = new("{chassis}", new({vec(waist)}, {vec(rig["hip"])}, {vec(rig["knee"])},')
     lines.append(f'            {vec(rig["ankle"])}, {vec(rig["shoulder"])}, new({gait_args})),')
     lines.append('        [')
     lines.extend(hardpoint(name, info) for name, info in manifest['hardpoints'].items())

@@ -32,8 +32,8 @@ public partial class SmokeTests
         var other = MechModel.Create(DraftCatalog.Mech("catapult"), CombatSide.Enemy);
         try
         {
-            var friendly = (MeshInstance3D)model.Locations[MechLocation.CenterTorso].FindChild("CoreAndPelvis", true, false);
-            var enemy = (MeshInstance3D)other.Locations[MechLocation.CenterTorso].FindChild("CoreAndPelvis", true, false);
+            var friendly = (MeshInstance3D)model.Locations[MechLocation.CenterTorso].FindChild("Core", true, false);
+            var enemy = (MeshInstance3D)other.Locations[MechLocation.CenterTorso].FindChild("Core", true, false);
             var friendMaterial = friendly.GetActiveMaterial(0); var enemyMaterial = enemy.GetActiveMaterial(0);
             Check(ReferenceEquals(friendly.Mesh, enemy.Mesh) && !ReferenceEquals(friendMaterial, enemyMaterial)
                 && friendMaterial.NextPass is ShaderMaterial friendOutline && enemyMaterial.NextPass is ShaderMaterial enemyOutline

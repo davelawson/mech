@@ -107,11 +107,12 @@
     "Weapons/Weapon_Mech_AS7_Torso_Right_BH1_MG_SKM.gltf": "63b4cea063f3998f00dc0a5000845caef6b883a34cd0e6d2b2c64c29191ca9b8"
   },
   "runtime_triangles": 50045,
-  "render_meshes": 24,
+  "render_meshes": 25,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 6584,
+    "CenterTorso/Core": 2186,
     "CenterTorso/LaserEmitter0": 406,
     "CenterTorso/LaserEmitter1": 406,
+    "CenterTorso/Pelvis": 4398,
     "Head/AmberCanopy": 22,
     "Head/CockpitFrame": 3136,
     "LeftArm/ForearmAndFist": 5650,
@@ -141,7 +142,11 @@
   "scale": 0.1429622288383119,
   "bottom": 5.613186294795014e-05,
   "rig": {
-    "waist": 1.5606572,
+    "waist": [
+      -1.8e-06,
+      1.5606572,
+      -0.0046138
+    ],
     "hip": [
       0.4203329,
       1.2878044,

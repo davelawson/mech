@@ -17,23 +17,25 @@ scripts/mech capture mech-visuals
 
 `Data/mech-models.json` holds each chassis's MW5 prefix, variant, displayed height (in authored model units; the battlefield shows 3.5 metres per unit), model scale, cockpit glass section, stock weapon attachments (damage location, part name, source bone, weapon mesh), and optionally its SRM tube count, source tree and attachment evidence. Preparation reads external UE Viewer exports from `~/Models/MW5Mercenaries/<source tree>/Objects/Mechs/<Chassis>/Model/` (source tree `Game` unless recorded otherwise; Crusader uses `Game/DLC4`); `--source` overrides it for a single chassis. Rigid assembly lives in `scripts/prepare_mw5_mech.py`, and the glTF reader, GLB writer and paint baking in `scripts/mech_asset_tools.py`. Raw exports and first-person cockpit interiors stay outside the project. Runtime builds require only prepared assets.
 
+Centre-torso faces split by skeleton ancestry: bones under `Torso_Twist` form `CenterTorso/Core`, which twists, and the rest (pelvis and pelvis flaps) form `CenterTorso/Pelvis`, which stays with the legs. The manifest's `rig.waist` is the `Torso_Twist` joint position.
+
 **Texture size (confirmed December 1, 2026):** each chassis has four textures, a paint and a normal map for its body and for its variant and weapon parts, mostly 2048px in the GLB. They ship at up to 1024px with lossy compression at quality 0.95, which takes 53 MB in the game instead of 425 MB and a quarter of the graphics memory. Full resolution only shows in the closest shoulder view. Preparation writes each texture as a PNG beside the GLB and these settings (`TEXTURE_IMPORT` in `scripts/mech_asset_tools.py`) to its `.png.import` file, and Godot applies them when it imports. The GLB and PNG files keep the source resolution, so changing the settings needs no source exports.
 
 ## Imported Awesome
 
-`Assets/Models/Awesome.glb`: AWS-8Q, **18,243 triangles/19 rigid meshes**, **12.7 m** (3.64 authored units). `AWS-8Q_Loadout`/`Awesome_HPS` select three `EH1_PPC` visuals (right arm, side torsos) and head `EH1_Laser`; left source fist retained. Blueprints identify meshes; `Mech_SKL` sockets attach arm PPC to `Forearm_Right`, torso/head weapons to `Torso_Pitch`, exterior `AWS_TP_Cockpit_DM0_STM` to `Cockpit`, all identity-local. Head laser/cockpit belong to Head damage root; preserve source firing markers.
+`Assets/Models/Awesome.glb`: AWS-8Q, **18,243 triangles/20 rigid meshes**, **12.7 m** (3.64 authored units). `AWS-8Q_Loadout`/`Awesome_HPS` select three `EH1_PPC` visuals (right arm, side torsos) and head `EH1_Laser`; left source fist retained. Blueprints identify meshes; `Mech_SKL` sockets attach arm PPC to `Forearm_Right`, torso/head weapons to `Torso_Pitch`, exterior `AWS_TP_Cockpit_DM0_STM` to `Cockpit`, all identity-local. Head laser/cockpit belong to Head damage root; preserve source firing markers.
 
 Shared pipeline retains source bone-owned faces without cutting/simplification, UVs/normals, olive default/wear masks, amber glass and source pivots with heavy gait. Hangar outlines are 0.65 px imported/1.15 px generic; battle 2 px universally. Superseded generated model is archived at `/home/dave/Models/Archive/mech-generated-Awesome.glb`; only current GLB/four companion PNGs/manifest/preparation code remain in repo.
 
 ## Imported Jenner
 
-`Assets/Models/Jenner.glb`: JR7-D, **22,932 triangles/22 rigid meshes**, **8.4 m** (2.4 units), exterior cockpit nose, four arm lasers and CT SRM4. `JR7-D_Loadout` selects `Torso_Center_MH3_srm4`→`Jenner_HPS` **MH3 Missile4**; arm slots use `Forearm_Left/Right_EH1/EH2_Laser`. Identity sockets attach rack to `Torso_Pitch`, lasers to their forearms, `JR7_TP_Cockpit_DM0_STM` to `Cockpit` (glass section 0, nose/frame 1), all cockpit parts owned by Head.
+`Assets/Models/Jenner.glb`: JR7-D, **22,932 triangles/23 rigid meshes**, **8.4 m** (2.4 units), exterior cockpit nose, four arm lasers and CT SRM4. `JR7-D_Loadout` selects `Torso_Center_MH3_srm4`→`Jenner_HPS` **MH3 Missile4**; arm slots use `Forearm_Left/Right_EH1/EH2_Laser`. Identity sockets attach rack to `Torso_Pitch`, lasers to their forearms, `JR7_TP_Cockpit_DM0_STM` to `Cockpit` (glass section 0, nose/frame 1), all cockpit parts owned by Head.
 
 Retain four `MissileTube` and four beam markers. Source hip/knee/ankle/shoulder pivots drive quick gait/restrained pods. Shared rigid-face grouping/material/outline pipeline applies; obsolete procedural geometry/helpers were removed.
 
 ## Imported Catapult
 
-`Assets/Models/Catapult.glb`: CPLT-C1, **37,904 triangles/21 rigid meshes**, **11.1 m** (3.16 units). Inputs: body, `CPLT_TP_Cockpit_DM0_STM`, two launchers, four torso lasers, six source texture maps; exclude emissive/interior assets. Manifest records used input hashes/counts/attachments/normalized pivots.
+`Assets/Models/Catapult.glb`: CPLT-C1, **37,904 triangles/22 rigid meshes**, **11.1 m** (3.16 units). Inputs: body, `CPLT_TP_Cockpit_DM0_STM`, two launchers, four torso lasers, six source texture maps; exclude emissive/interior assets. Manifest records used input hashes/counts/attachments/normalized pivots.
 
 Logical `Upperarm_*_MH1_lrm15` maps through `Catapult_HPS` to **MH3 Missile15** meshes, attached identity-local to upper arms; lasers to `Torso_Pitch`, canopy to `Cockpit`. Keep fifteen `LrmTube` markers/launcher and each laser's `WeaponMuzzle`; tube faces are extracted mesh. Source faces remain uncut/unsimplified, including toes/talons; source rest-pose solver preserves rearward knees.
 
@@ -41,13 +43,13 @@ Shared materials bake olive/light olive/steel/restrained wear from masks, retain
 
 ## Imported Wolverine
 
-`Assets/Models/Wolverine.glb`: WVR-6R, **25,911 triangles/20 rigid meshes**, **10.3 m** (2.94 units). Inputs: body, `WVR_TP_Cockpit_DM0_STM`, three stock weapons/buffers and six body/variant mask/normal maps, excluding interior/emissives. Manifest records only used inputs/hashes, attachments/evidence, pivots and counts; raw exports remain external.
+`Assets/Models/Wolverine.glb`: WVR-6R, **25,911 triangles/21 rigid meshes**, **10.3 m** (2.94 units). Inputs: body, `WVR_TP_Cockpit_DM0_STM`, three stock weapons/buffers and six body/variant mask/normal maps, excluding interior/emissives. Manifest records only used inputs/hashes, attachments/evidence, pivots and counts; raw exports remain external.
 
 Source loadout/hardpoint blueprints/sockets attach `BH1_AC5` to `Forearm_Right`, left-torso `MH1_Missile6` and head `EH1_Laser` to `Torso_Pitch`, cockpit to `Cockpit`, identity-local. Laser placement uses torso frame but Head damage ownership. Retain six `MissileTube` and one `CannonMuzzle` markers. Pelvis flaps stay CT; thigh flaps follow thighs. Forward knees, swinging free left arm and braced cannon use shared source-face/material/outline pipeline. Runtime retains GLB, four PNGs and manifest; only rebuilding needs source exports.
 
 ## Imported Atlas
 
-`Assets/Models/Atlas.glb`: AS7-D, **50,045 triangles/24 rigid meshes**, **14 m** (4 units), source skull/amber eyes, stock weapons, olive/normal detail and shared weighted gait. Manifest holds input hashes/pivots.
+`Assets/Models/Atlas.glb`: AS7-D, **50,045 triangles/25 rigid meshes**, **14 m** (4 units), source skull/amber eyes, stock weapons, olive/normal detail and shared weighted gait. Manifest holds input hashes/pivots.
 
 Source loadout/maps place right-torso AC/20, left-torso LRM20/SRM6, arm lasers and two CT lasers. LRM20 uses the ten-position visual, SRM six; catalog CT lasers are rear-facing under the [combat arc rules](../combat/targeting.md#torso-twisting). Eligible assault draft entry, same model in draft/hangar/combat.
 

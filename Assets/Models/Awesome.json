@@ -101,9 +101,10 @@
     "Weapons/Weapon_Mech_AWS_Torso_Right_MH2_Missile6_SKM.gltf": "639898ee3ee8a9e5278f52e2402003115f4dbea5ed304cdcce9b57c1cd693281"
   },
   "runtime_triangles": 18243,
-  "render_meshes": 19,
+  "render_meshes": 20,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 2030,
+    "CenterTorso/Core": 1112,
+    "CenterTorso/Pelvis": 918,
     "Head/AmberCanopy": 14,
     "Head/CockpitFrame": 253,
     "Head/LaserEmitter": 294,
@@ -130,7 +131,11 @@
   "scale": 0.17355155496841596,
   "bottom": -0.009329866617918015,
   "rig": {
-    "waist": 1.333676,
+    "waist": [
+      5e-07,
+      1.333676,
+      -4.7e-06
+    ],
     "hip": [
       0.4883256,
       1.2504348,

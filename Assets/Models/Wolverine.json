@@ -81,9 +81,10 @@
     "Weapons/Weapon_Mech_WVR_Torso_Right_MH2_Missile6_SKM.gltf": "4afd22a59c46acecf550bbe29bac54e54ab6226651e9f56e0d69065bc601c2f0"
   },
   "runtime_triangles": 25911,
-  "render_meshes": 20,
+  "render_meshes": 21,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 4945,
+    "CenterTorso/Core": 3013,
+    "CenterTorso/Pelvis": 1932,
     "Head/AmberCanopy": 16,
     "Head/CockpitFrame": 595,
     "Head/LaserEmitter": 1038,
@@ -111,7 +112,11 @@
   "scale": 0.15205774340484754,
   "bottom": -0.007441236637532711,
   "rig": {
-    "waist": 1.4685936,
+    "waist": [
+      2e-07,
+      1.4685936,
+      6e-07
+    ],
     "hip": [
       0.2714745,
       1.2177287,

@@ -39,9 +39,10 @@
     "Weapons/Weapon_Mech_WLF_Torso_Right_EH1_PPC_SKM.gltf": "5e22f8d23736b7728138b56fa5114d08b15596088799143852e8c858e7e0f855"
   },
   "runtime_triangles": 22306,
-  "render_meshes": 22,
+  "render_meshes": 23,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 6994,
+    "CenterTorso/Core": 6276,
+    "CenterTorso/Pelvis": 718,
     "CenterTorso/Weapon1": 230,
     "CenterTorso/Weapon2": 230,
     "Head/AmberCanopy": 70,
@@ -71,7 +72,11 @@
   "scale": 0.16579971729578658,
   "bottom": 0.06475289911031723,
   "rig": {
-    "waist": 1.2111457,
+    "waist": [
+      6.2e-06,
+      1.2111457,
+      -0.0038163
+    ],
     "hip": [
       0.2932321,
       1.1719691,

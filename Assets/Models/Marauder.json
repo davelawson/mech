@@ -71,9 +71,10 @@
     "Weapons/Weapon_Mech_MAD_Torso_Right_EH1_PPC_SKM.gltf": "c807bf81f2eb78c7e36fa018763bfb2502a1dc5ba1cee60851fe335f45fb0c7b"
   },
   "runtime_triangles": 41572,
-  "render_meshes": 22,
+  "render_meshes": 23,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 6101,
+    "CenterTorso/Core": 3765,
+    "CenterTorso/Pelvis": 2336,
     "Head/AmberCanopy": 248,
     "Head/CockpitFrame": 950,
     "LeftArm/ForearmAndFist": 1776,
@@ -103,7 +104,11 @@
   "scale": 0.16639190484006433,
   "bottom": -0.24623802304267883,
   "rig": {
-    "waist": 1.6902885,
+    "waist": [
+      2e-07,
+      1.6902885,
+      0.0143643
+    ],
     "hip": [
       0.4043327,
       1.5461429,

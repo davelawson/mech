@@ -45,7 +45,7 @@ public partial class SmokeTests
             }
             if (spec.Id == "atlas")
             {
-                Check(Math.Abs(model.Height - 4f * MechModel.MetresPerModelUnit) < .02f * MechModel.MetresPerModelUnit && meshes.Length == 24, "Atlas retains its complete articulated source silhouette");
+                Check(Math.Abs(model.Height - 4f * MechModel.MetresPerModelUnit) < .02f * MechModel.MetresPerModelUnit && meshes.Length == 25, "Atlas retains its complete articulated source silhouette");
                 Check(model.Locations[MechLocation.Head].FindChild("AmberCanopy", true, false) is not null
                     && model.Locations[MechLocation.Head].FindChild("CockpitFrame", true, false) is not null, "Atlas keeps its skull and separate glowing eyes");
                 Check(model.Locations[MechLocation.LeftTorso].FindChildren("LrmTube*", "Node3D", true, false).Count == 10,

@@ -75,9 +75,10 @@
     "Weapons/Weapon_Mech_CRB_Torso_Right_EH1_PPC_SKM.gltf": "7ade457f38393c0f2787189e7b9f096c0b8927177766cae4fdf0fb2901824e41"
   },
   "runtime_triangles": 38304,
-  "render_meshes": 21,
+  "render_meshes": 22,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 8215,
+    "CenterTorso/Core": 7087,
+    "CenterTorso/Pelvis": 1128,
     "CenterTorso/Weapon1": 320,
     "Head/AmberCanopy": 4,
     "Head/CockpitFrame": 574,
@@ -106,7 +107,11 @@
   "scale": 0.18651587924377272,
   "bottom": -0.16745412349700928,
   "rig": {
-    "waist": 1.5104174,
+    "waist": [
+      3e-07,
+      1.5104174,
+      -0.0298162
+    ],
     "hip": [
       0.4312942,
       1.3818052,

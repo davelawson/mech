@@ -24,7 +24,8 @@ def region(bone):
     if bone.startswith(("Torso_Left", "Torso_Right")):
         return side + "Torso", "TorsoShell"
     if bone.startswith(("Torso_Center", "Torso_Twist", "Torso_Pitch", "Pelvis", "Flap_")):
-        return "CenterTorso", "CoreAndPelvis"
+        # Split again by skeleton ancestry in `prepare`: only the core above the waist twists.
+        return "CenterTorso", "Core"
     raise ValueError("Unassigned source bone: " + bone)
 
 
@@ -93,13 +94,26 @@ def prepare(chassis, prefix, displayed_height, model_scale, weapons, missile_tub
     markers = []
     seam_faces = 0
     weighted_faces = 0
+    # Centre-torso geometry outside the Torso_Twist subtree is the pelvis, which stays with the legs when the torso twists.
+    nodes = body.g["nodes"]
+    twisting = set()
+    pending = [body.names["Torso_Twist"]]
+    while pending:
+        index = pending.pop()
+        twisting.add(nodes[index]["name"])
+        pending.extend(nodes[index].get("children", []))
+
+    def body_region(bone):
+        location, part = region(bone)
+        return (location, "Pelvis") if (location, part) == ("CenterTorso", "Core") and bone not in twisting else (location, part)
+
     for _, attributes, indices in body.primitives():
         grouped = defaultdict(list)
         joints, weights = attributes["JOINTS_0"], attributes["WEIGHTS_0"]
         for start in range(0, len(indices), 3):
             triangle = indices[start:start + 3]
-            bones = [body.g["nodes"][body.g["skins"][0]["joints"][joints[i][0]]]["name"] for i in triangle]
-            regions = [region(bone) for bone in bones]
+            bones = [nodes[body.g["skins"][0]["joints"][joints[i][0]]]["name"] for i in triangle]
+            regions = [body_region(bone) for bone in bones]
             # Preserve each complete face; the predominant source region owns seam faces.
             if len(set(regions)) > 1:
                 seam_faces += 1
@@ -254,7 +268,7 @@ def prepare(chassis, prefix, displayed_height, model_scale, weapons, missile_tub
         "runtime_triangles": sum(counts.values()), "render_meshes": len(parts), "parts": counts,
         "cross_region_faces": seam_faces, "weighted_faces": weighted_faces,
         "height": height, "displayed_height": displayed_height, "scale": scale, "bottom": bottom,
-        "rig": {"waist": pivot("Torso_Twist")[1], "hip": pivot("Thigh_Right"), "knee": pivot("Calf_Right"),
+        "rig": {"waist": pivot("Torso_Twist"), "hip": pivot("Thigh_Right"), "knee": pivot("Calf_Right"),
                 "ankle": pivot("Foot0_Right"), "shoulder": pivot("Upperarm_Right")},
         "weapons": [{"location": owner, "name": name, "bone": bone, "mesh": mesh, "local_transform": "identity"}
                     for owner, name, bone, mesh in weapons],

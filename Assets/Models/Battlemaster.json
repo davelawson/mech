@@ -145,9 +145,10 @@
     "Weapons/Weapon_Mech_BLR_Torso_Right_EH3_PPC_SKM.gltf": "462cec04b40b954332aea362fb1b3b6c32dc4b04b9dfe24dbca6fa7949400164"
   },
   "runtime_triangles": 25260,
-  "render_meshes": 27,
+  "render_meshes": 28,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 4110,
+    "CenterTorso/Core": 2738,
+    "CenterTorso/Pelvis": 1372,
     "Head/AmberCanopy": 90,
     "Head/CockpitFrame": 1340,
     "LeftArm/ForearmAndFist": 1168,
@@ -182,7 +183,11 @@
   "scale": 0.15089123047538686,
   "bottom": -0.09006091952323914,
   "rig": {
-    "waist": 1.5727621,
+    "waist": [
+      0.0,
+      1.5727621,
+      -0.0436311
+    ],
     "hip": [
       0.3899093,
       1.3373174,

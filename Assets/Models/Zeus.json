@@ -109,10 +109,11 @@
     "Weapons/Weapon_Mech_ZEU_Torso_Left_MH2_Missile6_SKM.gltf": "4ea13e10630f29f42f5f387f848845b5ec2d3f42206a970ad5d81e19e445858e"
   },
   "runtime_triangles": 29849,
-  "render_meshes": 22,
+  "render_meshes": 23,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 4783,
+    "CenterTorso/Core": 2507,
     "CenterTorso/LaserEmitter1": 302,
+    "CenterTorso/Pelvis": 2276,
     "Head/AmberCanopy": 254,
     "Head/CockpitFrame": 39,
     "LeftArm/CannonHousing": 1220,
@@ -141,7 +142,11 @@
   "scale": 0.13615370008736358,
   "bottom": -0.14678283035755157,
   "rig": {
-    "waist": 1.4407788,
+    "waist": [
+      2.68e-05,
+      1.4407788,
+      -0.0014687
+    ],
     "hip": [
       0.3570305,
       1.1963,

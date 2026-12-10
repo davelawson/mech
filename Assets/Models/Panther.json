@@ -55,9 +55,10 @@
     "Weapons/Weapon_Mech_PNT_Torso_Center_MH1_Missile6_SKM.gltf": "031a6910b3f3ee771047ee4f3ce6e7a9c3c0ed7f5134216f64eb95e69a6439af"
   },
   "runtime_triangles": 40503,
-  "render_meshes": 19,
+  "render_meshes": 20,
   "parts": {
-    "CenterTorso/CoreAndPelvis": 3846,
+    "CenterTorso/Core": 1782,
+    "CenterTorso/Pelvis": 2064,
     "CenterTorso/Srm4Housing": 745,
     "Head/AmberCanopy": 32,
     "Head/CockpitFrame": 2032,
@@ -84,7 +85,11 @@
   "scale": 0.14912939383772417,
   "bottom": -0.03280738741159439,
   "rig": {
-    "waist": 1.2764309,
+    "waist": [
+      -0.0004728,
+      1.2764309,
+      -0.000804
+    ],
     "hip": [
       0.2603224,
       1.0651958,
