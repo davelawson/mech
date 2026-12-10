@@ -39,6 +39,7 @@ Behavior behind each input is specified in the matching rules, UI and tuning top
 | Escape | Return toward the office; in the office, open the main menu |
 | Header **Main menu** | Open the main menu |
 | **Audio** (main menu) | Set master, music, effects and interface volume, or mute all sound |
+| **Model Viewer** (main menu) | Browse every mech, vehicle, building and terrain feature model; right-drag turns the model, Space plays its next animation |
 | **Update** (main menu) | Check for a newer version; Windows and Linux builds download and install it, other builds open the download page |
 | **Initial draft** | |
 | Click candidate | Select it for that pool |

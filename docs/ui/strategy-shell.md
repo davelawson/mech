@@ -4,7 +4,7 @@ Presentation contract.
 
 ## First interface slice
 
-Godot/C# desktop game for Windows 11 x64, Linux x64 and macOS (Apple Silicon/Intel). Main menu: New Company, Load Game, [Update](#updates), Quit, and exported build version.
+Godot/C# desktop game for Windows 11 x64, Linux x64 and macOS (Apple Silicon/Intel). Main menu: New Company, Load Game, [Model Viewer](model-viewer.md), [Update](#updates), Quit, and exported build version.
 
 The painted DropShip office has polygonal hotspots for the wall chart, calendar/post-it, safe, filing cabinet, rolodex, phone, hangar porthole and jacket (main menu). Hover/focus outlines each object in gold. Strategic screens have no header: date is on the calendar and location below the chart. The chart miniature always shows the full 3025 reference map, with no persistent marker; click or Tab then Enter/Space opens the separate map.
 

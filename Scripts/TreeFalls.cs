@@ -9,7 +9,7 @@ public partial class CombatViewport
     /// <summary>A felled tree takes this long to reach the ground.</summary>
     internal const float TreeFallSeconds = 1.1f;
     /// <summary>A fallen tree lies tilted this far from upright, resting on its crown.</summary>
-    private const float FallenTilt = Mathf.Pi / 2 - .08f;
+    internal const float FallenTilt = Mathf.Pi / 2 - .08f;
     /// <summary>Where each tree is drawn, by the simulation's tree index: its shape's batch, its instance there and its standing transform.</summary>
     private Dictionary<int, (MultiMesh Mesh, int Instance, Transform3D Base)> _treeInstances = [];
     /// <summary>Felled trees already taken up from the simulation, and those still toppling.</summary>

@@ -12,9 +12,11 @@ public partial class MainMenuScreen : Control
     [Signal] public delegate void HostRequestedEventHandler();
     [Signal] public delegate void JoinRequestedEventHandler();
     [Signal] public delegate void AudioRequestedEventHandler();
+    [Signal] public delegate void ModelViewerRequestedEventHandler();
     [Signal] public delegate void UpdateRequestedEventHandler();
     public Button UpdateButton { get; private set; } = null!;
     public Button AudioButton { get; private set; } = null!;
+    public Button ModelViewerButton { get; private set; } = null!;
     public Button HostButton { get; private set; } = null!;
     public Button JoinButton { get; private set; } = null!;
     public Button NewButton { get; private set; } = null!;
@@ -49,19 +51,21 @@ public partial class MainMenuScreen : Control
         HostButton.Pressed += () => EmitSignal(SignalName.HostRequested);
         JoinButton = Ui.Button(_menu, "Join Co-op");
         JoinButton.Pressed += () => EmitSignal(SignalName.JoinRequested);
+        ModelViewerButton = Ui.Button(_menu, "Model Viewer");
+        ModelViewerButton.Pressed += () => EmitSignal(SignalName.ModelViewerRequested);
         AudioButton = Ui.Button(_menu, "Audio");
         AudioButton.Pressed += () => EmitSignal(SignalName.AudioRequested);
         UpdateButton = Ui.Button(_menu, "Update");
         UpdateButton.Pressed += () => EmitSignal(SignalName.UpdateRequested);
         QuitButton = Ui.Button(_menu, "Quit");
         QuitButton.Pressed += () => EmitSignal(SignalName.QuitRequested);
-        foreach (var button in new[] { ResumeButton, NewButton, LoadButton, HostButton, JoinButton, AudioButton, UpdateButton, QuitButton }) button.CustomMinimumSize = new Vector2(0, 48);
+        foreach (var button in new[] { ResumeButton, NewButton, LoadButton, HostButton, JoinButton, ModelViewerButton, AudioButton, UpdateButton, QuitButton }) button.CustomMinimumSize = new Vector2(0, 48);
         Resized += Layout;
         Layout();
     }
 
     private void Layout()
     {
-        if (_menu is not null) Ui.Place(_menu, (Size.X - 360) / 2, Math.Max(24, (Size.Y - 650) / 2), 360, 650);
+        if (_menu is not null) Ui.Place(_menu, (Size.X - 360) / 2, Math.Max(24, (Size.Y - 720) / 2), 360, 720);
     }
 }

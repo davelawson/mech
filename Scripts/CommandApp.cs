@@ -22,6 +22,7 @@ public partial class CommandApp : Control
     public CalendarPanel Calendar { get; private set; } = null!;
     public LobbyScreen Lobby { get; private set; } = null!;
     public AudioPanel AudioOptions { get; private set; } = null!;
+    public ModelViewerScreen ModelViewer { get; private set; } = null!;
     public UpdatePanel Update { get; private set; } = null!;
     /// <summary>What updates are checked against. Tests substitute a local server.</summary>
     public Updater Updates { get; set; } = null!;
@@ -123,6 +124,7 @@ public partial class CommandApp : Control
         Drafting = new DraftScreen { Name = "InitialDraft" }; AddChild(Drafting);
         MainMenu = new MainMenuScreen { Name = "MainMenu" };
         AddChild(MainMenu);
+        ModelViewer = new ModelViewerScreen { Name = "ModelViewer" }; AddChild(ModelViewer);
         Rolodex = new RolodexPanel { Name = "Rolodex" }; AddChild(Rolodex);
         Missions = new MissionsPanel { Name = "Missions" }; AddChild(Missions);
         Negotiation = new NegotiationPanel { Name = "Negotiation" }; AddChild(Negotiation);
@@ -146,6 +148,8 @@ public partial class CommandApp : Control
         Saves.Closed += CloseSaves;
         MainMenu.QuitRequested += RequestQuit;
         MainMenu.AudioRequested += ShowAudio;
+        MainMenu.ModelViewerRequested += ShowModelViewer;
+        ModelViewer.Closed += CloseModelViewer;
         AudioOptions.Changed += () => { AudioLevels.Apply(); AudioLevels.Save(ProjectSettings.GlobalizePath(SettingsPath)); };
         AudioOptions.Closed += CloseAudio;
         MainMenu.ResumeRequested += ResumeCampaign;
@@ -250,7 +254,7 @@ public partial class CommandApp : Control
     private void Layout()
     {
         if (MainMenu is null) return;
-        foreach (var screen in new Control[] { Office, StarMap, Hangar, Tactical, Drafting, MainMenu, Lobby })
+        foreach (var screen in new Control[] { Office, StarMap, Hangar, Tactical, Drafting, MainMenu, Lobby, ModelViewer })
             Ui.Place(screen, 0, 0, Size.X, Size.Y);
     }
 
@@ -263,6 +267,8 @@ public partial class CommandApp : Control
         Navigation.Register(CommandScreen.Map, StarMap, "Mech · Inner Sphere", false, () => StarMap.Viewport, ShowOffice);
         Navigation.Register(CommandScreen.Hangar, Hangar, "Mech · Mech Hangar", false, () => Hangar.BackButton, LeaveHangar,
             Hangar.Preview.Spin, Hangar.Preview.ReleaseSpin, Hangar.RightClick);
+        Navigation.Register(CommandScreen.ModelViewer, ModelViewer, "Mech · Model Viewer", false, () => ModelViewer.Catalogue, CloseModelViewer,
+            pixels => ModelViewer.Stage.Spin(pixels), () => ModelViewer.Stage.ReleaseSpin());
         Navigation.Register(CommandScreen.Lobby, Lobby, "Mech · Co-op", false, () => Lobby.SeatsShown ? Lobby.BackButton : Lobby.NameInput, LeaveLobby);
         Navigation.Register(CommandScreen.Draft, Drafting, "Mech · Establish Company", false, () => Drafting.NameInput, Drafting.HandleEscape,
             rightClickBack: false);
@@ -319,6 +325,17 @@ public partial class CommandApp : Control
     }
 
     private void CloseAudio() => Navigation.Close(CommandScreen.Audio);
+
+    /// <summary>The model viewer, from the main menu: every model the game draws, turned by right-drag, its animations cycled by Space.</summary>
+    public void ShowModelViewer()
+    {
+        if (Navigation.CurrentScreen != CommandScreen.MainMenu) return;
+        ModelViewer.Open();
+        Navigation.Push(CommandScreen.ModelViewer, MainMenu.ModelViewerButton);
+        Navigation.RestoreFocus(ModelViewer.Catalogue);
+    }
+
+    private void CloseModelViewer() => Navigation.Close(CommandScreen.ModelViewer);
 
     /// <summary>Checks for a newer version; a Windows or Linux build then downloads it and offers to restart into it.</summary>
     public void ShowUpdate()
@@ -470,8 +487,9 @@ public partial class CommandApp : Control
             if (Tactical.HandleKey(@event)) GetViewport().SetInputAsHandled();
             return;
         }
-        // Before GUI input, so Space toggles the panels instead of pressing the focused button.
-        if (Navigation.CurrentScreen == CommandScreen.Hangar && Hangar.HandleKey(@event))
+        // Before GUI input, so Space toggles the hangar panels or plays the viewer's next animation instead of pressing the focused button.
+        if (Navigation.CurrentScreen == CommandScreen.Hangar && Hangar.HandleKey(@event)
+            || Navigation.CurrentScreen == CommandScreen.ModelViewer && ModelViewer.HandleKey(@event))
         {
             GetViewport().SetInputAsHandled();
             return;

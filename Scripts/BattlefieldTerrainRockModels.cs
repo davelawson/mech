@@ -287,7 +287,20 @@ public static partial class BattlefieldTerrainView
 
     /// <summary>A rock formation of its patch's shape that stays inside its simulation footprint and reaches its simulated top. Parts
     /// below the ground at its centre reach down into the ground wherever they stand, so the rock sits on a slope.</summary>
-    private static MeshInstance3D Rock(BattlefieldTerrain terrain, TerrainPatch rock, Palette palette, Random random, Material material)
+    private static MeshInstance3D Rock(BattlefieldTerrain terrain, TerrainPatch rock, Palette palette, Random random, Material material) =>
+        Rock(terrain.GroundAt, terrain.HeightAt(rock.Center), rock, palette, random, material);
+
+    /// <summary>A lone formation of this shape on level ground at the origin, sized at the middle of its range, as the model viewer shows it.</summary>
+    internal static MeshInstance3D RockModel(RockShape shape, Biome? biome, int seed)
+    {
+        var size = BattlefieldTerrain.SizeOf(shape);
+        var radius = (size.MinMetres + size.MaxMetres) / 2; var height = radius * (size.MinAspect + size.MaxAspect) / 2;
+        var material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        return Rock(_ => 0, 0, new TerrainPatch(TerrainKind.Rock, Vector2.Zero, radius, height, shape), For(biome), new Random(seed), material);
+    }
+
+    /// <summary>The formation over ground given by <paramref name="groundAt"/>, <paramref name="ground"/> being the height at its centre.</summary>
+    private static MeshInstance3D Rock(Func<Vector2, float> groundAt, float ground, TerrainPatch rock, Palette palette, Random random, Material material)
     {
         var sculpt = new RockSculpt(random);
         Sculpt(rock.Shape, sculpt);
@@ -296,12 +309,12 @@ public static partial class BattlefieldTerrainView
         var corners = sculpt.Faces.SelectMany(face => new[] { face.A, face.B, face.C }).ToArray();
         var tallest = corners.Max(point => point.Y); var widest = corners.Max(point => new Vector2(point.X, point.Z).Length());
         var turn = random.NextSingle() * Mathf.Tau; var (sin, cos) = MathF.SinCos(turn);
-        var ground = terrain.HeightAt(rock.Center); var buried = Math.Min(3, rock.Height * .3f);
+        var buried = Math.Min(3, rock.Height * .3f);
         float Height(Vector3 local) => Math.Max(0, local.Y) / tallest;
         Vector3 World(Vector3 local)
         {
             var xz = rock.Center + new Vector2(local.X * cos - local.Z * sin, local.X * sin + local.Z * cos) * (.98f * rock.Radius / widest);
-            var y = local.Y <= 0 ? Math.Min(terrain.GroundAt(xz), ground) - buried : ground + Height(local) * rock.Height;
+            var y = local.Y <= 0 ? Math.Min(groundAt(xz), ground) - buried : ground + Height(local) * rock.Height;
             return new Vector3(xz.X, y, xz.Y);
         }
         var tint = palette.Rock.Lightened(random.NextSingle() * .1f).Darkened(random.NextSingle() * .1f);

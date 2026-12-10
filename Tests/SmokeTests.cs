@@ -63,6 +63,7 @@ public partial class SmokeTests : Node
             await TestUpdateUi();
             await StopApp(); await StartApp(false); await TestUpdateInSession();
         }),
+        new("model-viewer", Setup.Menu, TestModelViewer),
         new("audio", Setup.Menu, async () => { await TestAudioUi(); await TestCombatAudio(); }),
         new("multiplayer", Setup.Menu, async () =>
         {

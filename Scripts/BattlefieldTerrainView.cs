@@ -710,7 +710,7 @@ public static partial class BattlefieldTerrainView
 
     /// <summary>One tree shape, standing on its origin, coloured from the biome's foliage and trunk. Parts of one colour share a surface.
     /// Snow ignores the per-tree tint.</summary>
-    private static ArrayMesh TreeMesh(TreeModel model, Palette palette, Dictionary<(Color, bool), StandardMaterial3D> materials)
+    internal static ArrayMesh TreeMesh(TreeModel model, Palette palette, Dictionary<(Color, bool), StandardMaterial3D> materials)
     {
         var parts = new List<(PrimitiveMesh Mesh, Transform3D Transform, Color Color, bool Tinted)>();
         void Part(PrimitiveMesh mesh, Vector3 at, Color color, Basis? basis = null, bool tinted = true) =>
