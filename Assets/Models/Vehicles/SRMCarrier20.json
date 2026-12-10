@@ -1,0 +1,91 @@
+{
+  "id": "SRMCarrier20",
+  "name": "SRM Carrier 20",
+  "blueprint": "/Game/Objects/Tanks/MissileCarrier/MissileCarrier_SRM20",
+  "kind": "tracked",
+  "hull": "Manticore_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 4.98,
+    "height": 4.51,
+    "length": 8.44
+  },
+  "runtime_triangles": 21304,
+  "parts": {
+    "Hull_Body": 10770,
+    "Hull_Tread_Left": 2656,
+    "Hull_Tread_Right": 2734,
+    "Turret_PointDefensePiece": 2716,
+    "Turret_Weapon_Box_FarFire_1": 1214,
+    "Turret_Weapon_Box_FarFire_2": 1214
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_MissileCarrier_SRM20_Turret",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        10.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "SRM10_SRMCarrier",
+      "node": "Turret_Weapon_Box_FarFire_1",
+      "mesh": "Weapon_Box_FarFire_LRM10_SKM",
+      "markers": [
+        "Turret_Weapon_Box_FarFire_1_Fire00",
+        "Turret_Weapon_Box_FarFire_1_Fire01",
+        "Turret_Weapon_Box_FarFire_1_Fire02",
+        "Turret_Weapon_Box_FarFire_1_Fire03",
+        "Turret_Weapon_Box_FarFire_1_Fire04",
+        "Turret_Weapon_Box_FarFire_1_Fire05",
+        "Turret_Weapon_Box_FarFire_1_Fire06",
+        "Turret_Weapon_Box_FarFire_1_Fire07",
+        "Turret_Weapon_Box_FarFire_1_Fire08",
+        "Turret_Weapon_Box_FarFire_1_Fire09"
+      ]
+    },
+    {
+      "weapon": "SRM10_SRMCarrier",
+      "node": "Turret_Weapon_Box_FarFire_2",
+      "mesh": "Weapon_Box_FarFire_LRM10_SKM",
+      "markers": [
+        "Turret_Weapon_Box_FarFire_2_Fire00",
+        "Turret_Weapon_Box_FarFire_2_Fire01",
+        "Turret_Weapon_Box_FarFire_2_Fire02",
+        "Turret_Weapon_Box_FarFire_2_Fire03",
+        "Turret_Weapon_Box_FarFire_2_Fire04",
+        "Turret_Weapon_Box_FarFire_2_Fire05",
+        "Turret_Weapon_Box_FarFire_2_Fire06",
+        "Turret_Weapon_Box_FarFire_2_Fire07",
+        "Turret_Weapon_Box_FarFire_2_Fire08",
+        "Turret_Weapon_Box_FarFire_2_Fire09"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.bin": "5b130414900bceb611f5ba7d12f1bd648e181beb67b9ecd132d2b423776c18dc",
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.gltf": "165b88945ad5b7c1f8bc9688f1e707f68bc867523b1648616b0604c0e2cc559b",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_CLR.png": "da8ccc8f270d379ff03583a4e73338d20ffc707d5f8f69d54cc4dbabf11e7fa8",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_NRM.png": "e5f0ea04d00910a5c95b7071ffaa80bf4eac67e2479ffb33762638006280adfe",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_RGB_2.png": "a0482c1191a5a50d2d1ee9e212f893032bd527b8b62ea8a6570899da0cfb4878",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Tangent_NRM.png": "b1e59b056858a46e2e75584950bfaba20b3c83471fe6a2e1f3651259fdce7a21",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Wear_MSK.png": "e1b24773fb1ff35fcf0b5bfac1fc3eeb24fbc58a861cb1ad5449262d5ca19556",
+    "Game/Objects/Tanks/MissileCarrier/Materials/Textures/Lrm60_CLR.png": "c0a2494771e90636c3a8a5121d8166622a8420503ac96f4e8d42b1ffb350af69",
+    "Game/Objects/Tanks/MissileCarrier/Materials/Textures/Lrm60_NRM.png": "f231cd465248fb0ae63861eb74170d3e46d1b78df63ed42f4299d0b34e6a1cc1",
+    "Game/Objects/Tanks/MissileCarrier/Materials/Textures/Lrm60_RGB.png": "b9721f0c4e6aa228575ee64f7d7ad790404e95a51565bab93964db2a48603de9",
+    "Game/Objects/Tanks/MissileCarrier/PointDefenses/MissileCarrier_60_Turret_STM.bin": "c08e148076aa2979cb0056bc7e25fe819d0672a171e0fd83c8d1237633203c9f",
+    "Game/Objects/Tanks/MissileCarrier/PointDefenses/MissileCarrier_60_Turret_STM.gltf": "480fda42d8aedf7e560e21c97cb11b733d5819d98221ad56b41d761a05609ca5",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.bin": "3f50ababd06dd2c45176ab832c4b0bdbeb542801ad967d2dd8b39350895c5608",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.gltf": "8eba8f8e7d9f5935d4bf6627634691c88fafdc1c7cf6ab5e73a2cc6c73330d89",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

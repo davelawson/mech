@@ -1,0 +1,131 @@
+{
+  "id": "HetzerSRM",
+  "name": "Hetzer SRM",
+  "blueprint": "/Game/DLC9/Objects/Tanks/Hetzer/Hetzer_SRM",
+  "kind": "wheeled",
+  "hull": "Hetzer_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 2.99,
+    "height": 2.91,
+    "length": 3.81
+  },
+  "runtime_triangles": 43915,
+  "parts": {
+    "Hull_Body": 20735,
+    "Hull_Wheel_Left_Front": 5060,
+    "Hull_Wheel_Left_Rear": 5060,
+    "Hull_Wheel_Right_Front": 5060,
+    "Hull_Wheel_Right_Rear": 5060,
+    "Turret_Weapon_SRM6_3": 980,
+    "Turret_Weapon_SRM6_4": 980,
+    "Turret_Weapon_SRM6_5": 980
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_Hetzer_MainGun_SRMs",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        -10.0,
+        15.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "SRM6",
+      "node": "Turret_Weapon_SRM6_2",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "Turret_Weapon_SRM6_2_Fire00",
+        "Turret_Weapon_SRM6_2_Fire01",
+        "Turret_Weapon_SRM6_2_Fire02",
+        "Turret_Weapon_SRM6_2_Fire03",
+        "Turret_Weapon_SRM6_2_Fire04",
+        "Turret_Weapon_SRM6_2_Fire05"
+      ]
+    },
+    {
+      "weapon": "SRM6",
+      "node": "Turret_Weapon_SRM6_1",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "Turret_Weapon_SRM6_1_Fire00",
+        "Turret_Weapon_SRM6_1_Fire01",
+        "Turret_Weapon_SRM6_1_Fire02",
+        "Turret_Weapon_SRM6_1_Fire03",
+        "Turret_Weapon_SRM6_1_Fire04",
+        "Turret_Weapon_SRM6_1_Fire05"
+      ]
+    },
+    {
+      "weapon": "SRM6",
+      "node": "Turret_Weapon_SRM6_3",
+      "mesh": "Weapon_MRM10_SKM",
+      "markers": [
+        "Turret_Weapon_SRM6_3_Fire00",
+        "Turret_Weapon_SRM6_3_Fire01",
+        "Turret_Weapon_SRM6_3_Fire02",
+        "Turret_Weapon_SRM6_3_Fire03",
+        "Turret_Weapon_SRM6_3_Fire04",
+        "Turret_Weapon_SRM6_3_Fire05",
+        "Turret_Weapon_SRM6_3_Fire06",
+        "Turret_Weapon_SRM6_3_Fire07",
+        "Turret_Weapon_SRM6_3_Fire08",
+        "Turret_Weapon_SRM6_3_Fire09"
+      ]
+    },
+    {
+      "weapon": "SRM6",
+      "node": "Turret_Weapon_SRM6_4",
+      "mesh": "Weapon_MRM10_SKM",
+      "markers": [
+        "Turret_Weapon_SRM6_4_Fire00",
+        "Turret_Weapon_SRM6_4_Fire01",
+        "Turret_Weapon_SRM6_4_Fire02",
+        "Turret_Weapon_SRM6_4_Fire03",
+        "Turret_Weapon_SRM6_4_Fire04",
+        "Turret_Weapon_SRM6_4_Fire05",
+        "Turret_Weapon_SRM6_4_Fire06",
+        "Turret_Weapon_SRM6_4_Fire07",
+        "Turret_Weapon_SRM6_4_Fire08",
+        "Turret_Weapon_SRM6_4_Fire09"
+      ]
+    },
+    {
+      "weapon": "SRM6",
+      "node": "Turret_Weapon_SRM6_5",
+      "mesh": "Weapon_MRM10_SKM",
+      "markers": [
+        "Turret_Weapon_SRM6_5_Fire00",
+        "Turret_Weapon_SRM6_5_Fire01",
+        "Turret_Weapon_SRM6_5_Fire02",
+        "Turret_Weapon_SRM6_5_Fire03",
+        "Turret_Weapon_SRM6_5_Fire04",
+        "Turret_Weapon_SRM6_5_Fire05",
+        "Turret_Weapon_SRM6_5_Fire06",
+        "Turret_Weapon_SRM6_5_Fire07",
+        "Turret_Weapon_SRM6_5_Fire08",
+        "Turret_Weapon_SRM6_5_Fire09"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/DLC9/Objects/Tanks/Hetzer/Hetzer_SKM.bin": "d3a4ec25bdc0e34e64a68ee90f4d9b3841b431316d76f792a88d3d49cf1a1313",
+    "Game/DLC9/Objects/Tanks/Hetzer/Hetzer_SKM.gltf": "ff6c9cb7f85e1400bf1bb4cbde301f7a30a754252de621ae519058bf0edeb147",
+    "Game/DLC9/Objects/Tanks/Textures/T_Hetzer_CLR.png": "ef9accbe509bde09e7b4b3e681c4df52d71cf92270d96e50da6403cf45472da8",
+    "Game/DLC9/Objects/Tanks/Textures/T_Hetzer_MSK.png": "59015a8cfb2e72fcfff021ded6073bf17f5daf86dd438091491e5f56598f021c",
+    "Game/DLC9/Objects/Tanks/Textures/T_Hetzer_NRM.png": "bcab82d5ab90c8bf26ee0a33c198086a026ba74a014d85f4802c6ab23e07327f",
+    "Game/Objects/Weapons/Missile10/Model/Weapon_MRM10_SKM.bin": "6febb56a85966c3f78f72204fffefb4cf8cb604aa665b0a4b3f9d2fcbc63c898",
+    "Game/Objects/Weapons/Missile10/Model/Weapon_MRM10_SKM.gltf": "2ccef6741d7536a0b041fb5faed4b62909f0eaece4f6737d379df7d45e3af42c",
+    "Game/Objects/Weapons/_common/Model/Weapon_Blank_Missile6_SKM.bin": "bc009892cabb803bd8588bc7696d228803741eb4eea71f09134ec0ecd9d5b583",
+    "Game/Objects/Weapons/_common/Model/Weapon_Blank_Missile6_SKM.gltf": "be8a408ac7b6b068458bf075ca5081562d3db1bf84fbc1433c7341b28808f796",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

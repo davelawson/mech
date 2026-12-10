@@ -1,0 +1,233 @@
+{
+  "id": "BehemothArmor",
+  "name": "Behemoth (Armor)",
+  "blueprint": "/Game/DLC9/Objects/Tanks/Behemoth/Behemoth_Armor",
+  "kind": "tracked",
+  "hull": "Manticore_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 4.98,
+    "height": 5.84,
+    "length": 8.62
+  },
+  "runtime_triangles": 34270,
+  "parts": {
+    "Hull_Body": 10770,
+    "Hull_Tread_Left": 2656,
+    "Hull_Tread_Right": 2734,
+    "Turret_PointDefensePiece": 8888,
+    "Turret_PointDefense_MainGun_PointDefensePiece": 1806,
+    "Turret_PointDefense_MainGun_WeaponComponent_AC10_Patton": 1010,
+    "Turret_PointDefense_MainGun1_PointDefensePiece": 1806,
+    "Turret_PointDefense_MainGun1_WeaponComponent_AC10_Patton": 1010,
+    "Turret_PointDefense_SRM_PointDefensePiece": 936,
+    "Turret_PointDefense_SRM1_PointDefensePiece": 936,
+    "LRMs_LRM": 1718
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_BehemothTurret",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PointDefense_MainGun": {
+      "blueprint": "PointDefense_Behemoth_MainGun_AC10",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        -5.0,
+        45.0
+      ]
+    },
+    "Turret_PointDefense_MainGun1": {
+      "blueprint": "PointDefense_Behemoth_MainGun_AC10",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        -5.0,
+        45.0
+      ]
+    },
+    "Turret_PointDefense_SRM": {
+      "blueprint": "PointDefense_Behemoth_SRM6",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PointDefense_SRM1": {
+      "blueprint": "PointDefense_Behemoth_SRM6",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "LRMs": {
+      "blueprint": "PointDefense_Behemoth_4xLRM5",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "Autocannon10_Turret",
+      "node": "Turret_PointDefense_MainGun_WeaponComponent_AC10_Patton",
+      "mesh": "Weapon_Light_AC10_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun_WeaponComponent_AC10_Patton_Fire00"
+      ]
+    },
+    {
+      "weapon": "Autocannon10_Turret",
+      "node": "Turret_PointDefense_MainGun1_WeaponComponent_AC10_Patton",
+      "mesh": "Weapon_Light_AC10_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun1_WeaponComponent_AC10_Patton_Fire00"
+      ]
+    },
+    {
+      "weapon": "SRM6",
+      "node": "Turret_PointDefense_SRM_WeaponComponent",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "Turret_PointDefense_SRM_WeaponComponent_Fire00",
+        "Turret_PointDefense_SRM_WeaponComponent_Fire01",
+        "Turret_PointDefense_SRM_WeaponComponent_Fire02",
+        "Turret_PointDefense_SRM_WeaponComponent_Fire03",
+        "Turret_PointDefense_SRM_WeaponComponent_Fire04",
+        "Turret_PointDefense_SRM_WeaponComponent_Fire05"
+      ]
+    },
+    {
+      "weapon": "SRM6",
+      "node": "Turret_PointDefense_SRM1_WeaponComponent",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "Turret_PointDefense_SRM1_WeaponComponent_Fire00",
+        "Turret_PointDefense_SRM1_WeaponComponent_Fire01",
+        "Turret_PointDefense_SRM1_WeaponComponent_Fire02",
+        "Turret_PointDefense_SRM1_WeaponComponent_Fire03",
+        "Turret_PointDefense_SRM1_WeaponComponent_Fire04",
+        "Turret_PointDefense_SRM1_WeaponComponent_Fire05"
+      ]
+    },
+    {
+      "weapon": "LRM5",
+      "node": "LRMs_LRM1",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "LRMs_LRM1_Fire00",
+        "LRMs_LRM1_Fire01",
+        "LRMs_LRM1_Fire02",
+        "LRMs_LRM1_Fire03",
+        "LRMs_LRM1_Fire04",
+        "LRMs_LRM1_Fire05"
+      ]
+    },
+    {
+      "weapon": "LRM5",
+      "node": "LRMs_LRM2",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "LRMs_LRM2_Fire00",
+        "LRMs_LRM2_Fire01",
+        "LRMs_LRM2_Fire02",
+        "LRMs_LRM2_Fire03",
+        "LRMs_LRM2_Fire04",
+        "LRMs_LRM2_Fire05"
+      ]
+    },
+    {
+      "weapon": "LRM5",
+      "node": "LRMs_LRM3",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "LRMs_LRM3_Fire00",
+        "LRMs_LRM3_Fire01",
+        "LRMs_LRM3_Fire02",
+        "LRMs_LRM3_Fire03",
+        "LRMs_LRM3_Fire04",
+        "LRMs_LRM3_Fire05"
+      ]
+    },
+    {
+      "weapon": "LRM5",
+      "node": "LRMs_LRM",
+      "mesh": "Weapon_Assault_LRM20_SKM",
+      "markers": [
+        "LRMs_LRM_Fire00",
+        "LRMs_LRM_Fire01",
+        "LRMs_LRM_Fire02",
+        "LRMs_LRM_Fire03",
+        "LRMs_LRM_Fire04",
+        "LRMs_LRM_Fire05",
+        "LRMs_LRM_Fire06",
+        "LRMs_LRM_Fire07",
+        "LRMs_LRM_Fire08",
+        "LRMs_LRM_Fire09",
+        "LRMs_LRM_Fire10",
+        "LRMs_LRM_Fire11",
+        "LRMs_LRM_Fire12",
+        "LRMs_LRM_Fire13",
+        "LRMs_LRM_Fire14",
+        "LRMs_LRM_Fire15",
+        "LRMs_LRM_Fire16",
+        "LRMs_LRM_Fire17",
+        "LRMs_LRM_Fire18",
+        "LRMs_LRM_Fire19"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/DLC9/Objects/Tanks/Behemoth/Behemoth_Arm_STM.bin": "f377e0f16db39bae4e351dde47ce9c92792ad6ba176c3119047d65ec79433949",
+    "Game/DLC9/Objects/Tanks/Behemoth/Behemoth_Arm_STM.gltf": "f9e1df19942ed7f105d5a4bc8a77c229560a41643800a84ce3a7a5abb952f1b8",
+    "Game/DLC9/Objects/Tanks/Behemoth/Behemoth_SRM6_STM.bin": "2b0e20d522a044305510a84b41ac19dc4f57d957620313c530897ff88cfc0ffc",
+    "Game/DLC9/Objects/Tanks/Behemoth/Behemoth_SRM6_STM.gltf": "7704768a72e651e99aa8047a7314ed6badff34c2904b6fe023375bd7480c0941",
+    "Game/DLC9/Objects/Tanks/Behemoth/Behemoth_Turret_STM.bin": "c047fb5a7e01c3a92fda3a90b98050affbe3726739abb2ef16247d2eb289e914",
+    "Game/DLC9/Objects/Tanks/Behemoth/Behemoth_Turret_STM.gltf": "d308da7f565eb88d74ef197d3288e65b0df576ad20ad72b5ad78c06c564a5f97",
+    "Game/DLC9/Objects/Tanks/Textures/T_Behemoth_Turret_CLR.png": "e29d35cefccd5116e79789d8c8e828a056e841f4e75afd598cc053205671fb30",
+    "Game/DLC9/Objects/Tanks/Textures/T_Behemoth_Turret_MSK.png": "472e86ed242e4e8fa122ec9a25ad561425e3c0d85040e82d9712bc8746ecdafb",
+    "Game/DLC9/Objects/Tanks/Textures/T_Behemoth_Turret_NRM.png": "95e3bfb3c91357e8f798bf905b020d36fc21a93f754b7dc893fdb71e3c0a0cbd",
+    "Game/Objects/Dropships/_common/Turrets/Models/Weapon_Assault_LRM20_SKM.bin": "31268280584df841f1c85a964dc4cb688805863e7d676efefec15eefdf59a81a",
+    "Game/Objects/Dropships/_common/Turrets/Models/Weapon_Assault_LRM20_SKM.gltf": "0b959cad975594bac4f84e061787efd33406f39649ae2975486244a7e1649350",
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.bin": "5b130414900bceb611f5ba7d12f1bd648e181beb67b9ecd132d2b423776c18dc",
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.gltf": "165b88945ad5b7c1f8bc9688f1e707f68bc867523b1648616b0604c0e2cc559b",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_CLR.png": "da8ccc8f270d379ff03583a4e73338d20ffc707d5f8f69d54cc4dbabf11e7fa8",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_NRM.png": "e5f0ea04d00910a5c95b7071ffaa80bf4eac67e2479ffb33762638006280adfe",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_RGB_2.png": "a0482c1191a5a50d2d1ee9e212f893032bd527b8b62ea8a6570899da0cfb4878",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Tangent_NRM.png": "b1e59b056858a46e2e75584950bfaba20b3c83471fe6a2e1f3651259fdce7a21",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Wear_MSK.png": "e1b24773fb1ff35fcf0b5bfac1fc3eeb24fbc58a861cb1ad5449262d5ca19556",
+    "Game/Objects/Weapons/AC10/Model/Weapon_Light_AC10_SKM.bin": "4a9e8805aaabe60b608d12285b792cbcd6959eac84a3cf1340c1d971e8d8327d",
+    "Game/Objects/Weapons/AC10/Model/Weapon_Light_AC10_SKM.gltf": "ddaebd50c21b7ba8feb18683c47e5a49bd23a0f04a8b3692db42350bde804593",
+    "Game/Objects/Weapons/_common/Model/Weapon_Blank_Missile6_SKM.bin": "bc009892cabb803bd8588bc7696d228803741eb4eea71f09134ec0ecd9d5b583",
+    "Game/Objects/Weapons/_common/Model/Weapon_Blank_Missile6_SKM.gltf": "be8a408ac7b6b068458bf075ca5081562d3db1bf84fbc1433c7341b28808f796",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

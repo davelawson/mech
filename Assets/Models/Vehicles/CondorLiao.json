@@ -1,0 +1,144 @@
+{
+  "id": "CondorLiao",
+  "name": "Condor (Liao)",
+  "blueprint": "/Game/Objects/Tanks/Condor/Condor_Liao",
+  "kind": "hover",
+  "hull": "Jedgar_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 4.48,
+    "height": 2.94,
+    "length": 6.67
+  },
+  "runtime_triangles": 14839,
+  "parts": {
+    "Hull_Blower_Front_Left": 224,
+    "Hull_Blower_Front_Right": 188,
+    "Hull_Body": 9152,
+    "Hull_Flap_Yaw_Left": 60,
+    "Hull_Flap_Yaw_Right": 60,
+    "Hull_Root": 36,
+    "Turret_PointDefensePiece": 2667,
+    "Turret_PointDefense_MainGun_Weapon_MediumLaser1": 352,
+    "Turret_PointDefense_MainGun_Weapon_MediumLaser": 352,
+    "Turret_PointDefense_Secondary_Weapon_MediumLaser1": 352,
+    "Turret_PointDefense_Secondary_Weapon_MediumLaser": 352,
+    "Hull_MG_PointDefensePiece": 604,
+    "Hull_MG_Weapon_MachineGun": 440
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_CondorTurret_MLx4",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PointDefense_MainGun": {
+      "blueprint": "PointDefense_Condor_Secondary_ML_x2",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    },
+    "Turret_PointDefense_Secondary": {
+      "blueprint": "PointDefense_Condor_Secondary_ML_x2",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    },
+    "Hull_MG": {
+      "blueprint": "PointDefense_CondorMachineGun",
+      "yaw": [
+        -45.0,
+        45.0
+      ],
+      "pitch": [
+        0,
+        10.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun_Weapon_MediumLaser1",
+      "mesh": "Jedgar_MediumLaser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun_Weapon_MediumLaser1_Fire00"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun_Weapon_MediumLaser",
+      "mesh": "Jedgar_MediumLaser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun_Weapon_MediumLaser_Fire00"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_Secondary_Weapon_MediumLaser1",
+      "mesh": "Jedgar_MediumLaser_SKM",
+      "markers": [
+        "Turret_PointDefense_Secondary_Weapon_MediumLaser1_Fire00"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_Secondary_Weapon_MediumLaser",
+      "mesh": "Jedgar_MediumLaser_SKM",
+      "markers": [
+        "Turret_PointDefense_Secondary_Weapon_MediumLaser_Fire00"
+      ]
+    },
+    {
+      "weapon": "MachineGun",
+      "node": "Hull_MG_Weapon_MachineGun",
+      "mesh": "Weapon_Light_IS_MG_SKM",
+      "markers": [
+        "Hull_MG_Weapon_MachineGun_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/Tanks/Jedgar/Jedgar_SKM.bin": "0c347e72248c7e2aa22f84b6a21a59516ab12800268b2a041423c1fac0d7b3f8",
+    "Game/Objects/Tanks/Jedgar/Jedgar_SKM.gltf": "2088519a9079057ba673a0b9abef3265dd473ffc20d6131cdc5d717d3550d9a1",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_CLR.png": "81603269a4c811bdca1d8ba056fc4623ae0751e864cd1e3ca9f2db0183638614",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_NRM.png": "47acefcbac614af290cdb98793ba7ed90e24daa24e7a5b7929e361ba3feaab00",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_RGB.png": "7be2dd5770c59cdb749ee0be3fcd6db8553e389a82384f4f5c2fba17c2308aee",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_Turret_Tangent_NRM.png": "7f6d666483f2b5f622c9aa891f7de4c53ec26699bbabc1cfe207031d7ffa9991",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_Turret_Wear_MSK.png": "2655073e1901e213aec8e688e38789b10ba022b612c9a8f1eea2b1cae59f6877",
+    "Game/Objects/Tanks/Jedgar/PointDefenses/Jedgar_MediumLaser_SKM.bin": "163a735c5a828184eae63fb1cf913d77435a5389b81dbb6bfdd498439b3a0595",
+    "Game/Objects/Tanks/Jedgar/PointDefenses/Jedgar_MediumLaser_SKM.gltf": "ad48c06e9e87922b4985a1fbce4ee14f736c7c6d84959e79ee69dcb0671a9da7",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_CLR.png": "da8ccc8f270d379ff03583a4e73338d20ffc707d5f8f69d54cc4dbabf11e7fa8",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_NRM.png": "e5f0ea04d00910a5c95b7071ffaa80bf4eac67e2479ffb33762638006280adfe",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_RGB_2.png": "a0482c1191a5a50d2d1ee9e212f893032bd527b8b62ea8a6570899da0cfb4878",
+    "Game/Objects/Tanks/Manticore/PointDefenses/PointDefense_ManticoreTurret_Twist_STM.bin": "bd7bca12a582c6d2e97af62d379f210cf30fc66f18e96b88574189dee04e9959",
+    "Game/Objects/Tanks/Manticore/PointDefenses/PointDefense_ManticoreTurret_Twist_STM.gltf": "4d66a6546405c2bc0a0b2246ba8abdf130274b903adf5a2cc8d2a53040bead03",
+    "Game/Objects/Tanks/Riverjack/Materials/Riverjack_CLR.png": "fa680291332399555c1ccfeb5c8b74508e74aef690ad937e059f73390173f50a",
+    "Game/Objects/Tanks/Riverjack/Materials/Riverjack_NRM.png": "1333d97e697f4328136e0fc0aaa4ee5290b40b5e4e6b2bc0822e1e227644e895",
+    "Game/Objects/Tanks/Riverjack/Materials/Riverjack_RGB.png": "3a27bdc0bcb0b0fcafdf53824ff879c0d0344986ddabd304832dc21e219a66ac",
+    "Game/Objects/Tanks/Riverjack/Riverjack_Turret_STM.bin": "9e3e8e574f6b472831e799861f94b3a1d1a8ceeb81ad700f2f4c4af7bf76b818",
+    "Game/Objects/Tanks/Riverjack/Riverjack_Turret_STM.gltf": "f8fd317c5301792e32a06b32853699fc6cf9885d664b202bf2133a12f5fd8e6c",
+    "Game/Objects/Weapons/MachineGun/Model/Weapon_Light_IS_MG_SKM.bin": "19eed17ea7b7e4784c67167e2a98bf4ec06175e255765122884041b9945f3172",
+    "Game/Objects/Weapons/MachineGun/Model/Weapon_Light_IS_MG_SKM.gltf": "7c067d56c5ef1e7ef000d325658afebe47e5034103263c97f08bc47eb71f63f0",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

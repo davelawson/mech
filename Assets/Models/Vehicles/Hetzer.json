@@ -1,0 +1,58 @@
+{
+  "id": "Hetzer",
+  "name": "Hetzer",
+  "blueprint": "/Game/DLC9/Objects/Tanks/Hetzer/Hetzer",
+  "kind": "wheeled",
+  "hull": "Hetzer_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 2.99,
+    "height": 2.91,
+    "length": 4.87
+  },
+  "runtime_triangles": 41985,
+  "parts": {
+    "Hull_Body": 20735,
+    "Hull_Wheel_Left_Front": 5060,
+    "Hull_Wheel_Left_Rear": 5060,
+    "Hull_Wheel_Right_Front": 5060,
+    "Hull_Wheel_Right_Rear": 5060,
+    "Turret_Weapon_AC20_Demolisher": 1010
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_Hetzer_MainGun_AC20",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        -10.0,
+        25.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "Autocannon20",
+      "node": "Turret_Weapon_AC20_Demolisher",
+      "mesh": "Weapon_Heavy_AC20_SKM",
+      "markers": [
+        "Turret_Weapon_AC20_Demolisher_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/DLC9/Objects/Tanks/Hetzer/Hetzer_SKM.bin": "d3a4ec25bdc0e34e64a68ee90f4d9b3841b431316d76f792a88d3d49cf1a1313",
+    "Game/DLC9/Objects/Tanks/Hetzer/Hetzer_SKM.gltf": "ff6c9cb7f85e1400bf1bb4cbde301f7a30a754252de621ae519058bf0edeb147",
+    "Game/DLC9/Objects/Tanks/Textures/T_Hetzer_CLR.png": "ef9accbe509bde09e7b4b3e681c4df52d71cf92270d96e50da6403cf45472da8",
+    "Game/DLC9/Objects/Tanks/Textures/T_Hetzer_MSK.png": "59015a8cfb2e72fcfff021ded6073bf17f5daf86dd438091491e5f56598f021c",
+    "Game/DLC9/Objects/Tanks/Textures/T_Hetzer_NRM.png": "bcab82d5ab90c8bf26ee0a33c198086a026ba74a014d85f4802c6ab23e07327f",
+    "Game/Objects/Weapons/AC20/Model/Weapon_Heavy_AC20_SKM.bin": "600ef1d8c9b8f55938928fdad1bf0f6a0690bef4d334a60afd4af1a1e135a19b",
+    "Game/Objects/Weapons/AC20/Model/Weapon_Heavy_AC20_SKM.gltf": "0dcfbda35f0be34f88ab477ca334429705bd9d8c20910dcc3e9a3be5a36b9dd1",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

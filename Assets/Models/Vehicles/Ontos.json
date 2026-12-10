@@ -1,0 +1,246 @@
+{
+  "id": "Ontos",
+  "name": "Ontos",
+  "blueprint": "/Game/DLC9/Objects/Tanks/Ontos/Ontos",
+  "kind": "tracked",
+  "hull": "Manticore_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 4.98,
+    "height": 5.97,
+    "length": 8.44
+  },
+  "runtime_triangles": 31302,
+  "parts": {
+    "Hull_Body": 10770,
+    "Hull_Tread_Left": 2656,
+    "Hull_Tread_Right": 2734,
+    "Turret_PointDefensePiece": 8518,
+    "Turret_PointDefense_MainGun_PointDefensePiece": 1785,
+    "Turret_PointDefense_MainGun_ML Pair 1_WeaponComponent_ML1": 230,
+    "Turret_PointDefense_MainGun_ML Pair 1_WeaponComponent_ML": 230,
+    "Turret_PointDefense_MainGun_ML Pair 2_WeaponComponent_ML1": 230,
+    "Turret_PointDefense_MainGun_ML Pair 2_WeaponComponent_ML": 230,
+    "Turret_PointDefense_LRM5x2_LRM": 1214,
+    "Turret_PointDefense_MainGun1_PointDefensePiece": 1785,
+    "Turret_PointDefense_MainGun1_ML Pair 1_WeaponComponent_ML1": 230,
+    "Turret_PointDefense_MainGun1_ML Pair 1_WeaponComponent_ML": 230,
+    "Turret_PointDefense_MainGun1_ML Pair 2_WeaponComponent_ML1": 230,
+    "Turret_PointDefense_MainGun1_ML Pair 2_WeaponComponent_ML": 230
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_OntosTurret",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PointDefense_MainGun": {
+      "blueprint": "PointDefense_Ontos_MainGun_4xML",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    },
+    "Turret_PointDefense_MainGun_ML Pair 1": {
+      "blueprint": "PointDefense_Ontos_2xML",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    },
+    "Turret_PointDefense_MainGun_ML Pair 2": {
+      "blueprint": "PointDefense_Ontos_2xML",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    },
+    "Turret_PointDefense_LRM5x2": {
+      "blueprint": "PointDefense_Ontos_2xLRM5",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PointDefense_MainGun1": {
+      "blueprint": "PointDefense_Ontos_MainGun_4xML",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    },
+    "Turret_PointDefense_MainGun1_ML Pair 1": {
+      "blueprint": "PointDefense_Ontos_2xML",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    },
+    "Turret_PointDefense_MainGun1_ML Pair 2": {
+      "blueprint": "PointDefense_Ontos_2xML",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun_ML Pair 1_WeaponComponent_ML1",
+      "mesh": "Weapon_Heavy_Laser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun_ML Pair 1_WeaponComponent_ML1_Fire00"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun_ML Pair 1_WeaponComponent_ML",
+      "mesh": "Weapon_Heavy_Laser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun_ML Pair 1_WeaponComponent_ML_Fire00"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun_ML Pair 2_WeaponComponent_ML1",
+      "mesh": "Weapon_Heavy_Laser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun_ML Pair 2_WeaponComponent_ML1_Fire00"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun_ML Pair 2_WeaponComponent_ML",
+      "mesh": "Weapon_Heavy_Laser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun_ML Pair 2_WeaponComponent_ML_Fire00"
+      ]
+    },
+    {
+      "weapon": "LRM5",
+      "node": "Turret_PointDefense_LRM5x2_LRM1",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "Turret_PointDefense_LRM5x2_LRM1_Fire00",
+        "Turret_PointDefense_LRM5x2_LRM1_Fire01",
+        "Turret_PointDefense_LRM5x2_LRM1_Fire02",
+        "Turret_PointDefense_LRM5x2_LRM1_Fire03",
+        "Turret_PointDefense_LRM5x2_LRM1_Fire04",
+        "Turret_PointDefense_LRM5x2_LRM1_Fire05"
+      ]
+    },
+    {
+      "weapon": "LRM5",
+      "node": "Turret_PointDefense_LRM5x2_LRM",
+      "mesh": "Weapon_Box_FarFire_LRM10_SKM",
+      "markers": [
+        "Turret_PointDefense_LRM5x2_LRM_Fire00",
+        "Turret_PointDefense_LRM5x2_LRM_Fire01",
+        "Turret_PointDefense_LRM5x2_LRM_Fire02",
+        "Turret_PointDefense_LRM5x2_LRM_Fire03",
+        "Turret_PointDefense_LRM5x2_LRM_Fire04",
+        "Turret_PointDefense_LRM5x2_LRM_Fire05",
+        "Turret_PointDefense_LRM5x2_LRM_Fire06",
+        "Turret_PointDefense_LRM5x2_LRM_Fire07",
+        "Turret_PointDefense_LRM5x2_LRM_Fire08",
+        "Turret_PointDefense_LRM5x2_LRM_Fire09"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun1_ML Pair 1_WeaponComponent_ML1",
+      "mesh": "Weapon_Heavy_Laser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun1_ML Pair 1_WeaponComponent_ML1_Fire00"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun1_ML Pair 1_WeaponComponent_ML",
+      "mesh": "Weapon_Heavy_Laser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun1_ML Pair 1_WeaponComponent_ML_Fire00"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun1_ML Pair 2_WeaponComponent_ML1",
+      "mesh": "Weapon_Heavy_Laser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun1_ML Pair 2_WeaponComponent_ML1_Fire00"
+      ]
+    },
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun1_ML Pair 2_WeaponComponent_ML",
+      "mesh": "Weapon_Heavy_Laser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun1_ML Pair 2_WeaponComponent_ML_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/DLC9/Objects/Tanks/Ontos/Ontos_Arm_STM.bin": "5567c7863956f75d046027e5b4b70a288fa9388e40b6b0e99402470c9017e408",
+    "Game/DLC9/Objects/Tanks/Ontos/Ontos_Arm_STM.gltf": "c681b5ae76867e3fae0fb5c1aa41fa4e0a4f09eed172cd5ffb5bce2e3ab58bf4",
+    "Game/DLC9/Objects/Tanks/Ontos/Ontos_Turret_STM.bin": "6fbec5c38f2970af822dafd84d5737a434e4a02a6e874ab47b1353a96ae6be4a",
+    "Game/DLC9/Objects/Tanks/Ontos/Ontos_Turret_STM.gltf": "3f7127b02358f1f015d34365b652cfff545cabb086b728d4c25e6511ce3fd87f",
+    "Game/DLC9/Objects/Tanks/Textures/T_Behemoth_Turret_CLR.png": "e29d35cefccd5116e79789d8c8e828a056e841f4e75afd598cc053205671fb30",
+    "Game/DLC9/Objects/Tanks/Textures/T_Behemoth_Turret_MSK.png": "472e86ed242e4e8fa122ec9a25ad561425e3c0d85040e82d9712bc8746ecdafb",
+    "Game/DLC9/Objects/Tanks/Textures/T_Behemoth_Turret_NRM.png": "95e3bfb3c91357e8f798bf905b020d36fc21a93f754b7dc893fdb71e3c0a0cbd",
+    "Game/DLC9/Objects/Tanks/Textures/T_Ontos_Arm_CLR.png": "b8a2d407e9831d02bba3c1ab9b36d4c858a845541df8c1b6a1a66ac6333cd8d0",
+    "Game/DLC9/Objects/Tanks/Textures/T_Ontos_Arm_MSK.png": "b8e0701b5f83ab3160d74b201ad2327c153808965e745da5719272de93ec3bfc",
+    "Game/DLC9/Objects/Tanks/Textures/T_Ontos_Arm_NRM.png": "c0cabc2d1a8791096e914effd2545f92457aa9fcc722cbd6d563125e5758cb8c",
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.bin": "5b130414900bceb611f5ba7d12f1bd648e181beb67b9ecd132d2b423776c18dc",
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.gltf": "165b88945ad5b7c1f8bc9688f1e707f68bc867523b1648616b0604c0e2cc559b",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_CLR.png": "da8ccc8f270d379ff03583a4e73338d20ffc707d5f8f69d54cc4dbabf11e7fa8",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_NRM.png": "e5f0ea04d00910a5c95b7071ffaa80bf4eac67e2479ffb33762638006280adfe",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_RGB_2.png": "a0482c1191a5a50d2d1ee9e212f893032bd527b8b62ea8a6570899da0cfb4878",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Tangent_NRM.png": "b1e59b056858a46e2e75584950bfaba20b3c83471fe6a2e1f3651259fdce7a21",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Wear_MSK.png": "e1b24773fb1ff35fcf0b5bfac1fc3eeb24fbc58a861cb1ad5449262d5ca19556",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.bin": "3f50ababd06dd2c45176ab832c4b0bdbeb542801ad967d2dd8b39350895c5608",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.gltf": "8eba8f8e7d9f5935d4bf6627634691c88fafdc1c7cf6ab5e73a2cc6c73330d89",
+    "Game/Objects/Weapons/_common/Model/Weapon_Blank_Missile6_SKM.bin": "bc009892cabb803bd8588bc7696d228803741eb4eea71f09134ec0ecd9d5b583",
+    "Game/Objects/Weapons/_common/Model/Weapon_Blank_Missile6_SKM.gltf": "be8a408ac7b6b068458bf075ca5081562d3db1bf84fbc1433c7341b28808f796",
+    "Game/Objects/Weapons/_common/Model/Weapon_Heavy_Laser_SKM.bin": "08edf254521dcdaf5ef78eb16696c4c2dedbbc2de41ae8020a165f3118eb7191",
+    "Game/Objects/Weapons/_common/Model/Weapon_Heavy_Laser_SKM.gltf": "e3d8bdfe7b575dcf4e49a2cd9ebd3650d601f44fb1137cf017edf04887061f44",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

@@ -1,0 +1,118 @@
+{
+  "id": "ScorpionLRM",
+  "name": "Scorpion LRM",
+  "blueprint": "/Game/Objects/Tanks/Scorpion/Scorpion_LRM10+5",
+  "kind": "tracked",
+  "hull": "Manticore_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 3.49,
+    "height": 2.88,
+    "length": 5.91
+  },
+  "runtime_triangles": 21155,
+  "parts": {
+    "Hull_Body": 10770,
+    "Hull_Tread_Left": 2656,
+    "Hull_Tread_Right": 2734,
+    "Turret_PointDefensePiece": 2667,
+    "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B": 1214,
+    "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_A": 674,
+    "Turret_PointDefense_MachineGun_WeaponComponent": 440
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_ScorpionTurret_LRM10+5",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PontDefense_MainGun": {
+      "blueprint": "PointDefense_Scorpion_MainGun_LRM10+5",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        60.0
+      ]
+    },
+    "Turret_PointDefense_MachineGun": {
+      "blueprint": "PointDefense_Scorpion_MachineGun",
+      "yaw": [
+        -10.0,
+        10.0
+      ],
+      "pitch": [
+        0,
+        20.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "LRM10_Stream",
+      "node": "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B",
+      "mesh": "Weapon_Box_FarFire_LRM10_SKM",
+      "markers": [
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire00",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire01",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire02",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire03",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire04",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire05",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire06",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire07",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire08",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_B_Fire09"
+      ]
+    },
+    {
+      "weapon": "LRM5",
+      "node": "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_A",
+      "mesh": "Weapon_LRM5_SKM",
+      "markers": [
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_A_Fire00",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_A_Fire01",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_A_Fire02",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_A_Fire03",
+        "Turret_PontDefense_MainGun_Weapon_ML_Scorpion_A_Fire04"
+      ]
+    },
+    {
+      "weapon": "MachineGun",
+      "node": "Turret_PointDefense_MachineGun_WeaponComponent",
+      "mesh": "Weapon_Assaut_IS_MG_SKM",
+      "markers": [
+        "Turret_PointDefense_MachineGun_WeaponComponent_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.bin": "5b130414900bceb611f5ba7d12f1bd648e181beb67b9ecd132d2b423776c18dc",
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.gltf": "165b88945ad5b7c1f8bc9688f1e707f68bc867523b1648616b0604c0e2cc559b",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_CLR.png": "da8ccc8f270d379ff03583a4e73338d20ffc707d5f8f69d54cc4dbabf11e7fa8",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_NRM.png": "e5f0ea04d00910a5c95b7071ffaa80bf4eac67e2479ffb33762638006280adfe",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_RGB_2.png": "a0482c1191a5a50d2d1ee9e212f893032bd527b8b62ea8a6570899da0cfb4878",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Tangent_NRM.png": "b1e59b056858a46e2e75584950bfaba20b3c83471fe6a2e1f3651259fdce7a21",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Wear_MSK.png": "e1b24773fb1ff35fcf0b5bfac1fc3eeb24fbc58a861cb1ad5449262d5ca19556",
+    "Game/Objects/Tanks/Manticore/PointDefenses/PointDefense_ManticoreTurret_Twist_STM.bin": "bd7bca12a582c6d2e97af62d379f210cf30fc66f18e96b88574189dee04e9959",
+    "Game/Objects/Tanks/Manticore/PointDefenses/PointDefense_ManticoreTurret_Twist_STM.gltf": "4d66a6546405c2bc0a0b2246ba8abdf130274b903adf5a2cc8d2a53040bead03",
+    "Game/Objects/Weapons/MachineGun/Model/Weapon_Assaut_IS_MG_SKM.bin": "4be259822bcab0dc79460455515a7ef42639f8cd96715f1cb08994705fb3507c",
+    "Game/Objects/Weapons/MachineGun/Model/Weapon_Assaut_IS_MG_SKM.gltf": "2cac4e14144cf98ec83ce4ac2c78c276bc9ed02200cce7b219b6ff23bfb15feb",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.bin": "3f50ababd06dd2c45176ab832c4b0bdbeb542801ad967d2dd8b39350895c5608",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.gltf": "8eba8f8e7d9f5935d4bf6627634691c88fafdc1c7cf6ab5e73a2cc6c73330d89",
+    "Game/Objects/Weapons/Missile5/Model/Weapon_LRM5_SKM.bin": "374a109074360eeedac54fe959a5d6a941fe9ace146d98ffcca163631f1b5564",
+    "Game/Objects/Weapons/Missile5/Model/Weapon_LRM5_SKM.gltf": "ef5b1386d15094bdde38d35026139fc4fab2d89ae47ee86d642cd7efb5e32cf4",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

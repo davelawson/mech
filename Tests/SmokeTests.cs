@@ -55,6 +55,7 @@ public partial class SmokeTests : Node
         new("mech-visuals", Setup.None, async () =>
         {
             TestMechTextures(); await TestMechVisuals(); await TestChassisVisuals(); await TestAdditionalChassis(); await TestFinalChassis(); await TestAdditionalBatch(); await TestWeaponMounts(); await TestJumpVisuals(); await TestStandUpVisuals(); await TestRunningGaits();
+            TestVehicleModels();
         }),
         new("layout", Setup.Drafted, TestResizing),
         new("update", Setup.Menu, async () =>

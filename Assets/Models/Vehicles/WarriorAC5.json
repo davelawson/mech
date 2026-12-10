@@ -1,0 +1,90 @@
+{
+  "id": "WarriorAC5",
+  "name": "Warrior AC/5",
+  "blueprint": "/Game/Objects/VTOL/Warrior/VTOL_Warrior_AC5",
+  "kind": "vtol",
+  "hull": "Warrior_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 8.12,
+    "height": 2.62,
+    "length": 9.77
+  },
+  "runtime_triangles": 18037,
+  "parts": {
+    "Hull_Flap_1": 32,
+    "Hull_Flap_10": 32,
+    "Hull_Flap_2": 32,
+    "Hull_Flap_3": 32,
+    "Hull_Flap_4": 32,
+    "Hull_Flap_5": 32,
+    "Hull_Flap_6": 32,
+    "Hull_Flap_7": 32,
+    "Hull_Flap_8": 32,
+    "Hull_Flap_9": 32,
+    "Hull_Left_Landing_Gear": 374,
+    "Hull_Left_Landing_Gear_Door": 48,
+    "Hull_Propeller": 196,
+    "Hull_Rear_Landing_Gear": 605,
+    "Hull_Rear_Landing_Gear_Door_Front": 18,
+    "Hull_Rear_Landing_Gear_Door_Rear": 12,
+    "Hull_Right_Landing_Gear": 375,
+    "Hull_Right_Landing_Gear_Door": 48,
+    "Hull_Root": 7639,
+    "Hull_RotorA": 2763,
+    "Hull_RotorB": 2373,
+    "AutoCannon2_PointDefensePiece": 816,
+    "AutoCannon2_PointDefense_PointDefensePiece": 1230,
+    "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon": 1220
+  },
+  "pivots": {
+    "AutoCannon2": {
+      "blueprint": "PointDefense_VTOL_Warrior_BottomFront_AC5",
+      "yaw": [
+        -90.0,
+        90.0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "AutoCannon2_PointDefense": {
+      "blueprint": "PointDefense_VTOL_Warrior_BottomFront_Pitch_AC5",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        -45.0,
+        5.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "Autocannon5_Burst",
+      "node": "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon",
+      "mesh": "Weapon_Heavy_AC5_SKM",
+      "markers": [
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/VTOL/Warrior/Model/Materials/Textures/Warrior_Tangent_NRM.png": "39150620b53a9f8ec4ccb8f38d65e2e07ee65a3856c7a4eb61b7b8e81dc942dd",
+    "Game/Objects/VTOL/Warrior/Model/Materials/Textures/Warrior_Wear_MSK.png": "b6d591fed663c43a755137142871eaa3d559d411749346baf5cdbf849b187458",
+    "Game/Objects/VTOL/Warrior/Model/Warrior_SKM.bin": "a2cb5e7d25bc4700172a834d009edd1f3961e9a9ab2bc133653fb9db84917ae3",
+    "Game/Objects/VTOL/Warrior/Model/Warrior_SKM.gltf": "ba21cbf1fb3994ee557270dc1890b3588c8948d1d4866c83d4ebfe23dab98966",
+    "Game/Objects/VTOL/Warrior/PointDefenses/Model/PointDefense_VTOL_Warrior_BottomFront_Pitch_STM.bin": "b44351c92ac6fa223e6bd6a497224721a6755155f285bd3741c21b10e574930a",
+    "Game/Objects/VTOL/Warrior/PointDefenses/Model/PointDefense_VTOL_Warrior_BottomFront_Pitch_STM.gltf": "84bef865844bfc413167383cd622dac877ef73b454cd896eefddd0219b219100",
+    "Game/Objects/VTOL/Warrior/PointDefenses/Model/PointDefense_VTOL_Warrior_BottomFront_Twist_STM.bin": "2393f66c026ea46cfa7270ab3428b24b06cec4910f9c14dfd3323b208909601f",
+    "Game/Objects/VTOL/Warrior/PointDefenses/Model/PointDefense_VTOL_Warrior_BottomFront_Twist_STM.gltf": "71b740e5eb6b70aedd0eb24a96c2a379447b072d19bee0d0191441f39ded59c6",
+    "Game/Objects/Weapons/AC5/Model/Weapon_Heavy_AC5_SKM.bin": "bdd03f5c7c1efc18abe05845668d9bbb4a5c52f698bd6226213258e7739f06cd",
+    "Game/Objects/Weapons/AC5/Model/Weapon_Heavy_AC5_SKM.gltf": "eda8e25e90880a6d26bb6f977d59168da9b0c9dc71c8399f699b68d71bb66429",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

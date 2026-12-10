@@ -1,0 +1,156 @@
+{
+  "id": "BulldogAC2",
+  "name": "Bulldog AC/2",
+  "blueprint": "/Game/DLC9/Objects/Tanks/Bulldog/Bulldog_AC2",
+  "kind": "tracked",
+  "hull": "Manticore_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 4.23,
+    "height": 3.85,
+    "length": 8.03
+  },
+  "runtime_triangles": 25296,
+  "parts": {
+    "Hull_Body": 10770,
+    "Hull_Tread_Left": 2656,
+    "Hull_Tread_Right": 2734,
+    "Turret_PointDefensePiece": 6256,
+    "Turret_PontDefense_MainGun_Right_Weapon_AC2_Right": 1220,
+    "Turret_PontDefense_MainGun_Right_Weapon_AC2_Left": 1220,
+    "PointDefense_MachineGun_WeaponComponent": 440
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_BulldogAC2Turret",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PontDefense_MainGun_Right": {
+      "blueprint": "PointDefense_Bulldog_MainGun_AC2x2",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        -15.0,
+        30.0
+      ]
+    },
+    "Turret_PontDefense_SRM4_Right": {
+      "blueprint": "PointDefense_Bulldog_SRM4",
+      "yaw": [
+        -5.0,
+        5.0
+      ],
+      "pitch": [
+        -5.0,
+        5.0
+      ]
+    },
+    "Turret_PontDefense_SRM4_Left": {
+      "blueprint": "PointDefense_Bulldog_SRM4",
+      "yaw": [
+        -5.0,
+        5.0
+      ],
+      "pitch": [
+        -5.0,
+        5.0
+      ]
+    },
+    "PointDefense_MachineGun": {
+      "blueprint": "PointDefense_Scorpion_MachineGun",
+      "yaw": [
+        -10.0,
+        10.0
+      ],
+      "pitch": [
+        0,
+        20.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "Autocannon2_Burst",
+      "node": "Turret_PontDefense_MainGun_Right_Weapon_AC2_Right",
+      "mesh": "Weapon_Medium_AC2_SKM",
+      "markers": [
+        "Turret_PontDefense_MainGun_Right_Weapon_AC2_Right_Fire00"
+      ]
+    },
+    {
+      "weapon": "Autocannon2_Burst",
+      "node": "Turret_PontDefense_MainGun_Right_Weapon_AC2_Left",
+      "mesh": "Weapon_Medium_AC2_SKM",
+      "markers": [
+        "Turret_PontDefense_MainGun_Right_Weapon_AC2_Left_Fire00"
+      ]
+    },
+    {
+      "weapon": "SRM4",
+      "node": "Turret_PontDefense_SRM4_Right_WeaponComponent",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "Turret_PontDefense_SRM4_Right_WeaponComponent_Fire00",
+        "Turret_PontDefense_SRM4_Right_WeaponComponent_Fire01",
+        "Turret_PontDefense_SRM4_Right_WeaponComponent_Fire02",
+        "Turret_PontDefense_SRM4_Right_WeaponComponent_Fire03",
+        "Turret_PontDefense_SRM4_Right_WeaponComponent_Fire04",
+        "Turret_PontDefense_SRM4_Right_WeaponComponent_Fire05"
+      ]
+    },
+    {
+      "weapon": "SRM4",
+      "node": "Turret_PontDefense_SRM4_Left_WeaponComponent",
+      "mesh": "Weapon_Blank_Missile6_SKM",
+      "markers": [
+        "Turret_PontDefense_SRM4_Left_WeaponComponent_Fire00",
+        "Turret_PontDefense_SRM4_Left_WeaponComponent_Fire01",
+        "Turret_PontDefense_SRM4_Left_WeaponComponent_Fire02",
+        "Turret_PontDefense_SRM4_Left_WeaponComponent_Fire03",
+        "Turret_PontDefense_SRM4_Left_WeaponComponent_Fire04",
+        "Turret_PontDefense_SRM4_Left_WeaponComponent_Fire05"
+      ]
+    },
+    {
+      "weapon": "MachineGun",
+      "node": "PointDefense_MachineGun_WeaponComponent",
+      "mesh": "Weapon_Assaut_IS_MG_SKM",
+      "markers": [
+        "PointDefense_MachineGun_WeaponComponent_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/DLC9/Objects/Tanks/Bulldog/Bulldog_Turret_STM.bin": "e522ce5874883a1b4a59591a9f8f5247bd808e7f34b5078b5cada24c41f73811",
+    "Game/DLC9/Objects/Tanks/Bulldog/Bulldog_Turret_STM.gltf": "7b9b210ae214f1ea3388777d2ab2cbc4e7e4e563b7765694c486909939c16dc7",
+    "Game/DLC9/Objects/Tanks/Textures/T_Bulldog_Turret_CLR.png": "4cb2f0a1b446134d3caa49149caec0676cd51bf937b4eec9afcc595f4797c7c0",
+    "Game/DLC9/Objects/Tanks/Textures/T_Bulldog_Turret_MSK.png": "34caaace1cba627659ab365bf3d746113e22c18ebad26910e1a05983d40d500f",
+    "Game/DLC9/Objects/Tanks/Textures/T_Bulldog_Turret_NRM.png": "5a840f39b42c4c7ff6dcdd0de06f1daf6da411cfe0dd9a5097d1d57e7fc4b444",
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.bin": "5b130414900bceb611f5ba7d12f1bd648e181beb67b9ecd132d2b423776c18dc",
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.gltf": "165b88945ad5b7c1f8bc9688f1e707f68bc867523b1648616b0604c0e2cc559b",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_CLR.png": "da8ccc8f270d379ff03583a4e73338d20ffc707d5f8f69d54cc4dbabf11e7fa8",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_NRM.png": "e5f0ea04d00910a5c95b7071ffaa80bf4eac67e2479ffb33762638006280adfe",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_RGB_2.png": "a0482c1191a5a50d2d1ee9e212f893032bd527b8b62ea8a6570899da0cfb4878",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Tangent_NRM.png": "b1e59b056858a46e2e75584950bfaba20b3c83471fe6a2e1f3651259fdce7a21",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Wear_MSK.png": "e1b24773fb1ff35fcf0b5bfac1fc3eeb24fbc58a861cb1ad5449262d5ca19556",
+    "Game/Objects/Weapons/AC2/Model/Weapon_Medium_AC2_SKM.bin": "6b30d30d88852074ecbe19555b7222fd3b9220fa3f8a3b947aa6e05597d03d41",
+    "Game/Objects/Weapons/AC2/Model/Weapon_Medium_AC2_SKM.gltf": "b7916eb4b9d950002679eb9a8424953f9dd2495769be2365a40c346ee373219d",
+    "Game/Objects/Weapons/MachineGun/Model/Weapon_Assaut_IS_MG_SKM.bin": "4be259822bcab0dc79460455515a7ef42639f8cd96715f1cb08994705fb3507c",
+    "Game/Objects/Weapons/MachineGun/Model/Weapon_Assaut_IS_MG_SKM.gltf": "2cac4e14144cf98ec83ce4ac2c78c276bc9ed02200cce7b219b6ff23bfb15feb",
+    "Game/Objects/Weapons/_common/Model/Weapon_Blank_Missile6_SKM.bin": "bc009892cabb803bd8588bc7696d228803741eb4eea71f09134ec0ecd9d5b583",
+    "Game/Objects/Weapons/_common/Model/Weapon_Blank_Missile6_SKM.gltf": "be8a408ac7b6b068458bf075ca5081562d3db1bf84fbc1433c7341b28808f796",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

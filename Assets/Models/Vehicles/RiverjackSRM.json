@@ -1,0 +1,64 @@
+{
+  "id": "RiverjackSRM",
+  "name": "Riverjack SRM",
+  "blueprint": "/Game/Objects/Tanks/Riverjack/Riverjack_SRM",
+  "kind": "wheeled",
+  "hull": "Riverjack_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 1.58,
+    "height": 1.68,
+    "length": 2.94
+  },
+  "runtime_triangles": 7318,
+  "parts": {
+    "Hull_Body": 4354,
+    "Hull_Tread_Left": 492,
+    "Hull_Tread_Right": 474,
+    "Hull_Wheel_Left_Front": 282,
+    "Hull_Wheel_Left_Rear": 282,
+    "Hull_Wheel_Right_Front": 282,
+    "Hull_Wheel_Right_Rear": 282,
+    "Turret_PointDefensePiece": 604,
+    "Turret_Weapon_MachineGun": 266
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_RiverjackTurret_SRM",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        10.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "SRM2_Stream",
+      "node": "Turret_Weapon_MachineGun",
+      "mesh": "Weapon_Box_Missile2_SKM",
+      "markers": [
+        "Turret_Weapon_MachineGun_Fire00",
+        "Turret_Weapon_MachineGun_Fire01"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/Tanks/Riverjack/Materials/Riverjack_CLR.png": "fa680291332399555c1ccfeb5c8b74508e74aef690ad937e059f73390173f50a",
+    "Game/Objects/Tanks/Riverjack/Materials/Riverjack_NRM.png": "1333d97e697f4328136e0fc0aaa4ee5290b40b5e4e6b2bc0822e1e227644e895",
+    "Game/Objects/Tanks/Riverjack/Materials/Riverjack_RGB.png": "3a27bdc0bcb0b0fcafdf53824ff879c0d0344986ddabd304832dc21e219a66ac",
+    "Game/Objects/Tanks/Riverjack/Riverjack_SKM.bin": "74568048a70807fa3c06331d51c0981af6fbabb3dd2921ea65c9b00943841776",
+    "Game/Objects/Tanks/Riverjack/Riverjack_SKM.gltf": "3a1983299babaeecaf3045773206cd21f544b03d71c3c72273cb25cb8bfd6dc5",
+    "Game/Objects/Tanks/Riverjack/Riverjack_Turret_STM.bin": "9e3e8e574f6b472831e799861f94b3a1d1a8ceeb81ad700f2f4c4af7bf76b818",
+    "Game/Objects/Tanks/Riverjack/Riverjack_Turret_STM.gltf": "f8fd317c5301792e32a06b32853699fc6cf9885d664b202bf2133a12f5fd8e6c",
+    "Game/Objects/Weapons/Missile2/Weapon_Box_Missile2_SKM.bin": "4570fd6a9ab24c42e5c9ed354f0cf85e399bf710e55f79e4d7d4fda603f91676",
+    "Game/Objects/Weapons/Missile2/Weapon_Box_Missile2_SKM.gltf": "0508013219c877f310cb0b8fce8f950f545c3a47c63915d3265c7a8c0d18bdff",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

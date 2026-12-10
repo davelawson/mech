@@ -1,0 +1,63 @@
+{
+  "id": "Riverjack",
+  "name": "Riverjack",
+  "blueprint": "/Game/Objects/Tanks/Riverjack/Riverjack",
+  "kind": "wheeled",
+  "hull": "Riverjack_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 1.59,
+    "height": 1.68,
+    "length": 2.94
+  },
+  "runtime_triangles": 7138,
+  "parts": {
+    "Hull_Body": 4354,
+    "Hull_Tread_Left": 492,
+    "Hull_Tread_Right": 474,
+    "Hull_Wheel_Left_Front": 282,
+    "Hull_Wheel_Left_Rear": 282,
+    "Hull_Wheel_Right_Front": 282,
+    "Hull_Wheel_Right_Rear": 282,
+    "Turret_PointDefensePiece": 604,
+    "Turret_Weapon_MachineGun": 86
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_RiverjackTurret",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        10.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "MachineGun",
+      "node": "Turret_Weapon_MachineGun",
+      "mesh": "Weapon_MachineGun_Riverjack_SKM",
+      "markers": [
+        "Turret_Weapon_MachineGun_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/Tanks/Riverjack/Materials/Riverjack_CLR.png": "fa680291332399555c1ccfeb5c8b74508e74aef690ad937e059f73390173f50a",
+    "Game/Objects/Tanks/Riverjack/Materials/Riverjack_NRM.png": "1333d97e697f4328136e0fc0aaa4ee5290b40b5e4e6b2bc0822e1e227644e895",
+    "Game/Objects/Tanks/Riverjack/Materials/Riverjack_RGB.png": "3a27bdc0bcb0b0fcafdf53824ff879c0d0344986ddabd304832dc21e219a66ac",
+    "Game/Objects/Tanks/Riverjack/Riverjack_SKM.bin": "74568048a70807fa3c06331d51c0981af6fbabb3dd2921ea65c9b00943841776",
+    "Game/Objects/Tanks/Riverjack/Riverjack_SKM.gltf": "3a1983299babaeecaf3045773206cd21f544b03d71c3c72273cb25cb8bfd6dc5",
+    "Game/Objects/Tanks/Riverjack/Riverjack_Turret_STM.bin": "9e3e8e574f6b472831e799861f94b3a1d1a8ceeb81ad700f2f4c4af7bf76b818",
+    "Game/Objects/Tanks/Riverjack/Riverjack_Turret_STM.gltf": "f8fd317c5301792e32a06b32853699fc6cf9885d664b202bf2133a12f5fd8e6c",
+    "Game/Objects/Tanks/Riverjack/Weapon_MachineGun_Riverjack_SKM.bin": "2d68398bbd8a0971bd738f9c4227bca1a57d14c64d78b4eb2ce8ce8f28273371",
+    "Game/Objects/Tanks/Riverjack/Weapon_MachineGun_Riverjack_SKM.gltf": "ad6a9e90e0166522bc3add83c3bb87c74721fc0e6580bf6d66b2d2347ad8bdbb",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

@@ -1,0 +1,115 @@
+{
+  "id": "IgorAC2",
+  "name": "Igor AC/2",
+  "blueprint": "/Game/Objects/VTOL/Igor/VTOL_Igor_AC2_2x2",
+  "kind": "vtol",
+  "hull": "Igor_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 14.0,
+    "height": 7.41,
+    "length": 19.99
+  },
+  "runtime_triangles": 45724,
+  "parts": {
+    "Hull_FrontHatch_Back": 120,
+    "Hull_FrontHatch_Front": 48,
+    "Hull_Front_Wheel": 592,
+    "Hull_Igor_Fuselage": 18015,
+    "Hull_Leg_Left_A": 806,
+    "Hull_Leg_Left_B": 416,
+    "Hull_Leg_Left_C": 348,
+    "Hull_Leg_Left_D": 408,
+    "Hull_Leg_Right_A": 806,
+    "Hull_Leg_Right_B": 416,
+    "Hull_Leg_Right_C": 334,
+    "Hull_Leg_Right_D": 408,
+    "Hull_Thruster_Left": 1530,
+    "Hull_Thruster_Right": 1530,
+    "Hull_Wheel_Left": 1440,
+    "Hull_Wheel_Right": 1440,
+    "PointDefense_PointDefensePiece": 2731,
+    "PointDefense_PointDefense_PointDefensePiece": 9456,
+    "PointDefense_PointDefense_Weapon_1x0_AC2": 1220,
+    "PointDefense_PointDefense_Weapon_2x0_AC2": 1220,
+    "PointDefense_PointDefense_Weapon_0x1_AC2": 1220,
+    "PointDefense_PointDefense_Weapon_0x2_AC2": 1220
+  },
+  "pivots": {
+    "PointDefense": {
+      "blueprint": "PointDefense_Small_Base_2x2_AC2",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "PointDefense_PointDefense": {
+      "blueprint": "PointDefense_Small_Pitch_2x2_AC2",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        -40.0,
+        75.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "Autocannon2_Lvl0",
+      "node": "PointDefense_PointDefense_Weapon_1x0_AC2",
+      "mesh": "Weapon_Assaut_AC2_SKM",
+      "markers": [
+        "PointDefense_PointDefense_Weapon_1x0_AC2_Fire00"
+      ]
+    },
+    {
+      "weapon": "Autocannon2_Lvl0",
+      "node": "PointDefense_PointDefense_Weapon_2x0_AC2",
+      "mesh": "Weapon_Assaut_AC2_SKM",
+      "markers": [
+        "PointDefense_PointDefense_Weapon_2x0_AC2_Fire00"
+      ]
+    },
+    {
+      "weapon": "Autocannon2_Lvl0",
+      "node": "PointDefense_PointDefense_Weapon_0x1_AC2",
+      "mesh": "Weapon_Assaut_AC2_SKM",
+      "markers": [
+        "PointDefense_PointDefense_Weapon_0x1_AC2_Fire00"
+      ]
+    },
+    {
+      "weapon": "Autocannon2_Lvl0",
+      "node": "PointDefense_PointDefense_Weapon_0x2_AC2",
+      "mesh": "Weapon_Assaut_AC2_SKM",
+      "markers": [
+        "PointDefense_PointDefense_Weapon_0x2_AC2_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/PointDefenses/Small_2x2/Model/Materials/PointDefense_Small_CLR.png": "a80aee44de1e0bfc32e0d385a489972e5488c9234be292272f9d761709da59b8",
+    "Game/Objects/PointDefenses/Small_2x2/Model/Materials/PointDefense_Small_NRM.png": "87d5782fbc6b9287d5c807ebab1d21feec7a1c46dcd887833eacbd13a9603661",
+    "Game/Objects/PointDefenses/Small_2x2/Model/PointDefense_Small_Ballistic_2X2_STM.bin": "e1dfdfb5b8540ef2c03cf06108e6126c5d58ada20d4f697ea9ec68f0d8fa5a1a",
+    "Game/Objects/PointDefenses/Small_2x2/Model/PointDefense_Small_Ballistic_2X2_STM.gltf": "18bcd4dfc5cb3657978362d0fe63a73f47fa176542c07e3daf9e2f66f332d2ab",
+    "Game/Objects/PointDefenses/Small_2x2/Model/PointDefense_Small_BaseRing_STM.bin": "ab0b6b91263106b61176d91a7b5144e7c8523a6b05a3ebe68e5b9fdec39e2921",
+    "Game/Objects/PointDefenses/Small_2x2/Model/PointDefense_Small_BaseRing_STM.gltf": "c10ea897de6003f8133866d4bae96bc70092344f276fe1930af2cb6665265873",
+    "Game/Objects/VTOL/Igor/Model/Igor_SKM.bin": "094d48f499a192d3f2f97e506e4be9402900872b5a5e86227a740347b991922d",
+    "Game/Objects/VTOL/Igor/Model/Igor_SKM.gltf": "dbc42303125807a9eaeaee1300192796379a830cc85db2833464f0263709f57f",
+    "Game/Objects/VTOL/Igor/Model/Materials/Textures/Igor_CLR.png": "f4f0b4615d098b38efa0999f82b8a02064207b35e707f1c6493e7804eb05500e",
+    "Game/Objects/VTOL/Igor/Model/Materials/Textures/Igor_NRM.png": "e7d6efdfc349b3e940854aa4d48cd358347381f8603e14f381766cd2cb5f0c8d",
+    "Game/Objects/VTOL/Igor/Model/Materials/Textures/Igor_RGB.png": "5f40c92efde86da56920b1944b3c1d3b77ef4ae03eba4ad2e54284fb08726245",
+    "Game/Objects/Weapons/AC2/Model/Weapon_Assaut_AC2_SKM.bin": "6aa671781a4955daa26a3b134ff211da613fe87b8aaeb03ba1593f0edfb8909f",
+    "Game/Objects/Weapons/AC2/Model/Weapon_Assaut_AC2_SKM.gltf": "e14e789120a59b3c2362a91f82ea4202b54cda11fdc5babea1b237335c093504",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

@@ -1,0 +1,146 @@
+{
+  "id": "WarriorLRM",
+  "name": "Warrior LRM",
+  "blueprint": "/Game/Objects/VTOL/Warrior/VTOL_Warrior_LRM",
+  "kind": "vtol",
+  "hull": "Warrior_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 8.12,
+    "height": 2.74,
+    "length": 9.77
+  },
+  "runtime_triangles": 18927,
+  "parts": {
+    "Hull_Flap_1": 32,
+    "Hull_Flap_10": 32,
+    "Hull_Flap_2": 32,
+    "Hull_Flap_3": 32,
+    "Hull_Flap_4": 32,
+    "Hull_Flap_5": 32,
+    "Hull_Flap_6": 32,
+    "Hull_Flap_7": 32,
+    "Hull_Flap_8": 32,
+    "Hull_Flap_9": 32,
+    "Hull_Left_Landing_Gear": 374,
+    "Hull_Left_Landing_Gear_Door": 48,
+    "Hull_Propeller": 196,
+    "Hull_Rear_Landing_Gear": 605,
+    "Hull_Rear_Landing_Gear_Door_Front": 18,
+    "Hull_Rear_Landing_Gear_Door_Rear": 12,
+    "Hull_Right_Landing_Gear": 375,
+    "Hull_Right_Landing_Gear_Door": 48,
+    "Hull_Root": 7639,
+    "Hull_RotorA": 2763,
+    "Hull_RotorB": 2373,
+    "AutoCannon2_PointDefensePiece": 816,
+    "AutoCannon2_PointDefense_PointDefensePiece": 1230,
+    "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon": 1214,
+    "PointDefense_VTOL_Warrior_Wing_Left_SRM2_0_WeaponComponent_VTOL_Warrior_Wing_Left_MH1_SRM2": 448,
+    "PointDefense_VTOL_Warrior_Wing_Right_SRM2_0_WeaponComponent_VTOL_Warrior_Wing_Right_MH1_SRM2": 448
+  },
+  "pivots": {
+    "AutoCannon2": {
+      "blueprint": "PointDefense_VTOL_Warrior_BottomFront_LRM10",
+      "yaw": [
+        -90.0,
+        90.0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "AutoCannon2_PointDefense": {
+      "blueprint": "PointDefense_VTOL_Warrior_BottomFront_Pitch_LRM10",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        -45.0,
+        5.0
+      ]
+    },
+    "PointDefense_VTOL_Warrior_Wing_Left_SRM2_0": {
+      "blueprint": "PointDefense_VTOL_Warrior_Wing_Left_SRM2",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "PointDefense_VTOL_Warrior_Wing_Right_SRM2_0": {
+      "blueprint": "PointDefense_VTOL_Warrior_Wing_Right_SRM2",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "LRM10_Stream",
+      "node": "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon",
+      "mesh": "Weapon_Box_FarFire_LRM10_SKM",
+      "markers": [
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire00",
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire01",
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire02",
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire03",
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire04",
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire05",
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire06",
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire07",
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire08",
+        "AutoCannon2_PointDefense_WeaponComponent_AC2_SarLon_Fire09"
+      ]
+    },
+    {
+      "weapon": "SRM2_VTOL",
+      "node": "PointDefense_VTOL_Warrior_Wing_Left_SRM2_0_WeaponComponent_VTOL_Warrior_Wing_Left_MH1_SRM2",
+      "mesh": "WingMounted_Missile2_SKM",
+      "markers": [
+        "PointDefense_VTOL_Warrior_Wing_Left_SRM2_0_WeaponComponent_VTOL_Warrior_Wing_Left_MH1_SRM2_Fire00",
+        "PointDefense_VTOL_Warrior_Wing_Left_SRM2_0_WeaponComponent_VTOL_Warrior_Wing_Left_MH1_SRM2_Fire01"
+      ]
+    },
+    {
+      "weapon": "SRM2_VTOL",
+      "node": "PointDefense_VTOL_Warrior_Wing_Right_SRM2_0_WeaponComponent_VTOL_Warrior_Wing_Right_MH1_SRM2",
+      "mesh": "WingMounted_Missile2_SKM",
+      "markers": [
+        "PointDefense_VTOL_Warrior_Wing_Right_SRM2_0_WeaponComponent_VTOL_Warrior_Wing_Right_MH1_SRM2_Fire00",
+        "PointDefense_VTOL_Warrior_Wing_Right_SRM2_0_WeaponComponent_VTOL_Warrior_Wing_Right_MH1_SRM2_Fire01"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/VTOL/Warrior/Model/Materials/Textures/Warrior_Tangent_NRM.png": "39150620b53a9f8ec4ccb8f38d65e2e07ee65a3856c7a4eb61b7b8e81dc942dd",
+    "Game/Objects/VTOL/Warrior/Model/Materials/Textures/Warrior_Wear_MSK.png": "b6d591fed663c43a755137142871eaa3d559d411749346baf5cdbf849b187458",
+    "Game/Objects/VTOL/Warrior/Model/Warrior_SKM.bin": "a2cb5e7d25bc4700172a834d009edd1f3961e9a9ab2bc133653fb9db84917ae3",
+    "Game/Objects/VTOL/Warrior/Model/Warrior_SKM.gltf": "ba21cbf1fb3994ee557270dc1890b3588c8948d1d4866c83d4ebfe23dab98966",
+    "Game/Objects/VTOL/Warrior/PointDefenses/Model/PointDefense_VTOL_Warrior_BottomFront_Pitch_STM.bin": "b44351c92ac6fa223e6bd6a497224721a6755155f285bd3741c21b10e574930a",
+    "Game/Objects/VTOL/Warrior/PointDefenses/Model/PointDefense_VTOL_Warrior_BottomFront_Pitch_STM.gltf": "84bef865844bfc413167383cd622dac877ef73b454cd896eefddd0219b219100",
+    "Game/Objects/VTOL/Warrior/PointDefenses/Model/PointDefense_VTOL_Warrior_BottomFront_Twist_STM.bin": "2393f66c026ea46cfa7270ab3428b24b06cec4910f9c14dfd3323b208909601f",
+    "Game/Objects/VTOL/Warrior/PointDefenses/Model/PointDefense_VTOL_Warrior_BottomFront_Twist_STM.gltf": "71b740e5eb6b70aedd0eb24a96c2a379447b072d19bee0d0191441f39ded59c6",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.bin": "3f50ababd06dd2c45176ab832c4b0bdbeb542801ad967d2dd8b39350895c5608",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.gltf": "8eba8f8e7d9f5935d4bf6627634691c88fafdc1c7cf6ab5e73a2cc6c73330d89",
+    "Game/Objects/Weapons/Missile2/Model/Materials/Textures/WingMounted_Missile2_Paint_MSK.png": "695a957844f79cf6899c4bd61d111b5341809f55a84db87418a507b22f8d49c4",
+    "Game/Objects/Weapons/Missile2/Model/Materials/Textures/WingMounted_Missile2_Tangent_NRM.png": "3a3e8bfaf5a0a3524138ff76f3e60b4d99e7c5afc13669187f532515e5a64a91",
+    "Game/Objects/Weapons/Missile2/Model/Materials/Textures/WingMounted_Missile2_Wear_MSK.png": "d4b056b719ed99bb5fffb9f6b30ad2e4661a3cabb239e9aeedd7ef5188298bf5",
+    "Game/Objects/Weapons/Missile2/Model/WingMounted_Missile2_SKM.bin": "33d48bb1d78f9855490d65adcbbfc4b7d5b0e87d81ab3152b4985493f97ffc94",
+    "Game/Objects/Weapons/Missile2/Model/WingMounted_Missile2_SKM.gltf": "00687dbf842b09c34e04df3ce0a597995b0da8ea23e37a80d2231ce33cc61d3f",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

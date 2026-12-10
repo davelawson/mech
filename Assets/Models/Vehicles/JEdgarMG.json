@@ -1,0 +1,98 @@
+{
+  "id": "JEdgarMG",
+  "name": "J. Edgar MG",
+  "blueprint": "/Game/Objects/Tanks/Jedgar/Jedgar_MachineGun",
+  "kind": "hover",
+  "hull": "Jedgar_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 2.99,
+    "height": 2.73,
+    "length": 5.69
+  },
+  "runtime_triangles": 12282,
+  "parts": {
+    "Hull_Blower_Front_Left": 224,
+    "Hull_Blower_Front_Right": 188,
+    "Hull_Body": 9152,
+    "Hull_Flap_Yaw_Left": 60,
+    "Hull_Flap_Yaw_Right": 60,
+    "Hull_Root": 36,
+    "Turret_PointDefensePiece": 1330,
+    "Turret_PointDefense_MainGun_Weapon_MediumLaser": 352,
+    "Turret_WeaponComponent_Right": 440,
+    "Turret_WeaponComponent_Left": 440
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_Jedgar_MachineGun",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PointDefense_MainGun": {
+      "blueprint": "PointDefense_Jedgar_MainGun_MediumLaser",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "MediumLaser",
+      "node": "Turret_PointDefense_MainGun_Weapon_MediumLaser",
+      "mesh": "Jedgar_MediumLaser_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun_Weapon_MediumLaser_Fire00"
+      ]
+    },
+    {
+      "weapon": "MachineGun",
+      "node": "Turret_WeaponComponent_Right",
+      "mesh": "Weapon_Light_IS_MG_SKM",
+      "markers": [
+        "Turret_WeaponComponent_Right_Fire00"
+      ]
+    },
+    {
+      "weapon": "MachineGun",
+      "node": "Turret_WeaponComponent_Left",
+      "mesh": "Weapon_Light_IS_MG_SKM",
+      "markers": [
+        "Turret_WeaponComponent_Left_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/Tanks/Jedgar/Jedgar_SKM.bin": "0c347e72248c7e2aa22f84b6a21a59516ab12800268b2a041423c1fac0d7b3f8",
+    "Game/Objects/Tanks/Jedgar/Jedgar_SKM.gltf": "2088519a9079057ba673a0b9abef3265dd473ffc20d6131cdc5d717d3550d9a1",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_CLR.png": "81603269a4c811bdca1d8ba056fc4623ae0751e864cd1e3ca9f2db0183638614",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_NRM.png": "47acefcbac614af290cdb98793ba7ed90e24daa24e7a5b7929e361ba3feaab00",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_RGB.png": "7be2dd5770c59cdb749ee0be3fcd6db8553e389a82384f4f5c2fba17c2308aee",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_Turret_CLR.png": "58b0417451794f74f3a79abcdd3a2d3922aba9b2fa2d62e2dc9704874d9b72a7",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_Turret_NRM.png": "fbb3de14b625544cb3f4bd774d3d556ebba4f603f631d684549e711a49c5add1",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_Turret_RGB.png": "9e68e266426b5ea8dd1e9651d7e8972d2575fb9a14f40a51627e1b5617be2c2f",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_Turret_Tangent_NRM.png": "7f6d666483f2b5f622c9aa891f7de4c53ec26699bbabc1cfe207031d7ffa9991",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_Turret_Wear_MSK.png": "2655073e1901e213aec8e688e38789b10ba022b612c9a8f1eea2b1cae59f6877",
+    "Game/Objects/Tanks/Jedgar/PointDefenses/Jedgar_MediumLaser_SKM.bin": "163a735c5a828184eae63fb1cf913d77435a5389b81dbb6bfdd498439b3a0595",
+    "Game/Objects/Tanks/Jedgar/PointDefenses/Jedgar_MediumLaser_SKM.gltf": "ad48c06e9e87922b4985a1fbce4ee14f736c7c6d84959e79ee69dcb0671a9da7",
+    "Game/Objects/Tanks/Jedgar/PointDefenses/Jedgar_Turret_Twist_STM.bin": "c522c6f1b560214b853f43da4432f1b86b01a311796fb1c8b5be2254d3151686",
+    "Game/Objects/Tanks/Jedgar/PointDefenses/Jedgar_Turret_Twist_STM.gltf": "e27682e3d1e2e23c392f32ab773474f0bd96e13acce8138a8be0663bac55f225",
+    "Game/Objects/Weapons/MachineGun/Model/Weapon_Light_IS_MG_SKM.bin": "19eed17ea7b7e4784c67167e2a98bf4ec06175e255765122884041b9945f3172",
+    "Game/Objects/Weapons/MachineGun/Model/Weapon_Light_IS_MG_SKM.gltf": "7c067d56c5ef1e7ef000d325658afebe47e5034103263c97f08bc47eb71f63f0",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

@@ -1,0 +1,68 @@
+{
+  "id": "HarasserLRM",
+  "name": "Harasser LRM",
+  "blueprint": "/Game/Objects/Tanks/Harasser/Harasser_LRM10",
+  "kind": "hover",
+  "hull": "Jedgar_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 2.99,
+    "height": 2.6,
+    "length": 5.69
+  },
+  "runtime_triangles": 10934,
+  "parts": {
+    "Hull_Blower_Front_Left": 224,
+    "Hull_Blower_Front_Right": 188,
+    "Hull_Body": 9152,
+    "Hull_Flap_Yaw_Left": 60,
+    "Hull_Flap_Yaw_Right": 60,
+    "Hull_Root": 36,
+    "PointDefense_TopMissiles_Weapon_Box_Missile10": 1214
+  },
+  "pivots": {
+    "PointDefense_TopMissiles": {
+      "blueprint": "PointDefense_Missile_TopMounted_LRM10_Harasser",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        10.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "LRM10_LRMCarrier",
+      "node": "PointDefense_TopMissiles_Weapon_Box_Missile10",
+      "mesh": "Weapon_Box_FarFire_LRM10_SKM",
+      "markers": [
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire00",
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire01",
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire02",
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire03",
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire04",
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire05",
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire06",
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire07",
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire08",
+        "PointDefense_TopMissiles_Weapon_Box_Missile10_Fire09"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/Tanks/Jedgar/Jedgar_SKM.bin": "0c347e72248c7e2aa22f84b6a21a59516ab12800268b2a041423c1fac0d7b3f8",
+    "Game/Objects/Tanks/Jedgar/Jedgar_SKM.gltf": "2088519a9079057ba673a0b9abef3265dd473ffc20d6131cdc5d717d3550d9a1",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_CLR.png": "81603269a4c811bdca1d8ba056fc4623ae0751e864cd1e3ca9f2db0183638614",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_NRM.png": "47acefcbac614af290cdb98793ba7ed90e24daa24e7a5b7929e361ba3feaab00",
+    "Game/Objects/Tanks/Jedgar/Model/Materials/Textures/Jedgar_RGB.png": "7be2dd5770c59cdb749ee0be3fcd6db8553e389a82384f4f5c2fba17c2308aee",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.bin": "3f50ababd06dd2c45176ab832c4b0bdbeb542801ad967d2dd8b39350895c5608",
+    "Game/Objects/Weapons/Missile10/Box_FarFire/Model/Weapon_Box_FarFire_LRM10_SKM.gltf": "8eba8f8e7d9f5935d4bf6627634691c88fafdc1c7cf6ab5e73a2cc6c73330d89",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}

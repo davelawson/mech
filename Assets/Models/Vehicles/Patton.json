@@ -1,0 +1,146 @@
+{
+  "id": "Patton",
+  "name": "Patton",
+  "blueprint": "/Game/Objects/Tanks/Patton/Patton",
+  "kind": "tracked",
+  "hull": "Manticore_SKM",
+  "metres_per_source_metre": 0.653,
+  "scale": 0.0018657142857142859,
+  "size_metres": {
+    "width": 4.98,
+    "height": 3.35,
+    "length": 8.88
+  },
+  "runtime_triangles": 21045,
+  "parts": {
+    "Hull_Body": 10770,
+    "Hull_Tread_Left": 2656,
+    "Hull_Tread_Right": 2734,
+    "Turret_PointDefensePiece": 2667,
+    "Turret_PointDefense_LRM5_Weapon_LRM5": 584,
+    "Turret_PointDefense_MainGun_PointDefensePiece": 180,
+    "Turret_PointDefense_MainGun_WeaponComponent_AC10_Patton": 1010,
+    "PointDefense_Laser_SmallLaser": 230,
+    "PointDefense_Flamer_Flamer": 214
+  },
+  "pivots": {
+    "Turret": {
+      "blueprint": "PointDefense_PattonTurret",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PointDefense_LRM5": {
+      "blueprint": "PointDefense_Patton_SideMounted_LRM5",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        0
+      ]
+    },
+    "Turret_PointDefense_MainGun": {
+      "blueprint": "PointDefense_Patton_MainGun_AC10",
+      "yaw": [
+        0,
+        0
+      ],
+      "pitch": [
+        0,
+        70.0
+      ]
+    },
+    "PointDefense_Laser": {
+      "blueprint": "PointDefense_Patton_Hull_SmallLaser",
+      "yaw": [
+        -10.0,
+        10.0
+      ],
+      "pitch": [
+        0,
+        20.0
+      ]
+    },
+    "PointDefense_Flamer": {
+      "blueprint": "PointDefense_Patton_Hull_Flamer",
+      "yaw": [
+        -10.0,
+        10.0
+      ],
+      "pitch": [
+        0,
+        20.0
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "weapon": "LRM5",
+      "node": "Turret_PointDefense_LRM5_Weapon_LRM5",
+      "mesh": "Weapon_SRM6_Box_SureShot_SKM",
+      "markers": [
+        "Turret_PointDefense_LRM5_Weapon_LRM5_Fire00",
+        "Turret_PointDefense_LRM5_Weapon_LRM5_Fire01",
+        "Turret_PointDefense_LRM5_Weapon_LRM5_Fire02",
+        "Turret_PointDefense_LRM5_Weapon_LRM5_Fire03",
+        "Turret_PointDefense_LRM5_Weapon_LRM5_Fire04",
+        "Turret_PointDefense_LRM5_Weapon_LRM5_Fire05"
+      ]
+    },
+    {
+      "weapon": "Autocannon10_Turret",
+      "node": "Turret_PointDefense_MainGun_WeaponComponent_AC10_Patton",
+      "mesh": "Weapon_Light_AC10_SKM",
+      "markers": [
+        "Turret_PointDefense_MainGun_WeaponComponent_AC10_Patton_Fire00"
+      ]
+    },
+    {
+      "weapon": "SmallLaser",
+      "node": "PointDefense_Laser_SmallLaser",
+      "mesh": "Weapon_Medium_Laser_SKM",
+      "markers": [
+        "PointDefense_Laser_SmallLaser_Fire00"
+      ]
+    },
+    {
+      "weapon": "Flamer",
+      "node": "PointDefense_Flamer_Flamer",
+      "mesh": "Weapon_Light_Flamer_SKM",
+      "markers": [
+        "PointDefense_Flamer_Flamer_Fire00"
+      ]
+    }
+  ],
+  "source_files": {
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.bin": "5b130414900bceb611f5ba7d12f1bd648e181beb67b9ecd132d2b423776c18dc",
+    "Game/Objects/Tanks/Manticore/Model/Manticore_SKM.gltf": "165b88945ad5b7c1f8bc9688f1e707f68bc867523b1648616b0604c0e2cc559b",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_CLR.png": "da8ccc8f270d379ff03583a4e73338d20ffc707d5f8f69d54cc4dbabf11e7fa8",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_NRM.png": "e5f0ea04d00910a5c95b7071ffaa80bf4eac67e2479ffb33762638006280adfe",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Manticore_RGB_2.png": "a0482c1191a5a50d2d1ee9e212f893032bd527b8b62ea8a6570899da0cfb4878",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Tangent_NRM.png": "b1e59b056858a46e2e75584950bfaba20b3c83471fe6a2e1f3651259fdce7a21",
+    "Game/Objects/Tanks/Manticore/Model/Materials/Textures/Tread_Wear_MSK.png": "e1b24773fb1ff35fcf0b5bfac1fc3eeb24fbc58a861cb1ad5449262d5ca19556",
+    "Game/Objects/Tanks/Manticore/PointDefenses/PointDefense_ManticoreTurret_Twist_STM.bin": "bd7bca12a582c6d2e97af62d379f210cf30fc66f18e96b88574189dee04e9959",
+    "Game/Objects/Tanks/Manticore/PointDefenses/PointDefense_ManticoreTurret_Twist_STM.gltf": "4d66a6546405c2bc0a0b2246ba8abdf130274b903adf5a2cc8d2a53040bead03",
+    "Game/Objects/Tanks/Manticore/PointDefenses/PointDefense_Manticore_MainGun_STM.bin": "63f6281d1c3d1ee4283716fa2118491651b3e4b4f47ac2bfea988442b12ca9ba",
+    "Game/Objects/Tanks/Manticore/PointDefenses/PointDefense_Manticore_MainGun_STM.gltf": "0c87e1d3b5e8cf4b8f0e8f79e164c8227ec6b0e48640c6234ae4cb492b8e26bd",
+    "Game/Objects/Weapons/AC10/Model/Weapon_Light_AC10_SKM.bin": "4a9e8805aaabe60b608d12285b792cbcd6959eac84a3cf1340c1d971e8d8327d",
+    "Game/Objects/Weapons/AC10/Model/Weapon_Light_AC10_SKM.gltf": "ddaebd50c21b7ba8feb18683c47e5a49bd23a0f04a8b3692db42350bde804593",
+    "Game/Objects/Weapons/Flamer/Model/Weapon_Light_Flamer_SKM.bin": "f0a2360d3d6c1c5b379eff8a6a1cde3b885727eab0bed7c018a8613b53a6fa4c",
+    "Game/Objects/Weapons/Flamer/Model/Weapon_Light_Flamer_SKM.gltf": "4fc9338a68e8243204a5b1b81f6a9c5fc37c85479c8eeec4faa8f77ff49c1c1b",
+    "Game/Objects/Weapons/Missile6/Box_SureShot/Model/Weapon_SRM6_Box_SureShot_SKM.bin": "af211433fd2c1d64bcfd6625c78daee476384e45e5a04b506cb83ab33824135c",
+    "Game/Objects/Weapons/Missile6/Box_SureShot/Model/Weapon_SRM6_Box_SureShot_SKM.gltf": "c6ca269a1e474db8e9a3c0070ff3a9408e91e5ea3f2555fb563fe26cc4d2d34b",
+    "Game/Objects/Weapons/_common/Model/Weapon_Medium_Laser_SKM.bin": "8eed972ea016956fb590fa264f1c52e6251b8d126d396a52d1c2144c4631eff0",
+    "Game/Objects/Weapons/_common/Model/Weapon_Medium_Laser_SKM.gltf": "23aecf54afbe7a8453c7b9af38320c8b72449ba8766691e25e575a6adec25eeb",
+    "vehicles.json": "f111947966bf4dcf04ca81a717374d18e6ef3922becb796cd3060047b980377b"
+  },
+  "materials": "Mech olive palette baked from each source material's paint-region mask, detail shading and wear; source normal maps; shared textures in Textures/.",
+  "tool": "scripts/prepare-vehicle.py + scripts/prepare_mw5_vehicle.py; Python + Pillow"
+}
