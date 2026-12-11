@@ -82,6 +82,7 @@ public partial class SmokeTests
         // Keep an actual confirmation above a panel while a second modal and the menu come and go.
         _app.StartNewCompany(); await FinishDraft();
         _app.ShowMissions(); await Frames(); await Click(_app.Missions.NegotiateButton); await Click(_app.Negotiation.AcceptButton);
+        if (_app.Dialog.Visible) await Click(DialogButton("Not Now"));
         _app.ShowMissions(); await Frames(); await Click(_app.Missions.AbandonButton);
         var cancel = DialogButton("Cancel"); cancel.GrabFocus();
         CheckRoute(CommandScreen.Dialog, CommandScreen.Office, CommandScreen.Missions, CommandScreen.Dialog);

@@ -371,6 +371,7 @@ public partial class SmokeTests
         tactical.Battlefield.GrabFocus(); await PressKey(Key.Comma);
         await Exchange(() => battle.FastPicks.SetEquals([0]) && battle.TimeScale == 1, "the joined player's , key reaches the leader", host);
         battle.Execute(new TimeScaleCommand(1)); battle.Execute(new PauseCommand(true));
+        tactical.SelectUnits(mine, false);
         tactical.IssueCommand(new Vector2(0, 0), null);
         await Exchange(() => mine.All(id => battle.Unit(id).Order == CombatOrder.Move), "the joined player's orders reach the leader's battle", host);
         await Exchange(() => tactical.Simulation!.Units.Where(unit => mine.Contains(unit.Id)).All(unit => unit.Order == CombatOrder.Move), "the joined player sees their orders carried out", host);

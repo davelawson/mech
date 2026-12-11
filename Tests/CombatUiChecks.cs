@@ -51,8 +51,8 @@ public partial class SmokeTests
         var before = JsonSerializer.Serialize(_app.State.Snapshot());
         await Click(_app.Hangar.DeploymentButton);
         await Click(tactical.MirrorMatchButton);
-        Check(tactical.ForceChoices[1].ButtonPressed && tactical.ForceChoices.Count(item => item.ButtonPressed) == 1, "force selection preselects eligible hangar mech");
-        await Click(tactical.ForceChoices[0]);
+        Check(tactical.ForceChoices.All(item => item.ButtonPressed), "force selection preselects every available mech in the lance");
+        await Click(tactical.ForceChoices[2]); await Click(tactical.ForceChoices[3]);
         tactical.TerrainSeedInput.Text = "invalid";
         tactical.TerrainSeedInput.EmitSignal(LineEdit.SignalName.TextChanged, "invalid");
         Check(tactical.LaunchButton.Disabled, "invalid terrain seed prevents launch with explanation");
@@ -266,7 +266,7 @@ public partial class SmokeTests
         await Click(_app.Hangar.DeploymentButton); await Click(tactical.RandomizedEnemyButton);
         Check(tactical.Modal == CombatModal.ForceSelection && tactical.Opponent == SimulationOpponent.Randomized && tactical.Simulation is null,
             "randomized choice defers enemy generation until launch");
-        await Click(tactical.ForceChoices[0]);
+        await Click(tactical.ForceChoices[2]); await Click(tactical.ForceChoices[3]);
         tactical.TerrainSeedInput.Text = "183";
         tactical.TerrainSeedInput.EmitSignal(LineEdit.SignalName.TextChanged, "183");
         tactical.ChooseBiome(Biome.Lunar);

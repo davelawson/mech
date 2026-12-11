@@ -564,7 +564,7 @@ public partial class CombatScreen : Control
     public void Open(ForceRoster roster, string selectedMechId)
     {
         Reset(roster, null, null);
-        ShowOpponentSelection(selectedMechId);
+        ShowOpponentSelection();
     }
     /// <summary>Deploys to a mission: force selection straight away, on the mission system's biome. The battle's result is
     /// passed to <paramref name="settle"/> once, which returns the settlement to show.</summary>
@@ -574,7 +574,7 @@ public partial class CombatScreen : Control
     {
         Reset(roster, offer, settle);
         Coop = coop; Leading = !coop || settle is not null;
-        ShowForceSelection(selectedMechId);
+        ShowForceSelection();
     }
     private void Reset(ForceRoster roster, MissionOffer? mission, Func<CombatSimulation, SalvageClaim[], string>? settle)
     {
@@ -605,7 +605,7 @@ public partial class CombatScreen : Control
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", 10); _modalContent.AddChild(buttons); return buttons;
     }
-    private void ShowOpponentSelection(string selectedMechId)
+    private void ShowOpponentSelection()
     {
         BeginModal(CombatModal.OpponentSelection, "Choose your opponent");
         RosterUi.Text(_modalContent, "Choose an opponent, then select your force and terrain. A patrol's or a Take and Hold's opposition is rolled from your reputation, as an offer's would be. Your campaign will be preserved.", 14);
@@ -615,7 +615,7 @@ public partial class CombatScreen : Control
             var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); _modalContent.AddChild(row);
             var button = Ui.Button(row, name); button.CustomMinimumSize = new Vector2(170, 0); button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             RosterUi.Text(row, text, 14, Ui.Muted).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            button.Pressed += () => { Opponent = opponent; ShowForceSelection(selectedMechId); };
+            button.Pressed += () => { Opponent = opponent; ShowForceSelection(); };
             return button;
         }
         RandomizedEnemyButton = Choice("Randomized enemy", "A fresh enemy draft matches your deployed count and weight categories. Your units keep their current condition.",
@@ -628,7 +628,7 @@ public partial class CombatScreen : Control
         BackButton = Ui.Sound(Ui.Button(ModalActions(), "Back to hangar"), Cue.UiCancel); BackButton.Pressed += Exit;
         RandomizedEnemyButton.GrabFocus(); RosterUi.TrapFocus(_shade);
     }
-    private void ShowForceSelection(string selectedMechId)
+    private void ShowForceSelection()
     {
         BeginModal(CombatModal.ForceSelection, null);
         // Header: mission/simulation title and live selection counter.
@@ -709,13 +709,13 @@ public partial class CombatScreen : Control
         ForceChoices.Clear(); _forceIds.Clear(); _forceCards.Clear();
         // Only the player's own lance deploys, so only its mechs are listed.
         var offered = _roster.Mechs.Where(item => item.Lance == Slot).ToArray();
-        var first = offered.FirstOrDefault(item => item.Id == selectedMechId && CombatSimulation.UnavailableReason(_roster, item) is null)
-            ?? offered.FirstOrDefault(item => CombatSimulation.UnavailableReason(_roster, item) is null);
+        // Every available mech in the lance starts selected.
+        var preselected = offered.Where(item => CombatSimulation.UnavailableReason(_roster, item) is null).Take(ForceRoster.LanceSize).ToHashSet();
         if (offered.Length == 0)
             RosterUi.Text(_forceGrid, "No BattleMechs in this lance. Assign BattleMechs in the hangar.", 13, Ui.Muted);
         foreach (var mech in offered)
         {
-            var card = AddForceCard(_forceGrid, mech, mech == first);
+            var card = AddForceCard(_forceGrid, mech, preselected.Contains(mech));
             ForceChoices.Add(card.Button); _forceIds.Add(mech.Id); _forceCards.Add(card);
         }
         if (offered.Length == 1) _forceGrid.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });

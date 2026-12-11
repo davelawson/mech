@@ -464,7 +464,15 @@ public partial class SmokeTests : Node
         await PressKey(Key.Escape);
         Check(!_app.Missions.Visible && !_app.MainMenu.Visible && office.PhoneButton.HasFocus(), "Escape closes mission panel and restores phone focus");
         var cash = _app.State.Cash; var date = _app.State.Date;
+        var away = oldest.SystemId != _app.State.Travel.OrbitSystemId;
         await PressKey(Key.Enter); await Click(_app.Missions.NegotiateButton); await Click(_app.Negotiation.AcceptButton);
+        Check(_app.Dialog.Visible == away && (!away || _app.Dialog.Heading == "Set course?" && _app.Dialog.Body.Contains(StarChart.Instance[oldest.SystemId].Name)),
+            "accepting a mission in another system offers to set a course for it");
+        if (away)
+        {
+            await Click(DialogButton("Not Now"));
+            Check(!_app.Dialog.Visible && !_app.State.Travel.HasJourney && _app.State.Travel.Candidate is null, "Not Now leaves travel unplotted");
+        }
         Check(board.Current == oldest && !_app.Missions.Visible && office.Visible && office.PhoneButton.HasFocus(),
             "acceptance returns to office with selected mission");
         Check(_app.State.Cash == cash && _app.State.Date == date, "acceptance changes neither money nor time");

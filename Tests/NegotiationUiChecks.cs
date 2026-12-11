@@ -127,6 +127,17 @@ public partial class SmokeTests
         await Click(DialogButton("Accept Mission"));
         Check(board.Current is { } held && held.Id == third.Id && ContractTerms.Of(held) == thirdTerms && board.WalkedAway(offer.Id)
             && !panel.Visible && !missions.Visible && office.Visible, "accepting takes the standing terms, ends the other negotiation and returns to the office");
+        var travel = _app.State.Travel;
+        if (third.SystemId != travel.OrbitSystemId)
+        {
+            Check(_app.Dialog.Visible && _app.Dialog.Heading == "Set course?" && _app.Dialog.Body.Contains(StarChart.Instance[third.SystemId].Name),
+                "accepting a mission in another system offers to set a course for it");
+            await Click(DialogButton("Set Course"));
+            Check(!_app.Dialog.Visible && travel.InOrbit && travel.Journey?[^1] == third.SystemId && travel.Candidate is null,
+                "Set Course embarks on a journey to the mission's system, departing the next day");
+            _app.State.CancelJourney(); _app.ShowOffice(); await Frames();
+        }
+        else Check(!_app.Dialog.Visible, "no course is offered for a mission in the system already orbited");
 
         // Holding a contract, no offer can be negotiated.
         await Click(office.PhoneButton);

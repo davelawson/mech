@@ -22,7 +22,7 @@ The phone flashes silently for unseen offers; opening marks all seen. Selection/
 
 - Liaison/risk: emblem/standing/proposal count, animated waveform, faction-voiced state quote, patience word/six-band meter; proposal class No Changes/Concession/Even Trade/Demand, acceptance/patience words and six-band meters, exhaustion warning; last result Accepted/Refused/None, value gained, flash and round ledger.
 
-- Propose Terms stays open/reset to new standing; Walk Away confirms/returns; Accept Mission takes standing, never an unsubmitted proposal. Back/Escape/right-click pauses negotiation and returns. Accepting while other talks remain, or advancing time with open talks, confirms first.
+- Propose Terms stays open/reset to new standing; Walk Away confirms/returns; Accept Mission takes standing, never an unsubmitted proposal. Once accepted, back in the office, a *Set course?* dialog names the mission's system with its jumps, transit days and cost; **Set Course** plots and embarks on that route (replacing any embarked journey), **Not Now** leaves travel alone. It is not offered in transit, at the mission's system or when already bound for it. Back/Escape/right-click pauses negotiation and returns. Accepting while other talks remain, or advancing time with open talks, confirms first.
 
 - Only leader negotiates; others follow read-only with synced ledger, closing if the offer leaves.
 
@@ -32,7 +32,7 @@ The phone flashes silently for unseen offers; opening marks all seen. Selection/
 
 ## Quick Launch
 
-- **Force selection** opens a single-view modal that fits without scrolling down to the 900×500 minimum window: a header with the mission or simulation title and live selected count and tonnage, two side-by-side cards for the mission briefing (or simulation rules) and battlefield settings (biome picker and leader-only terrain seed), a 2×2 grid of clickable lance cards—each showing the BattleMech's 3D preview, name, tonnage, condition or unavailable reason, and its assigned MechWarrior's portrait, name and four skills—and a footer with **Back to hangar** and **Launch mission** / **Launch simulation**. For a mission, the biome is fixed to the mission system's (Valley for a system without one) and there is no opponent choice.
+- **Force selection** opens a single-view modal that fits without scrolling down to the 900×500 minimum window: a header with the mission or simulation title and live selected count and tonnage, two side-by-side cards for the mission briefing (or simulation rules) and battlefield settings (biome picker and leader-only terrain seed), a 2×2 grid of clickable lance cards (every available mech in the player's lance starts selected)—each showing the BattleMech's 3D preview, name, tonnage, condition or unavailable reason, and its assigned MechWarrior's portrait, name and four skills—and a footer with **Back to hangar** and **Launch mission** / **Launch simulation**. For a mission, the biome is fixed to the mission system's (Valley for a system without one) and there is no opponent choice.
 
 ## Biomes
 

@@ -1,6 +1,3 @@
-- autoselect all mechs in deployment screen
-- set in course in mission screen, once the mission has been accepted
-
 # Outstanding ideas
 
 Wishlist and known issues, not the next-task plan. Review only when game behavior changes, an idea is implemented, or an issue is found. Read the relevant section; preserve ideas unless their removal or rewording is approved.
@@ -8,8 +5,6 @@ Wishlist and known issues, not the next-task plan. Review only when game behavio
 ## Platform and audio
 
 ### Lobby
-
-Right click shouldn't go back a screen here (opt the Lobby out of right-click back, as the draft is).
 
 ### Main Menu
 

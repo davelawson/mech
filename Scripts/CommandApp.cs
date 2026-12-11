@@ -845,12 +845,37 @@ public partial class CommandApp : Control
     /// <summary>Accepting an offer ends every other open negotiation, so the leader is warned first when there are any.</summary>
     private void AcceptMission(string id)
     {
-        void Accept() { Execute(new AcceptMissionCommand(id)); ShowOffice(); }
+        void Accept() { Execute(new AcceptMissionCommand(id)); ShowOffice(); OfferCourse(); }
         var others = State.Missions.OpenNegotiations.Where(item => item.Offer.Id != id).ToArray();
         if (others.Length == 0) { Accept(); return; }
         Confirm("Accept mission?", $"Accepting {State.Missions.Find(id)!.Name} ends your negotiations over {Names(others)} as if you walked away, "
             + $"and {(others.Length == 1 ? "that offer" : "those offers")} can no longer be accepted.",
             () => { CloseDialog(); Accept(); }, CloseDialog, "Accept Mission");
+    }
+
+    /// <summary>Once a mission is accepted, offers to plot and embark on a course for its system when the DropShip is in orbit
+    /// elsewhere and not already bound there.</summary>
+    private void OfferCourse()
+    {
+        if (!IsLeader || State.RequiresDraft || State.Bankrupt || State.Missions.Current is not { } mission) return;
+        var travel = State.Travel; var target = mission.SystemId;
+        if (!travel.InOrbit || travel.OrbitSystemId == target || travel.Journey?[^1] == target) return;
+        if (StarChart.Instance.Plot(travel.OrbitSystemId, target) is not { } route) return;
+        var days = StarChart.Instance.RouteDays(route);
+        var name = StarChart.Instance[target].Name;
+        var replaces = travel.Journey is { } journey ? $"\nThis replaces your journey to {StarChart.Instance[journey[^1]].Name}." : "";
+        StopAdvancing();
+        // The office restores the phone's focus later, so the dialog returns there rather than to the closed negotiation.
+        Navigation.Push(CommandScreen.Dialog, Office.PhoneButton);
+        Dialog.Open("Set course?", $"Set a course for {name}, the location of {mission.Name}?\n"
+            + $"{route.Length - 1} {(route.Length == 2 ? "jump" : "jumps")} · {days} transit {(days == 1 ? "day" : "days")} · "
+            + $"{Money(days * Campaign.TransitDailyCharge)} transit cost. Departure on the next day.{replaces}",
+            CloseDialog, new DialogAction("Not Now", CloseDialog), new DialogAction("Set Course", () =>
+            {
+                CloseDialog();
+                if (Execute(new PlotJourneyCommand(target))) Execute(new EmbarkCommand());
+                RefreshCampaign();
+            }));
     }
 
     private static string Names(IReadOnlyList<Negotiation> negotiations) => negotiations.Count == 1 ? negotiations[0].Offer.Name
