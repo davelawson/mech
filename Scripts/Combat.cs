@@ -757,7 +757,7 @@ public sealed partial class CombatSimulation
         for (var i = 0; i < group.Length; i++)
         {
             group[i].Route = Array.Empty<Vector2>(); group[i].Destination = goals[i]; group[i].Order = CombatOrder.Move;
-            group[i].AttackTarget = group[i].FollowTarget = null; group[i].QueuedOrders = [];
+            group[i].AttackTarget = group[i].FollowTarget = null; group[i].QueuedOrders = []; group[i].ReverseTo = null;
         }
     }
     /// <summary>A spot for each unit around a destination, reachable from where <paramref name="start"/> puts it.</summary>
@@ -1115,7 +1115,8 @@ public sealed partial class CombatSimulation
         Vector2? goal = null;
         var reverse = false;
         AdvanceQueue(unit);
-        if (unit.Order == CombatOrder.Move) goal = unit.Destination;
+        // A Move order the tactics gave in reverse (a tank pulling back) keeps its front toward the enemy while it lasts.
+        if (unit.Order == CombatOrder.Move) { goal = unit.Destination; reverse = unit.ReverseTo == unit.Destination; }
         else if (unit.Order == CombatOrder.Follow && unit.FollowTarget is { } leaderId)
         {
             var leader = Unit(leaderId);
@@ -1143,7 +1144,7 @@ public sealed partial class CombatSimulation
                 if (target.Defeated) { unit.Order = CombatOrder.Hold; unit.AttackTarget = null; }
                 // The AI's tactics may steer an attack: keeping range toward the goal of their last decision, strafing toward a point,
                 // or standing still to fire.
-                else if (unit.AiMove == AiMovement.Point) goal = unit.AiGoal;
+                else if (unit.AiMove == AiMovement.Point) { goal = unit.AiGoal; reverse = unit.AiReverse; }
                 else if (unit.AiMove == AiMovement.Keep) { goal = unit.AiRangeGoal; reverse = unit.AiReverse; }
                 else if (unit.AiMove == AiMovement.Range) goal = RangeGoal(unit, target, out reverse);
             }
@@ -1206,7 +1207,7 @@ public sealed partial class CombatSimulation
             }
         }
         else if (Math.Abs(unit.CurrentSpeed) < .03f && SelectAimTarget(unit) is { } target)
-            Turn(unit, (target.Position - unit.Position).Normalized(), delta);
+            Turn(unit, (HullTarget(unit, target).Position - unit.Position).Normalized(), delta);
 
         // A reversal must first spend its momentum; it cannot cross zero in the same step.
         if (unit.CurrentSpeed * desiredSpeed < 0) desiredSpeed = 0;

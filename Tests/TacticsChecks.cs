@@ -4,7 +4,7 @@ namespace Mech.Tests;
 
 /// <summary>The enemy AI's group tactics: lances, route-search throttling, what the AI may know, focus fire and target switching,
 /// movement, cohesion, pulling back and routing, roles, adaptive heat and ammo, and covering a mate. Engine-free; flat ground unless a check needs terrain.</summary>
-internal static class TacticsChecks
+internal static partial class TacticsChecks
 {
     private static WarriorSpec Pilot(WarriorExperience rank = WarriorExperience.Lieutenant, int number = 1) => MissionTuning.EnemyPilot(rank, number);
 
@@ -54,6 +54,7 @@ internal static class TacticsChecks
         CheckHeatLimit(check);
         CheckAmmoEconomy(check);
         CheckProtection(check);
+        CheckVehicleTactics(check);
     }
 
     private static void CheckGroups(Action<bool, string> check)

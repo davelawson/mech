@@ -246,8 +246,9 @@ internal static partial class CombatChecks
             "hovercraft cross water at full speed; tracks and wheels are slowed as mechs are");
         var hover = terrain.FindPath(new(-400, 0), new(400, 0), Mobility.Hover);
         var ground = terrain.FindPath(new(-400, 0), new(400, 0), Mobility.Ground);
-        check(hover.Count == 1 && ground.Count > 1 && ground.All(point => terrain.Passable(point, Mobility.Ground)),
-            "a hovercraft drives straight across deep water that a tank goes round");
+        // The hovercraft's straight route keeps waypoints where it takes to the water and leaves it.
+        check(hover.All(point => Math.Abs(point.Y) < 1) && ground.Count > 1 && ground.All(point => terrain.Passable(point, Mobility.Ground)),
+            $"a hovercraft drives straight across deep water that a tank goes round ({string.Join(" ", hover)})");
 
         // On a generated map, water deeper than a ford bars tracks and wheels but not mechs.
         var map = BattlefieldTerrain.Generate(4, Biome.Valley);

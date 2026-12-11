@@ -92,14 +92,14 @@ A turret turns all the way round at its weight class's torso-twist rate, the sho
 | Left / right side | 120° about the hull's left or right |
 | Rear | 120° about the hull's tail |
 
-A hull gun turns only with the hull. A stopped vehicle turns toward its target as a mech does.
+A hull gun turns only with the hull. A stopped vehicle turns toward its target as a mech does, except that a stopped tracked or wheeled vehicle whose turret carries its guns turns its front to whoever just damaged it ([tactics](tactics.md#enemy-tactics)).
 
 ## Terrain
 
 A vehicle crosses the ground its motive type allows, and routes, firing positions, fleeing and placement all use that ground:
 
 - **Tracked and wheeled** vehicles cross land, ice and bridges, and ford water no deeper than 2.5 m. Fords are slow, as for mechs. They may be cut off by a river that a mech would wade.
-- **Hovercraft** cross any water, deep water and the sea included, at full speed, but never lava.
+- **Hovercraft** cross any water, deep water and the sea included, at full speed, but never lava. Their routes favour water the company cannot cross, and the enemy tactics send them onto it ([tactics](tactics.md#enemy-tactics)).
 - Steep ground, rocks and buildings block every unit alike. Trees fall before vehicles as before mechs.
 
 Units are placed on ground a mech could stand on. A vehicle placed where its motive type cannot go, such as a tank set down in a deep river, moves to the nearest grid point it can stand on. Navigation for tracked and wheeled vehicles, and for hovercraft, is built from the finished terrain the first time a battle needs it.

@@ -27,6 +27,7 @@ The [enemy tactics](../combat/tactics.md#enemy-tactics) use these starting value
 | Fire support | LRMs give at least 50% of a full forward volley's damage; in contact its goals stay 100 m farther from the focus than the anchor; in the advance it heads 100 m short of the lane and crawls at 10 km/h until 100 m behind the anchor |
 | Scout | 35 t or less with a run of at least 97 km/h; in the advance it heads 600 m beyond the lane at its own walk, crawling at 10 km/h while 600 m or more ahead of the anchor |
 | Heat limit | 12 pulling back or fleeing; 28 as the last of a group of several, or with the focus seen in detail showing a location stripped of armor; otherwise 20. Walks when hot at its limit or 20, whichever is higher |
+| Vehicles | Shuttling to 50 m either side of the preferred distance, turning back within 12 m of an end; a stopped turreted tracked or wheeled vehicle fronts whoever damaged it in the last 5 s; hovercraft take water the company cannot cross within 100 m of a goal or of themselves (300 m once on it) and plan routes as if it were 1.5 times as quick (`ShuttleSpan`, `ShuttleArrival`, `HoverRefugeReach`, `HoverRefugeHold`, `HoverRefugeRouteFactor`) |
 | Ammo economy | 0; 4 once the most-spent ammunition kind feeding a usable weapon is below half its full load; 8 below a fifth |
 
 | Rank | Focus factor | Pull-back damage share | Pulls back when | Strafes | Rout ratio |

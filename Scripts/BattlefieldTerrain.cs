@@ -40,6 +40,8 @@ public sealed partial class BattlefieldTerrain
         public readonly int[] Components = new int[GridSize * GridSize];
         public List<NavigationEdge>[] Neighbors = [];
         public readonly Dictionary<(int, int), Vector2[]> Vias = [];
+        /// <summary>A hovercraft's navigation has points a BattleMech's lacks, such as deep water: refuges the company cannot follow it to.</summary>
+        public bool HasRefuge;
     }
     private readonly Navigation _legged = new(Mobility.Legged);
     private readonly Lazy<Navigation> _ground, _hover;
@@ -159,6 +161,7 @@ public sealed partial class BattlefieldTerrain
     {
         var nav = new Navigation(mobility);
         Parallel.For(0, GridSize, z => { for (var x = 0; x < GridSize; x++) nav.Walkable[Index(x, z)] = Passable(Point(Index(x, z)), mobility); });
+        nav.HasRefuge = mobility == Mobility.Hover && Enumerable.Range(0, nav.Walkable.Length).Any(index => IsRefuge(nav, index));
         Connect(nav);
         return nav;
     }
@@ -176,7 +179,9 @@ public sealed partial class BattlefieldTerrain
             for (var x = 0; x < GridSize; x++)
             {
                 var index = Index(x, z);
-                if (_walkable[index]) speeds[index] = SpeedFactor(Point(index), mobility) / (1 + TreePathCost * TreesWithin(Point(index), TreePathReach));
+                if (_walkable[index]) speeds[index] = SpeedFactor(Point(index), mobility) / (1 + TreePathCost * TreesWithin(Point(index), TreePathReach))
+                    // Hovercraft plan their routes along water the company cannot follow them across.
+                    * (IsRefuge(nav, index) ? CombatRules.HoverRefugeRouteFactor : 1);
             }
         });
         // Each pair of neighbouring nodes is tested once, in one direction, and gives the edge both ways. Edges are kept
@@ -902,6 +907,25 @@ public sealed partial class BattlefieldTerrain
         var nearest = NearestNode(requested, GridSize, index => components[index] == component, _ => true);
         return nearest < 0 ? from : Point(nearest);
     }
+    /// <summary>A hovercraft's point that a BattleMech's navigation cannot stand on, such as deep water.</summary>
+    private bool IsRefuge(Navigation nav, int index) => nav.Mobility == Mobility.Hover && nav.Walkable[index] && !_legged.Walkable[index];
+    /// <summary>Ground a hovercraft can stand on and a BattleMech cannot, such as deep water.</summary>
+    public bool OnRefuge(Vector2 point) => Nav(Mobility.Hover).HasRefuge && Passable(point, Mobility.Hover) && !Passable(point, Mobility.Legged);
+    /// <summary>The nearest point to <paramref name="point"/>, within <paramref name="reach"/> metres of it or of <paramref name="from"/>,
+    /// that a hovercraft at <paramref name="from"/> can reach and a BattleMech cannot stand on, such as deep water: the point itself when
+    /// it is such ground, null when there is none.</summary>
+    public Vector2? Refuge(Vector2 from, Vector2 point, float reach)
+    {
+        var hover = Nav(Mobility.Hover);
+        if (!hover.HasRefuge) return null;
+        var component = Component(from, Mobility.Hover);
+        if (component == 0) return null;
+        if (OnRefuge(point) && Component(point, Mobility.Hover) == component) return point;
+        var node = NearestNode(point, (int)MathF.Ceiling((reach + Math.Min(from.DistanceTo(point), reach)) / CellSize),
+            index => IsRefuge(hover, index) && hover.Components[index] == component,
+            index => Point(index).DistanceTo(point) <= reach || Point(index).DistanceTo(from) <= reach);
+        return node < 0 ? null : Point(node);
+    }
     /// <summary>The walkable navigation point nearest to a point that a unit of this mobility could stand on, or the point itself when
     /// there is none: where a vehicle placed among mechs on ground it cannot cross is put instead.</summary>
     public Vector2 NearestPassable(Vector2 point, Mobility mobility, int reach = 40)
@@ -914,8 +938,9 @@ public sealed partial class BattlefieldTerrain
     public IReadOnlyList<Vector2> FindPath(Vector2 from, Vector2 requested, Mobility mobility = Mobility.Legged)
     {
         var to = ReachableDestination(from, requested, mobility);
-        if (CanTraverse(from, to, mobility)) return [to];
-        var nav = Nav(mobility); var _walkable = nav.Walkable; var _components = nav.Components; var _neighbors = nav.Neighbors; var _vias = nav.Vias;
+        var nav = Nav(mobility);
+        // A hovercraft plans even a clear straight way when there is water the company cannot cross, which its routes favour.
+        if (!nav.HasRefuge && CanTraverse(from, to, mobility)) return [to]; var _walkable = nav.Walkable; var _components = nav.Components; var _neighbors = nav.Neighbors; var _vias = nav.Vias;
         var start = NearestNode(from, nav); var end = NearestNode(to, nav);
         if (start < 0 || end < 0 || _components[start] != _components[end]) return [];
         // Each query owns its rented buffers, so parallel searches cannot overwrite one another.
@@ -926,6 +951,8 @@ public sealed partial class BattlefieldTerrain
             costs.AsSpan(0, _walkable.Length).Fill(float.PositiveInfinity);
             previous.AsSpan(0, _walkable.Length).Fill(-1);
             var open = new PriorityQueue<int, (float, int)>();
+            // Water a hovercraft favours costs less than its distance, so the estimate is scaled down to never overstate it.
+            var estimate = nav.HasRefuge ? 1 / CombatRules.HoverRefugeRouteFactor : 1;
             costs[start] = 0; open.Enqueue(start, (0, start));
             while (open.TryDequeue(out var current, out _))
             {
@@ -936,7 +963,7 @@ public sealed partial class BattlefieldTerrain
                     var cost = costs[current] + edge.Cost;
                     if (cost >= costs[next]) continue;
                     costs[next] = cost; previous[next] = current;
-                    open.Enqueue(next, (cost + Point(next).DistanceTo(to), next));
+                    open.Enqueue(next, (cost + Point(next).DistanceTo(to) * estimate, next));
                 }
             }
             if (float.IsPositiveInfinity(costs[end])) return [];
@@ -952,7 +979,10 @@ public sealed partial class BattlefieldTerrain
             for (var i = 0; i < route.Count;)
             {
                 var last = i;
-                while (last + 1 < route.Count && CanTraverse(anchor, route[last + 1], mobility)) last++;
+                // A hovercraft's route keeps a waypoint where it takes to or leaves water the company cannot cross, so a straight cut
+                // does not undo the water it chose.
+                while (last + 1 < route.Count && CanTraverse(anchor, route[last + 1], mobility)
+                    && (!nav.HasRefuge || IsRefuge(nav, Node(route[last + 1])) == IsRefuge(nav, Node(anchor)))) last++;
                 smooth.Add(route[last]); anchor = route[last]; i = last + 1;
             }
             return smooth;

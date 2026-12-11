@@ -195,8 +195,6 @@ Starting mechs should be deducted from a budget
 
 - Mechs' preferred range is a third of each weapon's reach, weighted by full damage. It ignores laser damage falloff and LRMs' freedom from the range penalty, so LRM boats could stand further off and laser mechs could close in.
 
-- Combat vehicles use the mech tactics unchanged. Tanks don't keep their front armour toward the enemy, turretless vehicles such as the Hetzer don't aim with the hull deliberately, and hovercraft don't seek water routes the company can't follow.
-
 ### Balance
 
 - Re-measure the skill-growth averages. The Sensors and Piloting weights were calibrated on November 24, 2026 under the old detection ranges, and Piloting checks became far more frequent with the December 2026 rolling knockdown window.

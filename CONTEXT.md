@@ -165,6 +165,9 @@ A light AI BattleMech (35 t or less) that runs at 97 km/h or more. Before contac
 **Line**:
 Any AI BattleMech that is neither fire support nor a scout. Line mechs lead their lance's push. A lance's anchor fights as line whatever its role.
 
+**Shuttling**:
+How an AI tracked or wheeled vehicle, or one whose guns turn only with its hull, moves in range: forward and back in reverse along the line to its target instead of strafing, so its front armour and hull guns stay toward it.
+
 **Unarmed**:
 A BattleMech that has lost every weapon. It is not disabled: it can still move, extract, flee or surrender.
 

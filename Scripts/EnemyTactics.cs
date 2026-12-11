@@ -68,6 +68,16 @@ public static partial class CombatRules
     public const float LowAmmoShare = .5f, ScarceAmmoShare = .2f;
     /// <summary>A mate pulling back that was hit this recently by a target marks that target for its group's protection.</summary>
     public const double ProtectSeconds = 5;
+    /// <summary>A vehicle that shuttles rather than strafes drives to this far either side of its preferred distance, along the line to
+    /// its target.</summary>
+    public const float ShuttleSpan = 50;
+    /// <summary>A shuttling vehicle this close to the end it heads for turns back for the other.</summary>
+    public const float ShuttleArrival = 12;
+    /// <summary>A hovercraft takes water the company cannot cross within this of a movement goal in contact or of itself, and within
+    /// this many times as far while it is on such water already.</summary>
+    public const float HoverRefugeReach = 100, HoverRefugeHold = 3;
+    /// <summary>A hovercraft plans its routes as if water the company cannot cross were this much faster to cross than it is.</summary>
+    public const float HoverRefugeRouteFactor = 1.5f;
 
     // Target scores: every term is added to the base, and the total is never below 1, so the switching margin stays meaningful.
     public const float ScoreBase = 100, ScoreEngageable = 60, ScoreFocus = 40, ScorePerMate = 10, ScoreDamage = 40, ScoreHelpless = 20,
@@ -144,6 +154,16 @@ public sealed partial class CombatUnit
     internal double NextPathAt { get; set; }
     /// <summary>Armor and structure left, front and rear, in tenths of a stock point.</summary>
     internal int Toughness => Locations.Values.Sum(part => part.Armor + part.RearArmor + part.Structure);
+    /// <summary>A vehicle whose guns turn only with its hull: it has no turret standing, its turret is jammed, or none of the turret's
+    /// guns is left usable.</summary>
+    internal bool AimsWithHull => Spec.IsVehicle
+        && !(HasTurret && !TurretJammed && Weapons.Any(weapon => weapon.Spec.Location == MechLocation.Turret && WeaponUsable(weapon)));
+    /// <summary>Keeps its front toward its target in range, driving forward and back along the line to it instead of strafing round it:
+    /// a tracked or wheeled vehicle, whose front armour is its thickest, or any vehicle that aims with its hull.</summary>
+    internal bool Shuttles => Spec.IsVehicle && (Mobility == Mobility.Ground || AimsWithHull);
+    /// <summary>The destination of a Move order the tactics gave in reverse, such as a tank pulling back with its front toward the
+    /// enemy; a Move order to anywhere else drives forward.</summary>
+    internal Vector2? ReverseTo { get; set; }
 }
 
 /// <summary>An AI group: a lance of a standard battle's opposition or a Take and Hold force, or a patrol's enemy group. Mission AIs
@@ -360,7 +380,7 @@ public sealed partial class CombatSimulation
         // Fire support a mate spots for stays where it is, or strafes under fire, and fires its LRMs indirectly.
         if (support && !Sight(unit, target) && view.CanEngage(unit, target))
         {
-            if (UnderFire(unit)) { unit.AiMove = AiMovement.Point; unit.AiGoal = StrafeGoal(unit, target, members, leash); }
+            if (UnderFire(unit)) { unit.AiMove = AiMovement.Point; unit.AiGoal = SkirmishGoal(unit, target, members, leash); }
             else unit.AiMove = AiMovement.Still;
         }
         else if (!Sight(unit, target) || distance > unit.PreferredDistance + CombatRules.RangeBand) run = true;
@@ -368,17 +388,68 @@ public sealed partial class CombatSimulation
         else if (Units.Where(enemy => enemy.Side != unit.Side && !enemy.Defeated && Detected(unit.Side, enemy.Id))
             .All(enemy => unit.Position.DistanceTo(enemy.Position) > StockReach(enemy) + CombatRules.SniperMargin))
             unit.AiMove = AiMovement.Still;
-        else { unit.AiMove = AiMovement.Point; unit.AiGoal = StrafeGoal(unit, target, members, leash); }
+        else { unit.AiMove = AiMovement.Point; unit.AiGoal = SkirmishGoal(unit, target, members, leash); }
         if (unit.AiMove == AiMovement.Keep)
         {
             // A firing position keeps its spot, which was chosen for its sight of the target; any other goal keeps clear of mates.
             var goal = RangeGoal(unit, target, out var reverse);
-            if (goal is { } point && Sight(unit, target)) goal = Spaced(unit, point, members);
+            if (goal is { } point && Sight(unit, target)) goal = Refuge(unit, Leashed(Spaced(unit, point, members), leash), target, leash);
             unit.AiRangeGoal = goal is { } kept ? Leashed(kept, leash) : null; unit.AiReverse = reverse;
         }
         if (support) KeepBehind(unit, focus, view.Anchor, leash);
+        // A shuttling vehicle backs away from its target in reverse, so its front stays toward it.
+        if (unit.AiMove == AiMovement.Point)
+            unit.AiReverse = unit.Shuttles && unit.AiGoal.DistanceTo(target.Position) > unit.Position.DistanceTo(target.Position);
         SetGait(unit, run || UnderFire(unit));
     }
+    /// <summary>Where a mech in range moves to keep from being an easy mark: strafing round its target, or, for a vehicle that
+    /// shuttles, forward and back along the line to its target. A hovercraft strafes onto water the company cannot cross when it finds
+    /// some near, and once on it stays on it, turning back where its strafing would leave it.</summary>
+    private Vector2 SkirmishGoal(CombatUnit unit, CombatUnit target, CombatUnit[] members, (Vector2 Center, float Radius)? leash)
+    {
+        if (unit.Shuttles) return ShuttleGoal(unit, target, members, leash);
+        var goal = Refuge(unit, StrafeGoal(unit, target, members, leash), target, leash);
+        if (unit.Mobility != Mobility.Hover || !Terrain.OnRefuge(unit.Position) || goal.DistanceTo(unit.Position) >= CombatRules.ShuttleArrival)
+            return goal;
+        FlipStrafe(unit, false);
+        return Refuge(unit, StrafeGoal(unit, target, members, leash), target, leash);
+    }
+    /// <summary>One end of a shuttling vehicle's run: 50 m nearer its target or 50 m farther than its preferred distance, on the line
+    /// to it. It turns back on reaching an end, after a random 10–20 s, or as soon as terrain blocks it.</summary>
+    private Vector2 ShuttleGoal(CombatUnit unit, CombatUnit target, CombatUnit[] members, (Vector2 Center, float Radius)? leash)
+    {
+        if (Elapsed >= unit.NextStrafeFlip) FlipStrafe(unit, unit.NextStrafeFlip == double.NegativeInfinity);
+        var away = unit.Position - target.Position;
+        away = away.LengthSquared() < 1 ? Vector2.Up : away.Normalized();
+        var goal = unit.Position;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var requested = Leashed(Spaced(unit, target.Position + away * (unit.PreferredDistance + unit.StrafeSign * CombatRules.ShuttleSpan), members), leash);
+            goal = Terrain.ReachableDestination(unit.Position, requested, unit.Mobility);
+            if (goal.DistanceTo(requested) <= 40 && unit.BlockedSeconds < .5f && unit.Position.DistanceTo(goal) > CombatRules.ShuttleArrival) break;
+            FlipStrafe(unit, false);
+        }
+        return goal;
+    }
+    /// <summary>For a hovercraft, the nearest point to a goal over water the company's mechs cannot cross, within 100 m of the goal or
+    /// of the hovercraft (300 m while it is on such water already), when it can get there, it stays inside any leash and, given a
+    /// target, within the range band of its preferred distance from it; otherwise the goal.</summary>
+    private Vector2 Refuge(CombatUnit unit, Vector2 goal, CombatUnit? target, (Vector2 Center, float Radius)? leash)
+    {
+        if (unit.Mobility != Mobility.Hover) return goal;
+        var reach = CombatRules.HoverRefugeReach * (Terrain.OnRefuge(unit.Position) ? CombatRules.HoverRefugeHold : 1);
+        if (Terrain.Refuge(unit.Position, goal, reach) is not { } water) return goal;
+        if (leash is { } circle && water.DistanceTo(circle.Center) > circle.Radius + 1e-3f) return goal;
+        if (target is not null && Math.Abs(water.DistanceTo(target.Position) - unit.PreferredDistance) > CombatRules.RangeBand) return goal;
+        return water;
+    }
+    /// <summary>Whom a stopped unit turns its front to: its aim target, except that a tracked or wheeled vehicle whose turret carries
+    /// its guns turns its front armour to whoever damaged it in the last 5 s, if its side detects them, while the turret tracks its
+    /// target.</summary>
+    private CombatUnit HullTarget(CombatUnit unit, CombatUnit aim) =>
+        unit.Mobility == Mobility.Ground && !unit.AimsWithHull && unit.LastAttackerId is { } id && id != aim.Id
+        && Elapsed - unit.LastHitAt <= CombatRules.UnderFireSeconds + 1e-9 && Units.FirstOrDefault(other => other.Id == id) is { } attacker
+        && ValidEnemy(unit, attacker) ? attacker : aim;
     /// <summary>Moves fire support's goal, or the mech itself when it has none, out to at least 100 m farther from the focus target
     /// than the anchor stands.</summary>
     private static void KeepBehind(CombatUnit unit, CombatUnit focus, CombatUnit anchor, (Vector2 Center, float Radius)? leash)
@@ -447,8 +518,7 @@ public sealed partial class CombatSimulation
 
     /// <summary>Starts or ends a pull-back. A mech pulls back when Stressed (a Corporal only when Panicked), when the last 15 s cost it
     /// its rank's share of what it had, or when a torso or leg facing its attacker (any of a vehicle's hull locations) is stripped of
-    /// armor; it returns once Excited or
-    /// calmer and has spent 20 s back without a hit. The last of a group never pulls back.</summary>
+    /// armor; it returns once Excited or calmer and has spent 20 s back without a hit. The last of a group never pulls back.</summary>
     private void UpdatePullBack(CombatUnit unit, bool last, List<CombatUnit> targets)
     {
         unit.RecentDamage.RemoveAll(item => Elapsed - item.Time > CombatRules.PullBackWindowSeconds + 1e-9);
@@ -488,8 +558,9 @@ public sealed partial class CombatSimulation
         var behind = (line.Count > 0 ? line.Aggregate(Vector2.Zero, (sum, other) => sum + other.Position) / line.Count : unit.Position) - enemies;
         if (behind.LengthSquared() < 1) behind = unit.Position - enemies;
         if (behind.LengthSquared() < 1) behind = unit.Side == CombatSide.Enemy ? Vector2.Up : Vector2.Down;
-        var spot = Terrain.ReachableDestination(unit.Position, Leashed(Spaced(unit, enemies + behind.Normalized() * (front + CombatRules.PullBackDistance), members), leash), unit.Mobility);
-        HeadFor(unit, spot);
+        var spot = Refuge(unit, Terrain.ReachableDestination(unit.Position, Leashed(Spaced(unit, enemies + behind.Normalized() * (front + CombatRules.PullBackDistance), members), leash), unit.Mobility), null, leash);
+        // A tracked or wheeled vehicle backs away in reverse, its front armour toward the enemy.
+        HeadFor(unit, spot, unit.Mobility == Mobility.Ground);
         unit.PriorityTarget = targets.Where(target => view.CanEngage(unit, target)).OrderByDescending(target => target.Id == focus)
             .ThenBy(target => target.Position.DistanceSquaredTo(unit.Position)).FirstOrDefault()?.Id;
         SetGait(unit, true);
@@ -507,11 +578,11 @@ public sealed partial class CombatSimulation
         if (!unit.Regrouping) Note(unit, "regroups", false);
         unit.Regrouping = true;
     }
-    private void HeadFor(CombatUnit unit, Vector2 spot)
+    private void HeadFor(CombatUnit unit, Vector2 spot, bool reverse = false)
     {
         if (unit.Position.DistanceTo(spot) < 30) { if (unit.Order != CombatOrder.Hold) Hold([unit.Id]); return; }
-        if (unit.Order == CombatOrder.Move && unit.Destination.DistanceTo(spot) < 50) return;
-        Move([unit.Id], spot);
+        if (unit.Order != CombatOrder.Move || unit.Destination.DistanceTo(spot) >= 50) Move([unit.Id], spot);
+        unit.ReverseTo = reverse ? unit.Destination : null;
     }
 
     /// <summary>On an enemy's nerve check, unless its center torso is crippled (which surrender settles): a mech that has lost a
