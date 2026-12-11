@@ -12,7 +12,8 @@ public sealed record EnemySkills(int Gunnery, int Piloting, int Sensors, int Gri
     public static EnemySkills Uniform(WarriorExperience rank) { var skill = MissionTuning.EnemySkill[(int)rank]; return new(skill, skill, skill, skill); }
 }
 
-/// <summary>One BattleMech of a mission's opposition and its unnamed pilot: the pilot's rank, and the skills that make it. Offers
+/// <summary>One BattleMech or combat vehicle of a mission's opposition (MechId names either, see <see cref="UnitCatalog"/>) and its
+/// unnamed pilot or crew: the pilot's rank, and the skills that make it. Offers
 /// saved before enemy skills were rolled (December 6, 2026) have no skills, and their pilots take their rank's uniform skills. On a
 /// patrol, Group is the patrol leg it guards: group 0 stands between the first and second locations. On a Take and Hold, Wave is 0
 /// for the garrison and 1 to 3 for the reinforcement wave it arrives with.</summary>
@@ -78,14 +79,15 @@ public sealed record MissionOffer(string Id, string Name, string Briefing, strin
     [JsonIgnore] public int PatrolPoints => Kind == MissionKind.Patrol ? PatrolLocations - 1 : 0;
     /// <summary>Enemy groups on a patrol, one on each leg between consecutive locations.</summary>
     [JsonIgnore] public int PatrolGroups => Kind == MissionKind.Patrol ? PatrolLocations - 1 : 0;
-    [JsonIgnore] public int OppositionTonnage => Opposition.Sum(item => DraftCatalog.Mech(item.MechId).Tonnage);
+    /// <summary>The opposition's tonnage as challenge ratings count it: a vehicle counts half its tons (see <see cref="MissionTuning.ChallengeTons"/>).</summary>
+    [JsonIgnore] public double OppositionTonnage => Opposition.Sum(item => MissionTuning.ChallengeTons(UnitCatalog.Spec(item.MechId)));
     /// <summary>Reinforcement waves on a Take and Hold, after its garrison.</summary>
     [JsonIgnore] public int ReinforcementWaves => Kind == MissionKind.TakeAndHold && Opposition.Length > 0 ? Opposition.Max(item => item.Wave ?? 0) : 0;
     /// <summary>What a briefing tells of the opposition: each part that fights apart, in order, and its tonnage. A patrol's parts are
-    /// its enemy groups, a Take and Hold's its garrison and each wave, and a raid or a defense has one.</summary>
-    [JsonIgnore] public IReadOnlyList<(string Name, int Tonnage)> OppositionParts => Opposition
+    /// its enemy groups, a Take and Hold's its garrison and each wave, and a raid or a defense has one. Vehicles count half their tons.</summary>
+    [JsonIgnore] public IReadOnlyList<(string Name, double Tonnage)> OppositionParts => Opposition
         .GroupBy(item => item.Group is { } group ? $"Group {group + 1}" : item.Wave is 0 ? "Garrison" : item.Wave is { } wave ? $"Wave {wave}" : "Opposing force")
-        .Select(part => (part.Key, part.Sum(item => DraftCatalog.Mech(item.MechId).Tonnage))).ToArray();
+        .Select(part => (part.Key, part.Sum(item => MissionTuning.ChallengeTons(UnitCatalog.Spec(item.MechId))))).ToArray();
     /// <summary>The opposition's tonnage as a multiple of the offer's challenge rating: half as much again on a patrol, half for the
     /// garrison and half for each wave on a Take and Hold.</summary>
     [JsonIgnore] public double ChallengeShare => Kind switch
@@ -112,10 +114,10 @@ public static class RelativeStrength
     private const string Beyond = "overwhelming";
 
     /// <summary>With nothing in lances, anything is overwhelming.</summary>
-    public static string Adjective(int tonnage, int companyTonnage)
+    public static string Adjective(double tonnage, int companyTonnage)
     {
         foreach (var (percent, adjective) in Scale)
-            if (tonnage * 100L < percent * (long)companyTonnage) return adjective;
+            if (tonnage * 100 < percent * (double)companyTonnage - 1e-9) return adjective;
         return Beyond;
     }
 }
@@ -135,6 +137,14 @@ public static class MissionTuning
     public static readonly int[] WeightOdds = [40, 35, 18, 7];
     /// <summary>Patrols meet lighter mechs.</summary>
     public static readonly int[] PatrolWeightOdds = [55, 30, 12, 3];
+    /// <summary>Each enemy drawn for an opposition is a land combat vehicle at this chance, otherwise a BattleMech; the weight odds
+    /// pick its class either way.</summary>
+    public const double VehicleChance = .5;
+    /// <summary>A vehicle's tons count this much toward challenge ratings, relative strength and the reward: per ton it fights at
+    /// about half a BattleMech's strength.</summary>
+    public const double VehicleTonnageShare = .5;
+    /// <summary>A unit's tons as challenge ratings count them.</summary>
+    public static double ChallengeTons(MechSpec spec) => spec.IsVehicle ? spec.Tonnage * VehicleTonnageShare : spec.Tonnage;
     /// <summary>Default opposition tonnage per full company lance at no reputation and at the reputation cap.</summary>
     public const double MinChallengeTons = 100, MaxChallengeTons = 400;
     /// <summary>The summed positive reputation, in whole points, at which the default reaches its maximum.</summary>
@@ -343,24 +353,27 @@ public static class MissionGenerator
             .Select(mech => EnemyMech.Piloted(mech.Id, EnemyPilotSkills(random, points), group)).ToArray()).ToArray();
     }
 
-    /// <summary>Draws mechs by weight class while they fit under the target, then ends with the catalog mech that lands closest
-    /// to it, when that is closer than stopping short. A force always has at least one mech.</summary>
+    /// <summary>Draws units while they fit under the target, each a combat vehicle at <see cref="MissionTuning.VehicleChance"/> and
+    /// otherwise a BattleMech, of a weight class drawn by the odds; vehicles count <see cref="MissionTuning.ChallengeTons"/>. The force
+    /// then ends with the unit of the kind drawn next that lands closest to the target, when that is closer than stopping short. A force
+    /// always has at least one unit.</summary>
     internal static List<MechSpec> Fill(MissionRandom random, double target, IReadOnlyList<int> odds)
     {
-        var mechs = new List<MechSpec>(); var total = 0;
+        var units = new List<MechSpec>(); var total = 0d;
         while (true)
         {
+            var pool = random.NextDouble() < MissionTuning.VehicleChance ? VehicleCatalog.All : DraftCatalog.AllMechs;
             var weight = (MechWeightClass)random.Pick(odds);
-            var candidates = DraftCatalog.AllMechs.Where(mech => mech.WeightClass == weight).ToArray();
+            var candidates = pool.Where(unit => unit.WeightClass == weight).ToArray();
             var drawn = candidates[random.Next(candidates.Length)];
-            if (total + drawn.Tonnage <= target) { mechs.Add(drawn); total += drawn.Tonnage; continue; }
-            var miss = DraftCatalog.AllMechs.Min(mech => Math.Abs(total + mech.Tonnage - target));
-            if (mechs.Count == 0 || miss < target - total)
+            if (total + MissionTuning.ChallengeTons(drawn) <= target + 1e-9) { units.Add(drawn); total += MissionTuning.ChallengeTons(drawn); continue; }
+            var miss = pool.Min(unit => Math.Abs(total + MissionTuning.ChallengeTons(unit) - target));
+            if (units.Count == 0 || miss < target - total)
             {
-                var closest = DraftCatalog.AllMechs.Where(mech => Math.Abs(Math.Abs(total + mech.Tonnage - target) - miss) < 1e-9).ToArray();
-                mechs.Add(closest[random.Next(closest.Length)]);
+                var closest = pool.Where(unit => Math.Abs(Math.Abs(total + MissionTuning.ChallengeTons(unit) - target) - miss) < 1e-9).ToArray();
+                units.Add(closest[random.Next(closest.Length)]);
             }
-            return mechs;
+            return units;
         }
     }
 
@@ -469,9 +482,9 @@ public static class MissionGenerator
             new(PartyKind.LocalForces, null, string.Format(Pick(LocalForceNames), chart[id].Name, Pick(Surnames)));
     }
 
-    /// <summary>Enemy tonnage, each mech weighted by its pilot's rank.</summary>
+    /// <summary>Enemy tonnage, vehicles at half their tons, each unit weighted by its pilot's rank.</summary>
     public static double Difficulty(IEnumerable<EnemyMech> opposition) =>
-        opposition.Sum(item => DraftCatalog.Mech(item.MechId).Tonnage * MissionTuning.RankMultiplier[(int)item.Rank]);
+        opposition.Sum(item => MissionTuning.ChallengeTons(UnitCatalog.Spec(item.MechId)) * MissionTuning.RankMultiplier[(int)item.Rank]);
 
     private static long Round(double value) => (long)Math.Round(value / MissionTuning.RewardRounding) * MissionTuning.RewardRounding;
 }
@@ -688,7 +701,7 @@ public sealed class MissionBoard
         && Enum.IsDefined(offer.Kind) && offer.LegacyRaid is null
         && offer.Opposition is { Length: > 0 } && offer.Opposition.All(item => item is not null && Enum.IsDefined(item.Rank)
             && (item.Skills is null || item.Skills.Valid && item.Skills.Rank == item.Rank)
-            && DraftCatalog.AllMechs.Any(mech => mech.Id == item.MechId))
+            && UnitCatalog.Exists(item.MechId))
         && (offer.Kind == MissionKind.Patrol
             ? offer.PatrolLocations is >= MissionTuning.MinPatrolLocations and <= MissionTuning.MaxPatrolLocations
                 && offer.Opposition.All(item => item.Group is { } group && group >= 0 && group < offer.PatrolGroups)

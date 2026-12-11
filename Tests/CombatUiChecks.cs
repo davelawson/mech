@@ -407,7 +407,7 @@ public partial class SmokeTests
         // Force selection lists the company's own mechs, so only the mission's opposition line is checked.
         var about = tactical.MissionOppositionLabel?.Text ?? "";
         Check(about.Contains($"Expected opposition: {string.Join(" · ", strengths)}")
-            && offer.Opposition.All(item => !about.Contains(DraftCatalog.Mech(item.MechId).DisplayName)),
+            && offer.Opposition.All(item => !about.Contains(UnitCatalog.Spec(item.MechId).DisplayName)),
             $"force selection rates the opposition's relative strength without naming its mechs ({about})");
         await Capture("deployment-mission-1440x900");
         GetWindow().Size = new Vector2I(900, 500); await Frames();
@@ -437,7 +437,7 @@ public partial class SmokeTests
             .Where(label => label.IsVisibleInTree() && !tactical.Sidebar.IsAncestorOf(label)).Select(label => label.Text));
         Check(strengths.Any(text => !text.EndsWith("overwhelming", StringComparison.Ordinal))
             && details.Contains($"EXPECTED OPPOSITION\n{string.Join("\n", strengths.Select(text => $"  {text}"))}")
-            && offer.Opposition.All(item => !details.Contains(DraftCatalog.Mech(item.MechId).DisplayName)),
+            && offer.Opposition.All(item => !details.Contains(UnitCatalog.Spec(item.MechId).DisplayName)),
             $"Mission Details keeps the relative strengths from launch, without naming the mechs:\n{details}");
         foreach (var (id, lance) in lances) state.Roster.SetLance(id, lance);
         await Click(tactical.MissionDetailsBackButton);
@@ -470,9 +470,9 @@ public partial class SmokeTests
     private async Task TestSalvageUi()
     {
         var hangar = _app.Hangar; var tactical = _app.Tactical; var state = _app.State;
-        // Its lightest enemy must fit within the allotment plus the extra picks, so it can be claimed whole.
-        static int LightestWhole(MissionOffer item) =>
-            item.Opposition.Min(enemy => SalvageTuning.Picks(DraftCatalog.AllMechs.Single(mech => mech.Id == enemy.MechId).WeightClass));
+        // Its lightest enemy mech must fit within the allotment plus the extra picks, so it can be claimed whole; vehicles never can be.
+        static int LightestWhole(MissionOffer item) => item.Opposition.Select(enemy => UnitCatalog.Spec(enemy.MechId)).Where(spec => !spec.IsVehicle)
+            .Select(spec => SalvageTuning.Picks(spec.WeightClass)).DefaultIfEmpty(int.MaxValue).Min();
         var offer = state.Missions.Available.First(item => item.Kind is MissionKind.Raid or MissionKind.Defense
             && LightestWhole(item) <= item.SalvagePicks + SalvageTuning.ExtraPicks); state.AcceptMission(offer.Id);
         if (!_app.Office.Visible) _app.ShowOffice();
@@ -480,8 +480,8 @@ public partial class SmokeTests
         var mechs = state.Roster!.Mechs.Count;
         await Click(hangar.QuickLaunchButton); await Click(tactical.LaunchButton); await Land(tactical);
         var sim = tactical.Simulation!;
-        // The lightest enemy loses both legs, disabled but whole (claimable within any allotment plus the extra picks); the rest lose their center torso.
-        var enemies = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).OrderBy(unit => unit.Spec.WeightClass).ToArray();
+        // The lightest enemy mech loses both legs, disabled but whole (claimable within any allotment plus the extra picks); the rest are destroyed.
+        var enemies = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).OrderBy(unit => unit.Spec.IsVehicle).ThenBy(unit => unit.Spec.WeightClass).ToArray();
         foreach (var runner in enemies) runner.Fleeing = true;
         tactical._Process(.25); tactical.Battlefield._Process(.25); await Frames();
         Check(tactical.ObjectiveLabel.Text == "The remaining enemies are fleeing.", $"the objective says when only fleeing enemies remain: {tactical.ObjectiveLabel.Text}");
@@ -492,7 +492,7 @@ public partial class SmokeTests
         foreach (var runner in enemies) runner.Fleeing = false;
         foreach (var leg in new[] { MechLocation.LeftLeg, MechLocation.RightLeg })
             enemies[0].ApplyDamage(leg, enemies[0].Locations[leg].Armor + enemies[0].Locations[leg].Structure);
-        foreach (var enemy in enemies.Skip(1)) enemy.ApplyDamage(MechLocation.CenterTorso, 100000);
+        foreach (var enemy in enemies.Skip(1)) DestroyUnit(enemy);
         sim.Paused = false;
         // The battle winds down for a few seconds after the last enemy falls.
         for (var step = 0; step < 2000 && sim.Outcome == CombatOutcome.Ongoing; step++) { sim.Advance(CombatRules.StepSeconds); if (step % 50 == 0) await Frames(); }

@@ -60,7 +60,8 @@ public sealed partial class CombatUnit
     /// already falling, is not counted.</summary>
     internal int? AccrueKnockdownDamage(double now, int damage)
     {
-        if (damage <= 0 || Prone || KnockdownPending || Defeated) return null;
+        // A combat vehicle never falls.
+        if (damage <= 0 || Prone || KnockdownPending || Defeated || Spec.IsVehicle) return null;
         _knockdownDamage.RemoveAll(item => item.Time <= now - CombatRules.KnockdownWindowSeconds + 1e-6);
         _knockdownDamage.Add((now, damage));
         var total = _knockdownDamage.Sum(item => item.Damage);

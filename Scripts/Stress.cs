@@ -37,9 +37,13 @@ public static partial class CombatRules
     /// <summary>The chance a Panicked pilot whose check would stress them further breaks and ejects.</summary>
     public const double PanicEjectChance = .5;
     public static int StressPenalty(StressLevel level) => level switch { StressLevel.Stressed => 1, StressLevel.Panicked => 2, _ => 0 };
-    /// <summary>An enemy considers surrender or ejection once its center torso keeps half its stock structure or less.</summary>
-    public static bool CenterTorsoCrippled(CombatUnit unit) =>
-        unit.Locations[MechLocation.CenterTorso].Structure * 2 <= unit.Spec.Locations.Single(item => item.Location == MechLocation.CenterTorso).Structure;
+    /// <summary>An enemy considers surrender or ejection once its center torso keeps half its stock structure or less; a vehicle's
+    /// crew once a hull location's armour is gone or the vehicle is immobilized.</summary>
+    public static bool CenterTorsoCrippled(CombatUnit unit) => unit.Spec.IsVehicle
+        ? unit.Immobilized || unit.Locations.Values.Any(part => part.Location != MechLocation.Turret && part.Armor == 0)
+        : unit.Locations[MechLocation.CenterTorso].Structure * 2 <= unit.Spec.Locations.Single(item => item.Location == MechLocation.CenterTorso).Structure;
+    /// <summary>How a highlight says a pilot left: a MechWarrior ejects from a mech, a crew abandons its vehicle.</summary>
+    internal static string LeftUnit(CombatUnit unit) => unit.Spec.IsVehicle ? "abandoned the" : "ejected from the";
     /// <summary>A fleeing mech counts as clear of an enemy this far beyond its longest weapon range.</summary>
     public const float FleeMargin = 60;
     /// <summary>A fleeing mech leaves the battle this close to the arena edge.</summary>
@@ -201,7 +205,7 @@ public sealed partial class CombatSimulation
         // since enemy stress is never shown to the player.
         Note(unit, check.Text, unit.Side == CombatSide.Friendly && (unit.Stress != before || pushed));
         if (unit.Stress == StressLevel.Panicked && !unit.PanicHighlighted) { unit.PanicHighlighted = true; Highlight(unit, $"{Name(unit)} panicked."); }
-        if (broke) Eject(unit, "panics and ejects", $"{unit.Warrior.Callsign} panicked and ejected from the {unit.Spec.DisplayName}.");
+        if (broke) Eject(unit, "panics and ejects", $"{unit.Warrior.Callsign} panicked and {CombatRules.LeftUnit(unit)} {unit.Spec.DisplayName}.");
         // A crippled center torso is settled by surrender or ejection; any other badly damaged enemy may rout.
         else if (unit.Side == CombatSide.Enemy && EnemyAiEnabled)
         {
@@ -222,7 +226,7 @@ public sealed partial class CombatSimulation
     private void ConsiderSurrender(CombatUnit unit)
     {
         if (unit.Defeated || !CombatRules.CenterTorsoCrippled(unit)) return;
-        if (!ExpectsDefeat(unit.Side)) Eject(unit, "ejects", $"{unit.Warrior.Callsign} ejected from the crippled {unit.Spec.DisplayName}.");
+        if (!ExpectsDefeat(unit.Side)) Eject(unit, "ejects", $"{unit.Warrior.Callsign} {CombatRules.LeftUnit(unit)} crippled {unit.Spec.DisplayName}.");
         else if (!unit.SurrenderOffered) OfferSurrender(unit);
     }
 
@@ -268,7 +272,7 @@ public sealed partial class CombatSimulation
     internal void EjectOrdered(CombatUnit unit)
     {
         if (unit.Defeated) return;
-        Eject(unit, "ejects", $"{unit.Warrior.Callsign} ejected from the {unit.Spec.DisplayName} on orders.");
+        Eject(unit, "ejects", $"{unit.Warrior.Callsign} {CombatRules.LeftUnit(unit)} {unit.Spec.DisplayName} on orders.");
         // Orders are given while paused too, before the next step would see to it.
         ForgetDefeated();
     }
@@ -281,7 +285,7 @@ public sealed partial class CombatSimulation
     /// <summary>Notes the automatic ejections the step's damage caused: a destroyed center torso throws the pilot clear.</summary>
     private void NoteAutoEjections(IEnumerable<CombatUnit> ejected)
     {
-        foreach (var unit in ejected) Note(unit, "center torso destroyed · pilot ejects");
+        foreach (var unit in ejected) Note(unit, unit.Spec.IsVehicle ? "vehicle destroyed · crew bails out" : "center torso destroyed · pilot ejects");
     }
 
     /// <summary>Fleeing mechs run first to the nearest point beyond every known enemy's reach, then on away from the enemy to the
@@ -347,8 +351,8 @@ public sealed partial class CombatSimulation
         if (away.LengthSquared() < 1) away = unit.Side == CombatSide.Enemy ? Vector2.Up : Vector2.Down;
         var exposed = unit.FleeDetours == 0 && !Clear(unit.Position);
         if (exposed && unit.FleeRefuge is { } kept && Clear(kept) && unit.Position.DistanceTo(kept) >= 6) return kept;
-        var component = Terrain.Component(unit.Position);
-        bool Reachable(Vector2 point) => Terrain.Reachable(unit.Position, component, point);
+        var component = Terrain.Component(unit.Position, unit.Mobility);
+        bool Reachable(Vector2 point) => Terrain.Reachable(unit.Position, component, point, unit.Mobility);
         if (exposed)
         {
             for (var radius = 100f; radius <= CombatRules.ArenaHalfSize * 2; radius += 100)
@@ -371,7 +375,7 @@ public sealed partial class CombatSimulation
             : EdgePoints(edge).OrderBy(point => point.DistanceSquaredTo(straight)).Where(Reachable)
                 .Cast<Vector2?>().FirstOrDefault();
         unit.FleeExit = exit;
-        return exit ?? Terrain.ReachableDestination(unit.Position, straight);
+        return exit ?? Terrain.ReachableDestination(unit.Position, straight, unit.Mobility);
     }
     /// <summary>Points every 30 m along the arena's edges.</summary>
     private static IEnumerable<Vector2> EdgePoints(float edge)

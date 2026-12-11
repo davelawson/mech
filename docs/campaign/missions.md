@@ -20,7 +20,7 @@ The board then refills to ten. Acceptance leaves nine until next day; the accept
 
 - Fixed location within three jumps when posted (from current destination in transit), compatible with sides, plus its biome.
 
-- Fixed opposition filled to [challenge rating](#challenge-rating): stock mechs with Light/Medium/Heavy/Assault weights 40/35/18/7 (lighter patrol odds), unnamed challenge-generated pilots. Briefings reveal only relative strength.
+- Fixed opposition filled to [challenge rating](#challenge-rating): stock BattleMechs and land [combat vehicles](../combat/vehicles.md), each enemy a vehicle at even odds, with Light/Medium/Heavy/Assault weights 40/35/18/7 (lighter patrol odds), unnamed challenge-generated pilots and crews. Briefings reveal only relative strength.
 
 - Expiry date = posted date + estimated travel from where the company was when it was posted (finish current jump first) + 7–21 spare days, each count equally likely. Accepting keeps it as the contract deadline, so spare days spent before accepting are gone. The deadline stops time but missing it currently has no effect.
 
@@ -44,9 +44,9 @@ Every offer's opposition is filled to a target tonnage, its **challenge rating**
 
 - **Take and Holds** fill their garrison to 0.5 × the rolled tonnage, and each reinforcement wave to another 0.5 ×, so 1.0–2.0 × in all.
 
-- **Filling.** Mechs are drawn by the contract's weight odds while each still fits under the target. When the next would overshoot, the force ends with the catalog mech that lands closest to the target, if that is closer than stopping short; a force always has at least one mech. The result is usually within 10–20 t of the target.
+- **Filling.** Each enemy is drawn as a combat vehicle at 50% and otherwise as a BattleMech, of a weight class drawn by the contract's weight odds, while it still fits under the target. A vehicle counts half its tons (December 10, 2026): per ton it fights at about half a mech's strength, so vehicle-heavy forces hold more units. When the next would overshoot, the force ends with the unit of the kind drawn next that lands closest to the target, if that is closer than stopping short; a force always has at least one unit. The result is usually within 10–20 t of the target. About half the units drawn are vehicles, and most forces (about 85%) mix both.
 
-- **Pilots and reward.** The rating sets tonnage only. Pilot ranks roll separately, and the reward follows the difficulty, tonnage weighted by rank, as before, so a 200 t force of Captains pays more than a 200 t force of Corporals.
+- **Pilots and reward.** The rating sets tonnage only. Pilot ranks roll separately, and the reward follows the difficulty, tonnage (vehicles at half) weighted by rank, as before, so a 200 t force of Captains pays more than a 200 t force of Corporals.
 
 The numbers live in `MissionTuning`.
 
@@ -54,7 +54,7 @@ The numbers live in `MissionTuning`.
 
 A briefing never names the mechs to be faced, their number, their pilots' ranks or their tonnage. Instead it rates each part of the opposition: each enemy group on a patrol ("Group 1: easy"), the garrison and each wave of a Take and Hold ("Garrison: easy", "Wave 1: trivial"), and the whole opposition on a raid or a defense ("Opposing force: close fought"). There is no overall rating, so a patrol of several easy groups may add up to more than the company.
 
-The rating is the part's tonnage as a share of the company's tonnage in lances, shown only as an adjective:
+The rating is the part's tonnage, vehicles at half their tons, as a share of the company's tonnage in lances, shown only as an adjective:
 
 | Share | Adjective |
 |---|---|
@@ -109,6 +109,6 @@ A mission's enemy pilots are unnamed, called by rank and number ("Lieutenant 2")
 | Difficulty weight by rank | Private 0.6 · Private First Class 0.7 · Corporal 0.8 · Sergeant 1.0 · Lieutenant 1.25 · Captain 1.5 (`RankMultiplier`) |
 
 
-Their mechs are stock designs, undamaged with full ammunition.
+Their mechs and vehicles are stock designs, undamaged with full ammunition. A vehicle's crew is rolled and named as a pilot is, and fights, panics, surrenders and is ransomed the same way.
 
 Save compatibility: [migration reference](../migrations/saves.md#mission-offers); read only when working on older saves.

@@ -1,0 +1,2460 @@
+{
+ "SchemaVersion": 1,
+ "Note": "Land combat vehicles for mission opposition. Weapons follow each prepared model's manifest in order; tonnage, cruise MP and armour are authored BattleTech-style figures (docs/combat/vehicles.md). Armour and structure are in tenths of a stock point.",
+ "Vehicles": [
+  {
+   "Id": "behemoth",
+   "Name": "Behemoth",
+   "Model": "Behemoth",
+   "Motive": "Tracked",
+   "Tonnage": 100,
+   "Cruise": 2,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 700,
+     "Structure": 100
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 600,
+     "Structure": 100
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 600,
+     "Structure": 100
+    },
+    {
+     "Location": "Rear",
+     "Armor": 450,
+     "Structure": 100
+    },
+    {
+     "Location": "Turret",
+     "Armor": 650,
+     "Structure": 100
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Front"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Front"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Front"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Front"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "RightSide"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "RightSide"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "RightSide"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "LeftSide"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "LeftSide"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "LeftSide"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Front"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC10",
+     "Bins": 4
+    },
+    {
+     "Kind": "SRM6",
+     "Bins": 2
+    },
+    {
+     "Kind": "LRM5",
+     "Bins": 4
+    },
+    {
+     "Kind": "SRM2",
+     "Bins": 4
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "behemoth-armor",
+   "Name": "Behemoth (Armor)",
+   "Model": "BehemothArmor",
+   "Motive": "Tracked",
+   "Tonnage": 100,
+   "Cruise": 2,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 700,
+     "Structure": 100
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 600,
+     "Structure": 100
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 600,
+     "Structure": 100
+    },
+    {
+     "Location": "Rear",
+     "Armor": 450,
+     "Structure": 100
+    },
+    {
+     "Location": "Turret",
+     "Armor": 650,
+     "Structure": 100
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Front"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Front"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Front"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC10",
+     "Bins": 4
+    },
+    {
+     "Kind": "SRM6",
+     "Bins": 2
+    },
+    {
+     "Kind": "LRM5",
+     "Bins": 4
+    }
+   ]
+  },
+  {
+   "Id": "bulldog",
+   "Name": "Bulldog",
+   "Model": "Bulldog",
+   "Motive": "Tracked",
+   "Tonnage": 60,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 400,
+     "Structure": 60
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 280,
+     "Structure": 60
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 280,
+     "Structure": 60
+    },
+    {
+     "Location": "Rear",
+     "Armor": 200,
+     "Structure": 60
+    },
+    {
+     "Location": "Turret",
+     "Armor": 280,
+     "Structure": 60
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LargeLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM4",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM4",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "SRM4",
+     "Bins": 2
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "bulldog-ac2",
+   "Name": "Bulldog AC/2",
+   "Model": "BulldogAC2",
+   "Motive": "Tracked",
+   "Tonnage": 60,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 400,
+     "Structure": 60
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 280,
+     "Structure": 60
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 280,
+     "Structure": 60
+    },
+    {
+     "Location": "Rear",
+     "Armor": 200,
+     "Structure": 60
+    },
+    {
+     "Location": "Turret",
+     "Armor": 280,
+     "Structure": 60
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM4",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM4",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC2",
+     "Bins": 4
+    },
+    {
+     "Kind": "SRM4",
+     "Bins": 2
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "bulldog-lrm",
+   "Name": "Bulldog LRM",
+   "Model": "BulldogLRM",
+   "Motive": "Tracked",
+   "Tonnage": 60,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 400,
+     "Structure": 60
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 280,
+     "Structure": 60
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 280,
+     "Structure": 60
+    },
+    {
+     "Location": "Rear",
+     "Armor": 200,
+     "Structure": 60
+    },
+    {
+     "Location": "Turret",
+     "Armor": 280,
+     "Structure": 60
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LRM20",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM4",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM4",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "LRM20",
+     "Bins": 1
+    },
+    {
+     "Kind": "SRM4",
+     "Bins": 2
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "condor",
+   "Name": "Condor",
+   "Model": "Condor",
+   "Motive": "Hover",
+   "Tonnage": 50,
+   "Cruise": 8,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 300,
+     "Structure": 50
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 220,
+     "Structure": 50
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 220,
+     "Structure": 50
+    },
+    {
+     "Location": "Rear",
+     "Armor": 160,
+     "Structure": 50
+    },
+    {
+     "Location": "Turret",
+     "Armor": 220,
+     "Structure": 50
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC5",
+     "Bins": 2
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "condor-davion",
+   "Name": "Condor (Davion)",
+   "Model": "CondorDavion",
+   "Motive": "Hover",
+   "Tonnage": 50,
+   "Cruise": 8,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 300,
+     "Structure": 50
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 220,
+     "Structure": 50
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 220,
+     "Structure": 50
+    },
+    {
+     "Location": "Rear",
+     "Armor": 160,
+     "Structure": 50
+    },
+    {
+     "Location": "Turret",
+     "Armor": 220,
+     "Structure": 50
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC2",
+     "Bins": 4
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "condor-liao",
+   "Name": "Condor (Liao)",
+   "Model": "CondorLiao",
+   "Motive": "Hover",
+   "Tonnage": 50,
+   "Cruise": 8,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 300,
+     "Structure": 50
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 220,
+     "Structure": 50
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 220,
+     "Structure": 50
+    },
+    {
+     "Location": "Rear",
+     "Armor": 160,
+     "Structure": 50
+    },
+    {
+     "Location": "Turret",
+     "Armor": 220,
+     "Structure": 50
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "demolisher",
+   "Name": "Demolisher",
+   "Model": "Demolisher",
+   "Motive": "Tracked",
+   "Tonnage": 80,
+   "Cruise": 3,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 480,
+     "Structure": 80
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 340,
+     "Structure": 80
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 340,
+     "Structure": 80
+    },
+    {
+     "Location": "Rear",
+     "Armor": 240,
+     "Structure": 80
+    },
+    {
+     "Location": "Turret",
+     "Armor": 360,
+     "Structure": 80
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC20",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC20",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC20",
+     "Bins": 4
+    }
+   ]
+  },
+  {
+   "Id": "drillson",
+   "Name": "Drillson",
+   "Model": "Drillson",
+   "Motive": "Hover",
+   "Tonnage": 50,
+   "Cruise": 7,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 360,
+     "Structure": 50
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 260,
+     "Structure": 50
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 260,
+     "Structure": 50
+    },
+    {
+     "Location": "Rear",
+     "Armor": 180,
+     "Structure": 50
+    },
+    {
+     "Location": "Turret",
+     "Armor": 300,
+     "Structure": 50
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LargeLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "SRM2",
+     "Bins": 2
+    },
+    {
+     "Kind": "LRM10",
+     "Bins": 1
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "drillson-srm",
+   "Name": "Drillson SRM",
+   "Model": "DrillsonSRM",
+   "Motive": "Hover",
+   "Tonnage": 50,
+   "Cruise": 7,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 360,
+     "Structure": 50
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 260,
+     "Structure": 50
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 260,
+     "Structure": 50
+    },
+    {
+     "Location": "Rear",
+     "Armor": 180,
+     "Structure": 50
+    },
+    {
+     "Location": "Turret",
+     "Armor": 300,
+     "Structure": 50
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LargeLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Front"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Front"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Front"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "SRM2",
+     "Bins": 4
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "harasser",
+   "Name": "Harasser",
+   "Model": "Harasser",
+   "Motive": "Hover",
+   "Tonnage": 25,
+   "Cruise": 9,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 140,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 100,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 100,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 60,
+     "Structure": 30
+    },
+    {
+     "Location": "Turret",
+     "Armor": 80,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": []
+  },
+  {
+   "Id": "harasser-lrm",
+   "Name": "Harasser LRM",
+   "Model": "HarasserLRM",
+   "Motive": "Hover",
+   "Tonnage": 25,
+   "Cruise": 9,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 140,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 100,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 100,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 60,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LRM10",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "LRM10",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "hetzer",
+   "Name": "Hetzer",
+   "Model": "Hetzer",
+   "Motive": "Wheeled",
+   "Tonnage": 40,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 480,
+     "Structure": 40
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 300,
+     "Structure": 40
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 300,
+     "Structure": 40
+    },
+    {
+     "Location": "Rear",
+     "Armor": 200,
+     "Structure": 40
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC20",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC20",
+     "Bins": 2
+    }
+   ]
+  },
+  {
+   "Id": "hetzer-laser",
+   "Name": "Hetzer Laser",
+   "Model": "HetzerLaser",
+   "Motive": "Wheeled",
+   "Tonnage": 40,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 480,
+     "Structure": 40
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 300,
+     "Structure": 40
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 300,
+     "Structure": 40
+    },
+    {
+     "Location": "Rear",
+     "Armor": 200,
+     "Structure": 40
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "MediumLaser",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": []
+  },
+  {
+   "Id": "hetzer-srm",
+   "Name": "Hetzer SRM",
+   "Model": "HetzerSRM",
+   "Motive": "Wheeled",
+   "Tonnage": 40,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 480,
+     "Structure": 40
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 300,
+     "Structure": 40
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 300,
+     "Structure": 40
+    },
+    {
+     "Location": "Rear",
+     "Armor": 200,
+     "Structure": 40
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "SRM6",
+     "Location": "Front"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Front"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Front"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Front"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "SRM6",
+     "Bins": 4
+    }
+   ]
+  },
+  {
+   "Id": "j-edgar",
+   "Name": "J. Edgar",
+   "Model": "JEdgar",
+   "Motive": "Hover",
+   "Tonnage": 25,
+   "Cruise": 8,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 180,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 80,
+     "Structure": 30
+    },
+    {
+     "Location": "Turret",
+     "Armor": 120,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM2",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "SRM2",
+     "Bins": 2
+    }
+   ]
+  },
+  {
+   "Id": "j-edgar-flamer",
+   "Name": "J. Edgar Flamer",
+   "Model": "JEdgarFlamer",
+   "Motive": "Hover",
+   "Tonnage": 25,
+   "Cruise": 8,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 180,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 80,
+     "Structure": 30
+    },
+    {
+     "Location": "Turret",
+     "Armor": 120,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "Flamer",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "Flamer",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": []
+  },
+  {
+   "Id": "j-edgar-mg",
+   "Name": "J. Edgar MG",
+   "Model": "JEdgarMG",
+   "Motive": "Hover",
+   "Tonnage": 25,
+   "Cruise": 8,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 180,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 80,
+     "Structure": 30
+    },
+    {
+     "Location": "Turret",
+     "Armor": 120,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "lrm-carrier-20",
+   "Name": "LRM Carrier 20",
+   "Model": "LRMCarrier20",
+   "Motive": "Tracked",
+   "Tonnage": 60,
+   "Cruise": 3,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 140,
+     "Structure": 60
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 100,
+     "Structure": 60
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 100,
+     "Structure": 60
+    },
+    {
+     "Location": "Rear",
+     "Armor": 60,
+     "Structure": 60
+    },
+    {
+     "Location": "Turret",
+     "Armor": 80,
+     "Structure": 60
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "LRM10",
+     "Bins": 2
+    }
+   ]
+  },
+  {
+   "Id": "lrm-carrier-40",
+   "Name": "LRM Carrier 40",
+   "Model": "LRMCarrier40",
+   "Motive": "Tracked",
+   "Tonnage": 60,
+   "Cruise": 3,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 140,
+     "Structure": 60
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 100,
+     "Structure": 60
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 100,
+     "Structure": 60
+    },
+    {
+     "Location": "Rear",
+     "Armor": 60,
+     "Structure": 60
+    },
+    {
+     "Location": "Turret",
+     "Armor": 80,
+     "Structure": 60
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "LRM10",
+     "Bins": 4
+    }
+   ]
+  },
+  {
+   "Id": "lrm-carrier-60",
+   "Name": "LRM Carrier 60",
+   "Model": "LRMCarrier60",
+   "Motive": "Tracked",
+   "Tonnage": 60,
+   "Cruise": 3,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 140,
+     "Structure": 60
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 100,
+     "Structure": 60
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 100,
+     "Structure": 60
+    },
+    {
+     "Location": "Rear",
+     "Armor": 60,
+     "Structure": 60
+    },
+    {
+     "Location": "Turret",
+     "Armor": 80,
+     "Structure": 60
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "LRM10",
+     "Bins": 4
+    }
+   ]
+  },
+  {
+   "Id": "manticore",
+   "Name": "Manticore",
+   "Model": "Manticore",
+   "Motive": "Tracked",
+   "Tonnage": 60,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 440,
+     "Structure": 60
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 340,
+     "Structure": 60
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 340,
+     "Structure": 60
+    },
+    {
+     "Location": "Rear",
+     "Armor": 240,
+     "Structure": 60
+    },
+    {
+     "Location": "Turret",
+     "Armor": 400,
+     "Structure": 60
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "SRM6",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "PPC",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "SRM6",
+     "Bins": 1
+    },
+    {
+     "Kind": "LRM10",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "ontos",
+   "Name": "Ontos",
+   "Model": "Ontos",
+   "Motive": "Tracked",
+   "Tonnage": 95,
+   "Cruise": 3,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 640,
+     "Structure": 100
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 500,
+     "Structure": 100
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 500,
+     "Structure": 100
+    },
+    {
+     "Location": "Rear",
+     "Armor": 400,
+     "Structure": 100
+    },
+    {
+     "Location": "Turret",
+     "Armor": 520,
+     "Structure": 100
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "LRM5",
+     "Bins": 2
+    }
+   ]
+  },
+  {
+   "Id": "ontos-lrm",
+   "Name": "Ontos LRM",
+   "Model": "OntosLRM",
+   "Motive": "Tracked",
+   "Tonnage": 95,
+   "Cruise": 3,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 640,
+     "Structure": 100
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 500,
+     "Structure": 100
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 500,
+     "Structure": 100
+    },
+    {
+     "Location": "Rear",
+     "Armor": 400,
+     "Structure": 100
+    },
+    {
+     "Location": "Turret",
+     "Armor": 520,
+     "Structure": 100
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LRM20",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM20",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "LRM20",
+     "Bins": 2
+    },
+    {
+     "Kind": "LRM10",
+     "Bins": 2
+    }
+   ]
+  },
+  {
+   "Id": "partisan",
+   "Name": "Partisan",
+   "Model": "Partisan",
+   "Motive": "Tracked",
+   "Tonnage": 80,
+   "Cruise": 3,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 420,
+     "Structure": 80
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 320,
+     "Structure": 80
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 320,
+     "Structure": 80
+    },
+    {
+     "Location": "Rear",
+     "Armor": 220,
+     "Structure": 80
+    },
+    {
+     "Location": "Turret",
+     "Armor": 320,
+     "Structure": 80
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC5",
+     "Bins": 4
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "partisan-ac2",
+   "Name": "Partisan AC/2",
+   "Model": "PartisanAC2",
+   "Motive": "Tracked",
+   "Tonnage": 80,
+   "Cruise": 3,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 420,
+     "Structure": 80
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 320,
+     "Structure": 80
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 320,
+     "Structure": 80
+    },
+    {
+     "Location": "Rear",
+     "Armor": 220,
+     "Structure": 80
+    },
+    {
+     "Location": "Turret",
+     "Armor": 320,
+     "Structure": 80
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC2",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC2",
+     "Bins": 4
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "patton",
+   "Name": "Patton",
+   "Model": "Patton",
+   "Motive": "Tracked",
+   "Tonnage": 65,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 440,
+     "Structure": 70
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 320,
+     "Structure": 70
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 320,
+     "Structure": 70
+    },
+    {
+     "Location": "Rear",
+     "Armor": 240,
+     "Structure": 70
+    },
+    {
+     "Location": "Turret",
+     "Armor": 360,
+     "Structure": 70
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LRM5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "AC10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SmallLaser",
+     "Location": "Front"
+    },
+    {
+     "Kind": "Flamer",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "LRM5",
+     "Bins": 1
+    },
+    {
+     "Kind": "AC10",
+     "Bins": 2
+    }
+   ]
+  },
+  {
+   "Id": "po",
+   "Name": "Po",
+   "Model": "Po",
+   "Motive": "Tracked",
+   "Tonnage": 60,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 440,
+     "Structure": 60
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 320,
+     "Structure": 60
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 320,
+     "Structure": 60
+    },
+    {
+     "Location": "Rear",
+     "Armor": 200,
+     "Structure": 60
+    },
+    {
+     "Location": "Turret",
+     "Armor": 320,
+     "Structure": 60
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC10",
+     "Bins": 2
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "riverjack",
+   "Name": "Riverjack",
+   "Model": "Riverjack",
+   "Motive": "Wheeled",
+   "Tonnage": 10,
+   "Cruise": 10,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 100,
+     "Structure": 10
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 70,
+     "Structure": 10
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 70,
+     "Structure": 10
+    },
+    {
+     "Location": "Rear",
+     "Armor": 40,
+     "Structure": 10
+    },
+    {
+     "Location": "Turret",
+     "Armor": 40,
+     "Structure": 10
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "MachineGun",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "riverjack-inferno",
+   "Name": "Riverjack Inferno",
+   "Model": "RiverjackInferno",
+   "Motive": "Wheeled",
+   "Tonnage": 10,
+   "Cruise": 10,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 100,
+     "Structure": 10
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 70,
+     "Structure": 10
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 70,
+     "Structure": 10
+    },
+    {
+     "Location": "Rear",
+     "Armor": 40,
+     "Structure": 10
+    },
+    {
+     "Location": "Turret",
+     "Armor": 40,
+     "Structure": 10
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "SRM2",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "SRM2",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "riverjack-srm",
+   "Name": "Riverjack SRM",
+   "Model": "RiverjackSRM",
+   "Motive": "Wheeled",
+   "Tonnage": 10,
+   "Cruise": 10,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 100,
+     "Structure": 10
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 70,
+     "Structure": 10
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 70,
+     "Structure": 10
+    },
+    {
+     "Location": "Rear",
+     "Armor": 40,
+     "Structure": 10
+    },
+    {
+     "Location": "Turret",
+     "Armor": 40,
+     "Structure": 10
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "SRM2",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "SRM2",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "schrek",
+   "Name": "Schrek",
+   "Model": "Schrek",
+   "Motive": "Tracked",
+   "Tonnage": 30,
+   "Cruise": 3,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 140,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 100,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 100,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 60,
+     "Structure": 30
+    },
+    {
+     "Location": "Turret",
+     "Armor": 80,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "PPC",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "PPC",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "PPC",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "scorpion",
+   "Name": "Scorpion",
+   "Model": "Scorpion",
+   "Motive": "Tracked",
+   "Tonnage": 25,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 180,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 80,
+     "Structure": 30
+    },
+    {
+     "Location": "Turret",
+     "Armor": 120,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC5",
+     "Bins": 2
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "scorpion-laser",
+   "Name": "Scorpion Laser",
+   "Model": "ScorpionLaser",
+   "Motive": "Tracked",
+   "Tonnage": 25,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 180,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 80,
+     "Structure": 30
+    },
+    {
+     "Location": "Turret",
+     "Armor": 120,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MediumLaser",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "scorpion-lrm",
+   "Name": "Scorpion LRM",
+   "Model": "ScorpionLRM",
+   "Motive": "Tracked",
+   "Tonnage": 25,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 180,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 80,
+     "Structure": 30
+    },
+    {
+     "Location": "Turret",
+     "Armor": 120,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "LRM10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM5",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "LRM10",
+     "Bins": 1
+    },
+    {
+     "Kind": "LRM5",
+     "Bins": 1
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "scorpion-srm",
+   "Name": "Scorpion SRM",
+   "Model": "ScorpionSRM",
+   "Motive": "Tracked",
+   "Tonnage": 25,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 180,
+     "Structure": 30
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 130,
+     "Structure": 30
+    },
+    {
+     "Location": "Rear",
+     "Armor": 80,
+     "Structure": 30
+    },
+    {
+     "Location": "Turret",
+     "Armor": 120,
+     "Structure": 30
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "SRM6",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Turret"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "SRM6",
+     "Bins": 2
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "von-luckner",
+   "Name": "Von Luckner",
+   "Model": "VonLuckner",
+   "Motive": "Tracked",
+   "Tonnage": 75,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 560,
+     "Structure": 80
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 440,
+     "Structure": 80
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 440,
+     "Structure": 80
+    },
+    {
+     "Location": "Rear",
+     "Armor": 340,
+     "Structure": 80
+    },
+    {
+     "Location": "Turret",
+     "Armor": 460,
+     "Structure": 80
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC20",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM4",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM6",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Front"
+    },
+    {
+     "Kind": "Flamer",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC20",
+     "Bins": 2
+    },
+    {
+     "Kind": "SRM4",
+     "Bins": 1
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    },
+    {
+     "Kind": "SRM6",
+     "Bins": 2
+    },
+    {
+     "Kind": "LRM10",
+     "Bins": 1
+    }
+   ]
+  },
+  {
+   "Id": "von-luckner-k70",
+   "Name": "Von Luckner K70",
+   "Model": "VonLucknerK70",
+   "Motive": "Tracked",
+   "Tonnage": 75,
+   "Cruise": 4,
+   "Locations": [
+    {
+     "Location": "Front",
+     "Armor": 560,
+     "Structure": 80
+    },
+    {
+     "Location": "LeftSide",
+     "Armor": 440,
+     "Structure": 80
+    },
+    {
+     "Location": "RightSide",
+     "Armor": 440,
+     "Structure": 80
+    },
+    {
+     "Location": "Rear",
+     "Armor": 340,
+     "Structure": 80
+    },
+    {
+     "Location": "Turret",
+     "Armor": 460,
+     "Structure": 80
+    }
+   ],
+   "Weapons": [
+    {
+     "Kind": "AC10",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "SRM4",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "MachineGun",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "PPC",
+     "Location": "Turret"
+    },
+    {
+     "Kind": "LRM10",
+     "Location": "Front"
+    },
+    {
+     "Kind": "Flamer",
+     "Location": "Front"
+    }
+   ],
+   "Ammo": [
+    {
+     "Kind": "AC10",
+     "Bins": 2
+    },
+    {
+     "Kind": "SRM4",
+     "Bins": 1
+    },
+    {
+     "Kind": "MachineGun",
+     "Bins": 1
+    },
+    {
+     "Kind": "LRM10",
+     "Bins": 1
+    }
+   ]
+  }
+ ]
+}

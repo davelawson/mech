@@ -135,7 +135,7 @@ public partial class SmokeTests
                 hangar.Preview.Gait = PreviewGait.Idle;
                 await Capture($"{spec.Id}-hangar-{size.X}x{size.Y}");
             }
-            foreach (var location in Enum.GetValues<MechLocation>())
+            foreach (var location in UnitLocations.Mech)
             {
                 model.SetCondition(part => part != location);
                 Check(Meshes(model.Locations[location]).All(mesh => !mesh.IsVisibleInTree()),

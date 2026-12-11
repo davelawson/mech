@@ -216,6 +216,7 @@ public sealed partial class CombatSimulation
         simulation.Patrol = new PatrolState(layout, layout.Posts.Length); simulation._patrolRandom = new Random(seed ^ 0x7A11);
         // The company drops in the zone on its start edge, centred where its start positions lie; the groups keep their posts.
         simulation.LandAll(new DropZone(layout.StartEdge, layout.StartCenter), null, dropPhase);
+        simulation.SettleVehicles(simulation.Units);
         return simulation;
     }
 

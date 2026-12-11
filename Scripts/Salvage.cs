@@ -26,7 +26,7 @@ public static class Salvage
 {
     /// <summary>Every enemy mech left on the field gives its working weapons, ammunition bins, heat sinks and jump jets in locations
     /// with structure left, one pick each; one not destroyed (disabled, ejected, headless or unarmed) can also be claimed whole,
-    /// priced by weight class. Surrendered mechs stay with their pilots' side, and fled mechs are gone. A field the opposition
+    /// priced by weight class. A combat vehicle gives only its working weapons and bins: the company fields no vehicles. Surrendered mechs stay with their pilots' side, and fled mechs are gone. A field the opposition
     /// still holds, as when a patrol extracts past mechs still fighting, gives nothing.</summary>
     public static IReadOnlyList<SalvageOption> Pool(MissionReport report)
     {
@@ -34,8 +34,8 @@ public static class Salvage
         if (report.EnemyHoldsField) return pool;
         foreach (var enemy in report.Enemies.Where(item => item.Status is not (CombatStatus.Surrendered or CombatStatus.Fled or CombatStatus.Extracted or CombatStatus.Inbound)))
         {
-            var spec = DraftCatalog.Mech(enemy.MechId);
-            if (enemy.Status != CombatStatus.Destroyed)
+            var spec = UnitCatalog.Spec(enemy.MechId);
+            if (enemy.Status != CombatStatus.Destroyed && !spec.IsVehicle)
                 pool.Add(new(enemy.UnitId, null, spec.DisplayName, null, SalvageTuning.Picks(spec.WeightClass)));
             foreach (var item in enemy.Equipment.Where(item => item.Condition == ComponentCondition.Operational && Repairs.Storable(spec, item.Id)))
                 pool.Add(new(enemy.UnitId, item.Id, ItemName(spec, item.Id), Loadout.StorageId(spec, item.Id), 1));

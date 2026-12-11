@@ -194,7 +194,7 @@ public static partial class CombatRules
         MechLocation.RightArm => [MechLocation.RightTorso],
         MechLocation.LeftLeg => [MechLocation.CenterTorso, MechLocation.LeftTorso],
         MechLocation.RightLeg => [MechLocation.CenterTorso, MechLocation.RightTorso],
-        _ => throw new ArgumentOutOfRangeException(nameof(location))
+        _ => VehicleAdjacent(location)
     };
     public static Vector2 Clamp(Vector2 point) => point.Clamp(
         Vector2.One * (-ArenaHalfSize + UnitRadius), Vector2.One * (ArenaHalfSize - UnitRadius));
@@ -323,7 +323,14 @@ public sealed partial class CombatUnit
             usable.Sum(item => item.PreferredRange * item.Damage) / usable.Sum(item => item.Damage),
             CombatRules.WeaponRangeScale, 15 * CombatRules.WeaponRangeScale));
     }
-    public bool Intact(MechLocation location) => Locations[location].Structure > 0;
+    /// <summary>A location the unit has, still standing. A location of the other kind of unit (a vehicle's head, a mech's turret) counts
+    /// as intact, so mech-only rules leave vehicles alone and the reverse.</summary>
+    public bool Intact(MechLocation location) => !Locations.TryGetValue(location, out var part) || part.Structure > 0;
+    /// <summary>The ground this unit may cross: a BattleMech walks, a vehicle goes by its motive type.</summary>
+    public Mobility Mobility => Spec.Vehicle?.Motive switch
+    {
+        null => Mobility.Legged, VehicleMotive.Hover => Mobility.Hover, _ => Mobility.Ground
+    };
     /// <summary>Physically able to fire: the weapon and at least one compatible bin survive, whether or not it holds shots.</summary>
     public bool WeaponIntact(CombatWeapon weapon) => Intact(weapon.Spec.Location)
         && Equipment[weapon.Spec.Id] != ComponentCondition.Destroyed
@@ -348,15 +355,17 @@ public sealed partial class CombatUnit
     /// <summary>Left the battlefield through a patrol's extraction zone: out of the fight, but neither disabled nor destroyed.</summary>
     public bool Extracted { get; internal set; }
     /// <summary>Only a lost center torso destroys a mech. A lost head, both legs lost, a struck cockpit or an ejected pilot disable
-    /// it; losing every weapon does not.</summary>
+    /// it; losing every weapon does not. A vehicle is destroyed with any hull location or by a catastrophic critical, and disabled
+    /// when its crew is killed or bails out.</summary>
     public CombatStatus Status => Inbound ? CombatStatus.Inbound : Extracted ? CombatStatus.Extracted : Fled ? CombatStatus.Fled : Surrendered ? CombatStatus.Surrendered
+        : Spec.IsVehicle ? VehicleStatus
         : !Intact(MechLocation.CenterTorso) ? CombatStatus.Destroyed
         : !Intact(MechLocation.Head) || (!Intact(MechLocation.LeftLeg) && !Intact(MechLocation.RightLeg)) || CockpitHit || Ejected
             ? CombatStatus.Disabled : Shutdown ? CombatStatus.Shutdown : CombatStatus.Active;
     public bool Active => Status == CombatStatus.Active;
     /// <summary>The MechWarrior dies when the head is destroyed or a critical hit strikes the cockpit, unless they ejected first.
     /// A destroyed center torso always ejects the pilot before any overkill reaches the head.</summary>
-    public bool WarriorKilled => !Ejected && (!Intact(MechLocation.Head) || CockpitHit);
+    public bool WarriorKilled => !Ejected && (Spec.IsVehicle ? CrewKilled : !Intact(MechLocation.Head) || CockpitHit);
     public bool Defeated => IsDefeated(Status);
     /// <summary>Out of the fight. An extracted mech counts too: nothing can target, follow or order it any longer; so does an inbound
     /// reinforcement until it arrives.</summary>
@@ -366,9 +375,9 @@ public sealed partial class CombatUnit
     public bool Solid => Status is not (CombatStatus.Destroyed or CombatStatus.Extracted or CombatStatus.Fled or CombatStatus.Inbound);
     /// <summary>Not on the battlefield: extracted, fled, or not yet arrived.</summary>
     public bool OffField => Extracted || Fled || Inbound;
-    private float Mobility => Defeated ? 0 : (!Intact(MechLocation.LeftLeg) || !Intact(MechLocation.RightLeg)) ? .5f : 1;
-    public float UnheatedWalkingSpeed => CombatRules.MovementSpeed(Spec, MovementMode.Walk) * Mobility * CriticalSpeedMultiplier;
-    public float UnheatedRunningSpeed => CombatRules.MovementSpeed(Spec, MovementMode.Run) * Mobility * CriticalSpeedMultiplier;
+    private float LegMobility => Defeated ? 0 : (!Intact(MechLocation.LeftLeg) || !Intact(MechLocation.RightLeg)) ? .5f : 1;
+    public float UnheatedWalkingSpeed => CombatRules.MovementSpeed(Spec, MovementMode.Walk) * LegMobility * CriticalSpeedMultiplier;
+    public float UnheatedRunningSpeed => CombatRules.MovementSpeed(Spec, MovementMode.Run) * LegMobility * CriticalSpeedMultiplier;
     public float WalkingSpeed => Active && !Prone ? UnheatedWalkingSpeed * HeatSpeedMultiplier : 0;
     public float RunningSpeed => Active && !Prone ? UnheatedRunningSpeed * HeatSpeedMultiplier : 0;
     /// <summary>Walking and running speeds with heat but not shutdown or a fall: the gauge's notches and the Walk/Run presets.</summary>
@@ -381,7 +390,7 @@ public sealed partial class CombatUnit
     // Nine / walk seconds to full run, half that to stop, at the walk for the mech's actual mass.
     public float Acceleration => UnheatedRunningSpeed * CombatRules.WalkPoints(Spec) / 9f;
     public float Braking => Acceleration * 2;
-    public float TurnRate => Mathf.DegToRad(15 * CombatRules.WalkPoints(Spec)) * GyroMultiplier;
+    public float TurnRate => Immobilized ? 0 : Mathf.DegToRad(15 * CombatRules.WalkPoints(Spec)) * GyroMultiplier;
     public int ArmorLost => Locations.Values.Sum(item => item.InitialArmor - item.Armor + item.InitialRearArmor - item.RearArmor);
     public int StructureLost => Locations.Values.Sum(item => item.InitialStructure - item.Structure);
     /// <summary>Armour and structure removed by damage itself, so a shot's credited damage leaves out an arm lost with its torso.</summary>
@@ -391,6 +400,7 @@ public sealed partial class CombatUnit
     public void ApplyDamage(MechLocation location, int damage, Vector2? attackFrom = null)
     {
         if (damage < 0) throw new ArgumentOutOfRangeException(nameof(damage));
+        if (Spec.IsVehicle) { ApplyVehicleDamage(location, damage); return; }
         while (damage > 0)
         {
             var part = Locations[location];
@@ -423,8 +433,8 @@ public sealed partial class CombatUnit
         }
     }
     /// <summary>A destroyed center torso throws the pilot clear before any overkill reaches the head.</summary>
-    internal void AutoEject() { if (!Ejected && Intact(MechLocation.Head) && !CockpitHit) { Ejected = true; AutoEjected = true; Injuries++; } }
-    /// <summary>The pilot ejected because the center torso was destroyed.</summary>
+    internal void AutoEject() { if (!Ejected && Intact(MechLocation.Head) && !CockpitHit && !CrewKilled) { Ejected = true; AutoEjected = true; Injuries++; } }
+    /// <summary>The pilot ejected because the center torso was destroyed, or a vehicle's crew bailed out as it was destroyed.</summary>
     public bool AutoEjected { get; private set; }
     /// <summary>The enemies this MechWarrior's hits took out of the fight, or whose MechWarriors they killed, in order.</summary>
     internal List<BattleKill> KillLog { get; } = [];
@@ -598,7 +608,7 @@ public sealed partial class CombatSimulation
     {
         var force = DeployedForce(roster, selected);
         var friendly = force.Select(source => Deployed(source, roster.Pilot(source)!.Spec, pristine: false) with { Progress = roster.Pilot(source)!.Progress }).ToArray();
-        var enemy = offer.Opposition.Select((item, i) => Stock(DraftCatalog.Mech(item.MechId), MissionTuning.EnemyPilot(item, i + 1))
+        var enemy = offer.Opposition.Select((item, i) => Stock(UnitCatalog.Spec(item.MechId), MissionTuning.EnemyPilot(item, i + 1))
             with { Group = item.Group, Wave = item.Wave }).ToArray();
         var world = biome ?? StarChart.Instance[offer.SystemId].Biome ?? Biome.Valley;
         var combatSeed = seed ?? Random.Shared.Next(); var fieldSeed = terrainSeed ?? Random.Shared.Next();
@@ -654,6 +664,7 @@ public sealed partial class CombatSimulation
         }
         var simulation = new CombatSimulation(units, seed, terrain);
         simulation.LandAll(DropZone.Standard(edge), DropZone.Standard(DropZone.Opposite(edge)), dropPhase);
+        simulation.SettleVehicles(simulation.Units);
         return simulation;
         static CombatUnit Unit(DeployedMech mech, string id, CombatSide side) =>
             new(id, mech.Spec, mech.Pilot, side, mech.Locations, mech.Equipment, mech.Ammo, Vector2.Zero, mech.Lance) { Progress = mech.Progress ?? SkillProgress.None };
@@ -686,7 +697,8 @@ public sealed partial class CombatSimulation
     {
         var attacker = Unit(shot.AttackerId);
         var enemy = attacker.Side != target.Side;
-        var pilot = target.Intact(MechLocation.Head) ? KillManner.Cockpit : KillManner.Head;
+        var pilot = target.Spec.IsVehicle ? target.Status == CombatStatus.Destroyed ? KillManner.Destroyed : KillManner.Cockpit
+            : target.Intact(MechLocation.Head) ? KillManner.Cockpit : KillManner.Head;
         if (kill)
             attacker.KillLog.Add(new(Elapsed, target.Spec.DisplayName, shot.Weapon,
                 pilotKilled ? pilot : target.Status == CombatStatus.Destroyed ? KillManner.Destroyed : KillManner.Disabled));
@@ -757,9 +769,9 @@ public sealed partial class CombatSimulation
             // Reserve separate destinations even when the clicked point is against a boundary.
             var from = start(group[i]);
             var offset = new Vector2((i % 2 - (group.Length > 1 ? .5f : 0)) * 36, i / 2 * 36);
-            var goal = Terrain.ReachableDestination(from, destination + offset);
+            var goal = Terrain.ReachableDestination(from, destination + offset, group[i].Mobility);
             for (var attempt = 0; assigned.Any(point => point.DistanceTo(goal) < CombatRules.UnitRadius * 2.1f) && attempt < 100; attempt++)
-                goal = Terrain.ReachableDestination(from, destination + Vector2.FromAngle(attempt * 2.4f) * (30 + attempt * 2.25f));
+                goal = Terrain.ReachableDestination(from, destination + Vector2.FromAngle(attempt * 2.4f) * (30 + attempt * 2.25f), group[i].Mobility);
             assigned.Add(goal);
         }
         return assigned;
@@ -840,6 +852,7 @@ public sealed partial class CombatSimulation
             foreach (var weapon in unit.Weapons) weapon.Remaining = Math.Max(0, weapon.Remaining - delta);
             unit.InterferenceRemaining = Math.Max(0, Math.Round(unit.InterferenceRemaining - CombatRules.StepSeconds, 9));
             unit.AdvanceStandUp(CombatRules.StepSeconds, Elapsed);
+            unit.AdvanceVehicle(CombatRules.StepSeconds);
         }
         HighlightShutdowns();
         RefreshDetection();
@@ -894,16 +907,16 @@ public sealed partial class CombatSimulation
                 var salvo = CombatRules.FiresSalvo(weapon.Spec.Kind);
                 // Each missile rolls its own hit and location at the salvo's chance.
                 CombatMissile[] missiles = salvo ? Enumerable.Range(0, weapon.Spec.DamageProfile.ProjectileCount)
-                    .Select(_ => { var draw = HitRoll(); return new CombatMissile(draw < chance, draw, RollLocation()); }).ToArray() : [];
+                    .Select(_ => { var draw = HitRoll(); return new CombatMissile(draw < chance, draw, RollLocation(target, unit.Position)); }).ToArray() : [];
                 var roll = salvo ? missiles.Min(missile => missile.Roll) : HitRoll();
                 var hit = roll < chance;
-                var location = salvo ? (missiles.FirstOrDefault(missile => missile.Hit) ?? missiles[0]).Location : RollLocation();
+                var location = salvo ? (missiles.FirstOrDefault(missile => missile.Hit) ?? missiles[0]).Location : RollLocation(target, unit.Position);
                 var laser = hit && CombatRules.IsLaser(weapon.Spec.Kind);
                 var shell = CombatRules.IsAutocannon(weapon.Spec.Kind);
                 var ppc = CombatRules.IsPpc(weapon.Spec.Kind);
                 var bullets = CombatRules.IsMachineGun(weapon.Spec.Kind);
                 // A burn only spreads to an adjacent location across a target in motion at the moment it is struck.
-                var second = !laser ? (MechLocation?)null : LaserSecondLocationOverride?.Invoke(location) ?? (target.InMotion ? RollAdjacentLocation(location) : location);
+                var second = !laser ? (MechLocation?)null : LaserSecondLocationOverride?.Invoke(location) ?? (target.InMotion ? RollAdjacentLocation(location, target) : location);
                 var distance = unit.Position.DistanceTo(target.Position);
                 var burn = laser ? weapon.DamageAt(distance) : 0;
                 var damage = !hit ? 0 : laser ? CombatRules.LaserFirstHalf(burn)
@@ -916,7 +929,7 @@ public sealed partial class CombatSimulation
                     FlightSeconds = shell ? CombatRules.ShellFlightSeconds(distance) : bullets ? CombatRules.BulletFlightSeconds(distance) : ppc ? CombatRules.PpcFlightSeconds(distance, weapon.Spec) : CombatRules.IsSrm(weapon.Spec.Kind) ? CombatRules.SrmFlightSeconds(distance)
                         : salvo ? CombatRules.MissileFlightSeconds(distance) : 0,
                     Missiles = missiles, MissileDamage = salvo ? weapon.Spec.DamageProfile.PerProjectile : 0,
-                    Indirect = spotter is not null, SpotterId = spotter?.Id, Splashes = ppc && hit ? RollSplash(location, CombatRules.PpcSplash(weapon.Damage)) : []
+                    Indirect = spotter is not null, SpotterId = spotter?.Id, Splashes = ppc && hit ? RollSplash(location, CombatRules.PpcSplash(weapon.Damage), target) : []
                 };
                 shots.Add(shot); target.ShotAtSinceCheck = true; target.LastShotAt = Elapsed;
                 if (Patrol is not null) HeardFire(unit, target, shot);
@@ -937,7 +950,7 @@ public sealed partial class CombatSimulation
             var before = target.Locations.Values.ToDictionary(part => part.Location,
                 part => (part.Armor, part.RearArmor, part.Structure));
             var status = target.Status; var ejected = target.Ejected; var killed = target.WarriorKilled;
-            var whole = target.Intact(MechLocation.Head) && target.Intact(MechLocation.CenterTorso);
+            var whole = target.Whole;
             var (absorbedArmor, absorbedStructure) = (target.AbsorbedArmor, target.AbsorbedStructure);
             _explosionArmor = _explosionStructure = 0; _fatalExplosion = null;
             var criticals = new List<CombatCritical>();
@@ -953,6 +966,8 @@ public sealed partial class CombatSimulation
                 }, criticals);
                 target.InterferenceRemaining = CombatRules.InterferenceSeconds;
             }
+            if (target.Spec.IsVehicle && target.AbsorbedArmor + target.AbsorbedStructure > absorbedArmor + absorbedStructure)
+                VehicleHitEffects(target, shot, criticals);
             var damage = target.Locations.Values.Select(part => new CombatDamage(part.Location,
                 before[part.Location].Armor - part.Armor, before[part.Location].RearArmor - part.RearArmor,
                 before[part.Location].Structure - part.Structure, before[part.Location].Structure > 0 && part.Structure == 0))
@@ -1086,14 +1101,14 @@ public sealed partial class CombatSimulation
             {
                 var range = unit.Weapons.Where(weapon => weapon.Enabled && unit.WeaponUsable(weapon))
                     .Select(weapon => weapon.MaximumRange).DefaultIfEmpty(unit.PreferredDistance).Max();
-                unit.FiringPosition = Terrain.FiringPosition(unit.Position, target.Position, unit.PreferredDistance, range);
+                unit.FiringPosition = Terrain.FiringPosition(unit.Position, target.Position, unit.PreferredDistance, range, unit.Mobility);
                 unit.NextFiringSearch = Elapsed + 1;
             }
             return unit.FiringPosition;
         }
         if (Math.Abs(away.Length() - unit.PreferredDistance) <= 12) return null;
         reverse = away.Length() < unit.PreferredDistance;
-        return Terrain.ReachableDestination(unit.Position, target.Position + away.Normalized() * unit.PreferredDistance);
+        return Terrain.ReachableDestination(unit.Position, target.Position + away.Normalized() * unit.PreferredDistance, unit.Mobility);
     }
     private void MoveUnit(CombatUnit unit, float delta)
     {
@@ -1112,7 +1127,7 @@ public sealed partial class CombatSimulation
                 foreach (var angle in new[] { 0f, .52f, -.52f, 1.05f, -1.05f, 1.57f, -1.57f, Mathf.Pi })
                 {
                     var followGoal = Terrain.ReachableDestination(unit.Position,
-                        leader.Position + away.Normalized().Rotated(angle) * CombatRules.FollowDistance);
+                        leader.Position + away.Normalized().Rotated(angle) * CombatRules.FollowDistance, unit.Mobility);
                     if (Units.Any(other => other != unit && other.Solid
                         && other.Position.DistanceTo(followGoal) < CombatRules.UnitRadius * 2.1f)) continue;
                     goal = followGoal;
@@ -1153,7 +1168,7 @@ public sealed partial class CombatSimulation
             if ((unit.Route.Count == 0 || !float.IsFinite(unit.RouteGoal.X) || unit.RouteGoal.DistanceTo(desired) > 22.5f || finishing)
                 && (fresh || Elapsed + 1e-9 >= unit.NextPathAt) && _routeSearches < CombatRules.RouteSearchesPerStep)
             {
-                unit.Route = Terrain.FindPath(unit.Position, desired); unit.RouteIndex = 0; unit.RouteGoal = desired; _routeSearches++;
+                unit.Route = Terrain.FindPath(unit.Position, desired, unit.Mobility); unit.RouteIndex = 0; unit.RouteGoal = desired; _routeSearches++;
                 // A route that ends where the mech stands leads nowhere: the mech is stranded, or already as near the goal as it can get.
                 unit.PathPlans++; unit.PathFailed = unit.Route.Count == 0 || unit.Route[^1].DistanceTo(unit.Position) < 6;
                 unit.NextPathAt = Elapsed + (unit.PathFailed ? CombatRules.PathRetrySeconds : CombatRules.PathReplanSeconds);
@@ -1161,7 +1176,7 @@ public sealed partial class CombatSimulation
             // Corners are cut only where the way to the next waypoint is clear, so a mech never cuts round the end of a cliff and
             // presses against it for ever; on reaching a waypoint it always moves on.
             while (unit.RouteIndex < unit.Route.Count - 1 && unit.Position.DistanceTo(unit.Route[unit.RouteIndex]) < 16.5f
-                && (unit.Position.DistanceTo(unit.Route[unit.RouteIndex]) < 6 || Terrain.CanTraverse(unit.Position, unit.Route[unit.RouteIndex + 1])))
+                && (unit.Position.DistanceTo(unit.Route[unit.RouteIndex]) < 6 || Terrain.CanTraverse(unit.Position, unit.Route[unit.RouteIndex + 1], unit.Mobility)))
                 unit.RouteIndex++;
             if (AiJump(unit, desired)) return;
             if (unit.RouteIndex < unit.Route.Count) goal = unit.Route[unit.RouteIndex];
@@ -1185,7 +1200,7 @@ public sealed partial class CombatSimulation
             // Brake into sharp turns. Broad moving turns retain forward travel, never lateral sliding.
             if (error < Mathf.DegToRad(60))
             {
-                var limit = (reverse ? Math.Min(unit.DesiredSpeed, unit.WalkingSpeed) : unit.Speed) * Terrain.SpeedFactor(unit.Position);
+                var limit = (reverse ? Math.Min(unit.DesiredSpeed, unit.WalkingSpeed) : unit.Speed) * Terrain.SpeedFactor(unit.Position, unit.Mobility);
                 var arrivalSpeed = Mathf.Sqrt(2 * unit.Braking * Math.Max(0, remaining.Length() - 5.4f));
                 desiredSpeed = Math.Min(limit * Mathf.Cos(error), arrivalSpeed) * (reverse ? -1 : 1);
             }
@@ -1205,7 +1220,7 @@ public sealed partial class CombatSimulation
             // short step on is clear, the mech steps across the sliver rather than stopping against it for ever.
             var across = unit.Position + unit.Facing * Math.Sign(travel) * ShortSteps[0];
             if (Math.Abs(travel) < ShortSteps[0] && Blocked(unit, candidate) && CombatRules.Clamp(across).DistanceSquaredTo(across) < 1e-10f
-                && Terrain.Passable(across) && !Blocked(unit, across))
+                && Terrain.Passable(across, unit.Mobility) && !Blocked(unit, across))
                 candidate = across;
             if (CombatRules.Clamp(candidate).DistanceSquaredTo(candidate) > 1e-10f || Blocked(unit, candidate))
             {
@@ -1258,7 +1273,7 @@ public sealed partial class CombatSimulation
         return direction;
     }
     // A jumping mech occupies only its landing point.
-    private bool Blocked(CombatUnit unit, Vector2 candidate) => !Terrain.CanTraverse(unit.Position, candidate) || Units.Any(other => other != unit && other.Solid
+    private bool Blocked(CombatUnit unit, Vector2 candidate) => !Terrain.CanTraverse(unit.Position, candidate, unit.Mobility) || Units.Any(other => other != unit && other.Solid
         && DistanceToSegment(other.Airborne ? other.JumpTo : other.Position, unit.Position, candidate) < CombatRules.UnitRadius * 2);
     private static float DistanceToSegment(Vector2 point, Vector2 from, Vector2 to)
     {
@@ -1309,18 +1324,18 @@ public sealed partial class CombatSimulation
             .OrderBy(item => VegetationModifier(item.Position, target.Position))
             .ThenBy(item => item.Position.DistanceSquaredTo(target.Position)).FirstOrDefault();
     }
-    private MechLocation RollAdjacentLocation(MechLocation location)
+    private MechLocation RollAdjacentLocation(MechLocation location, CombatUnit target)
     {
-        var adjacent = CombatRules.AdjacentLocations(location);
+        var adjacent = CombatRules.AdjacentLocations(location).Where(target.Locations.ContainsKey).ToArray();
         var roll = _random.Next(adjacent.Sum(CombatRules.LocationWeight));
         foreach (var candidate in adjacent)
             if ((roll -= CombatRules.LocationWeight(candidate)) < 0) return candidate;
         throw new InvalidOperationException();
     }
     // Each splash chunk lands on an equally likely adjacent non-head location.
-    private CombatSplash[] RollSplash(MechLocation location, int damage)
+    private CombatSplash[] RollSplash(MechLocation location, int damage, CombatUnit target)
     {
-        var adjacent = CombatRules.PpcSplashLocations(location).ToArray();
+        var adjacent = CombatRules.PpcSplashLocations(location).Where(target.Locations.ContainsKey).ToArray();
         return Enumerable.Range(0, (damage + CombatRules.SplashChunk - 1) / CombatRules.SplashChunk)
             .Select(i => new CombatSplash(adjacent[_random.Next(adjacent.Length)], Math.Min(CombatRules.SplashChunk, damage - i * CombatRules.SplashChunk))).ToArray();
     }
@@ -1329,7 +1344,10 @@ public sealed partial class CombatSimulation
     internal Func<MechLocation>? HitLocationOverride { get; set; }
     internal Func<MechLocation, MechLocation>? LaserSecondLocationOverride { get; set; }
     private double HitRoll() => HitRollOverride?.Invoke() ?? _random.NextDouble();
-    private MechLocation RollLocation() => HitLocationOverride?.Invoke() ?? (_random.Next(1, 7) + _random.Next(1, 7)) switch
+    /// <summary>A hit's location on <paramref name="target"/>; a vehicle's follows the side a shot from <paramref name="from"/> strikes.</summary>
+    private MechLocation RollLocation(CombatUnit target, Vector2 from) => HitLocationOverride?.Invoke()
+        ?? (target.Spec.IsVehicle ? RollVehicleLocation(target, from) : RollMechLocation());
+    private MechLocation RollMechLocation() => (_random.Next(1, 7) + _random.Next(1, 7)) switch
     {
         2 or 7 => MechLocation.CenterTorso, 3 or 4 => MechLocation.RightArm, 5 => MechLocation.RightLeg,
         6 => MechLocation.RightTorso, 8 => MechLocation.LeftTorso, 9 => MechLocation.LeftLeg,

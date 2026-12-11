@@ -57,7 +57,7 @@ public sealed partial class BattlefieldTerrain
     /// <summary>Grid nodes near a deck, where height and passability must test it.</summary>
     private readonly bool[]? _deckNear;
     /// <summary>Waypoints along a bridge edge of the navigation graph, by its two nodes.</summary>
-    private readonly Dictionary<(int, int), Vector2[]> _vias = [];
+
 
     /// <summary>On a road, a bridge deck or a settlement's streets.</summary>
     public bool OnRoad(Vector2 point)
@@ -137,19 +137,19 @@ public sealed partial class BattlefieldTerrain
         return null;
     }
     /// <summary>Bridges join the walkable ground at their two approaches with one navigation edge each way, routed along the deck.</summary>
-    private void BridgeEdges()
+    private void BridgeEdges(Navigation nav)
     {
         foreach (var deck in _decks)
         {
             var near = deck.From - deck.Direction * 25; var far = deck.From + deck.Direction * (deck.Length + 25);
-            int Approach(Vector2 end) => Enumerable.Range(0, _walkable.Length)
-                .Where(index => _walkable[index] && Point(index).DistanceSquaredTo(end) <= 60 * 60)
-                .OrderBy(index => Point(index).DistanceSquaredTo(end)).Where(index => CanTraverse(Point(index), end)).DefaultIfEmpty(-1).First();
+            int Approach(Vector2 end) => Enumerable.Range(0, nav.Walkable.Length)
+                .Where(index => nav.Walkable[index] && Point(index).DistanceSquaredTo(end) <= 60 * 60)
+                .OrderBy(index => Point(index).DistanceSquaredTo(end)).Where(index => CanTraverse(Point(index), end, nav.Mobility)).DefaultIfEmpty(-1).First();
             var (from, to) = (Approach(near), Approach(far));
-            if (from < 0 || to < 0 || from == to || !CanTraverse(near, far)) continue;
+            if (from < 0 || to < 0 || from == to || !CanTraverse(near, far, nav.Mobility)) continue;
             var cost = (Point(from).DistanceTo(near) + near.DistanceTo(far) + far.DistanceTo(Point(to))) / RoadSpeed;
-            _neighbors[from].Add(new(to, cost)); _neighbors[to].Add(new(from, cost));
-            _vias[(from, to)] = [near, far]; _vias[(to, from)] = [far, near];
+            nav.Neighbors[from].Add(new(to, cost)); nav.Neighbors[to].Add(new(from, cost));
+            nav.Vias[(from, to)] = [near, far]; nav.Vias[(to, from)] = [far, near];
         }
     }
 

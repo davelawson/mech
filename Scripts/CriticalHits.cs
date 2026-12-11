@@ -89,7 +89,7 @@ public sealed partial class CombatUnit
     /// <summary>A damaged engine heats the mech while it runs; a shut-down mech's engine adds nothing until it restarts.</summary>
     public double EngineHeatRate => !Active ? 0
         : Levels(ComponentKind.FusionEngine) * CombatRules.EngineHeatPerLevel / CombatRules.HeatClockSeconds;
-    public float SensorRangeMultiplier => Math.Max(0, 1 - Levels(ComponentKind.Sensors) * CombatRules.SensorRangeLossPerLevel);
+    public float SensorRangeMultiplier => Math.Max(0, 1 - (Levels(ComponentKind.Sensors) + VehicleSensorHits) * CombatRules.SensorRangeLossPerLevel);
     public float GyroMultiplier => Math.Max(0, 1 - Levels(ComponentKind.Gyro) * CombatRules.GyroSpeedLossPerLevel);
     /// <summary>Ground speed left by gyro, hip and leg actuator damage. A damaged hip halves speed like a lost leg, and does not
     /// add to one.</summary>
@@ -97,6 +97,7 @@ public sealed partial class CombatUnit
     {
         get
         {
+            if (Spec.IsVehicle) return VehicleSpeedMultiplier;
             var legLost = !Intact(MechLocation.LeftLeg) || !Intact(MechLocation.RightLeg);
             var hip = !legLost && Levels(ComponentKind.Hip) > 0 ? CombatRules.HipSpeedMultiplier : 1;
             var actuators = Levels(ComponentKind.UpperLegActuator) + Levels(ComponentKind.LowerLegActuator) + Levels(ComponentKind.FootActuator);
@@ -105,10 +106,10 @@ public sealed partial class CombatUnit
     }
     /// <summary>The weapon's target-number penalty from critical damage: its own damage, sensors, and its arm's actuators.</summary>
     public int CriticalAimModifier(CombatWeapon weapon) =>
-        WeaponDamageAimModifier(weapon) + SensorsAimModifier + ShoulderAimModifier(weapon) + ArmActuatorAimModifier(weapon);
+        WeaponDamageAimModifier(weapon) + SensorsAimModifier + ShoulderAimModifier(weapon) + ArmActuatorAimModifier(weapon) + StabilizerAimModifier(weapon);
     internal int WeaponDamageAimModifier(CombatWeapon weapon) =>
         Equipment[weapon.Spec.Id] == ComponentCondition.Damaged ? CombatRules.DamagedWeaponModifier : 0;
-    internal int SensorsAimModifier => Levels(ComponentKind.Sensors) * CombatRules.SensorsModifierPerLevel;
+    internal int SensorsAimModifier => (Levels(ComponentKind.Sensors) + VehicleSensorHits) * CombatRules.SensorsModifierPerLevel;
     internal int ShoulderAimModifier(CombatWeapon weapon) => weapon.Spec.Location is MechLocation.LeftArm or MechLocation.RightArm
         ? Levels(ComponentKind.Shoulder, weapon.Spec.Location) * CombatRules.ShoulderModifier : 0;
     internal int ArmActuatorAimModifier(CombatWeapon weapon) => weapon.Spec.Location is MechLocation.LeftArm or MechLocation.RightArm
@@ -178,7 +179,7 @@ public sealed partial class CombatUnit
     /// <summary>Equipment as the mission report carries it home: anything in a lost location counts as destroyed, and damaged
     /// items keep their hits.</summary>
     internal EquipmentCondition[] ReportedEquipment() => _equipment.Select(item =>
-        !Intact(Location(item.Key)) || item.Value == ComponentCondition.Destroyed ? new EquipmentCondition(item.Key, ComponentCondition.Destroyed)
+        !Intact(Location(item.Key)) || Catastrophic || item.Value == ComponentCondition.Destroyed ? new EquipmentCondition(item.Key, ComponentCondition.Destroyed)
         // An ejection blows the cockpit open: it needs Repair All before the mech deploys again.
         : Ejected && item.Value == ComponentCondition.Operational && Spec.Components.Any(part => part.Id == item.Key && part.Kind == ComponentKind.Cockpit)
             ? new EquipmentCondition(item.Key, ComponentCondition.Damaged, 1)
@@ -213,7 +214,10 @@ public sealed partial class CombatSimulation
         // Locations are fixed before rolling, so damage from an explosion the rolls set off gets only its own rolls.
         foreach (var location in target.Locations.Values.Where(part => part.Structure < before[part.Location] && part.Structure > 0)
             .Select(part => part.Location).ToArray())
-            if (target.Status != CombatStatus.Destroyed) RollCriticals(target, location, log);
+            if (target.Status != CombatStatus.Destroyed)
+            {
+                if (target.Spec.IsVehicle) RollVehicleCriticals(target, location, log); else RollCriticals(target, location, log);
+            }
     }
 
     /// <summary>Damages one location as a single hit does, rolling for critical hits; for checks that need criticals without

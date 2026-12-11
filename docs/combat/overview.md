@@ -64,7 +64,7 @@ The combat menu permits immediate End Simulation (Withdraw in missions). When on
 
 - Destructible buildings/bridges/terrain, flowing-water animation, rivers originating inside the map, advanced cover-seeking.
 
-- Infantry, vehicles, aircraft and other combatants.
+- Infantry, VTOLs, aircraft and other combatants; the company fielding [combat vehicles](vehicles.md).
 
 - Internal heat damage, heat-triggered ammo explosions, water cooling bonuses, Death from Above and casualties beyond specified death/injury rules.
 

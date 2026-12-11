@@ -71,6 +71,8 @@ public sealed partial class CombatUnit
     internal void AdvanceHeat(double delta) => AddHeat((MovementHeatRate + EngineHeatRate - CoolingRate + AmbientHeatRate) * delta);
     internal void AddHeat(double amount)
     {
+        // A combat vehicle's engine and weapons never build heat (docs/combat/vehicles.md).
+        if (Spec.IsVehicle) return;
         // Normalize numerical drift so an exact threshold is not crossed a step early.
         Heat = Math.Max(0, Math.Round(Heat + amount, 9));
         CheckLifeSupport();

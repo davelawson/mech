@@ -179,6 +179,7 @@ internal static partial class CombatChecks
         CheckKnockdowns(check);
         CheckStress(check);
         CheckBattleSummary(check);
+        CheckVehicles(check);
 
     }
     /// <summary>Fast-forward steps the same fixed steps four times as fast, and the battle state carries the speed.</summary>

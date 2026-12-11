@@ -16,7 +16,11 @@ public sealed record CombatUnitState(string Id, Vector2 Position, Vector2 Destin
     bool Prone = false, double StandUpRemaining = 0, double? FellAt = null, double? StoodAt = null, bool KnockdownPending = false,
     bool MaintainRange = true, int AmmoEconomy = 0, StressLevel Stress = StressLevel.Calm, bool Ejected = false, bool Surrendered = false,
     bool SurrenderOffered = false, bool Fleeing = false, bool Fled = false, WeaponTally[]? Tallies = null, SkillUse? Use = null, bool Inbound = false,
-    QueuedOrder[]? Queue = null, double SpeedEvasiveness = 0, double JankEvasiveness = 0);
+    QueuedOrder[]? Queue = null, double SpeedEvasiveness = 0, double JankEvasiveness = 0, CombatVehicleState? Vehicle = null);
+
+/// <summary>A combat vehicle's battle damage beyond its locations: motive damage, crew and turret (docs/combat/vehicles.md).</summary>
+public sealed record CombatVehicleState(float MotiveLoss, bool Immobilized, double CrewStunnedRemaining, bool CrewKilled, bool TurretJammed,
+    int SensorHits, bool Catastrophic);
 
 public sealed record CombatContactState(CombatSide Side, string UnitId, ContactLevel Level, Vector2 LastKnownPosition, double LastSeenAt, string? SpottedBy = null);
 
@@ -38,7 +42,8 @@ public sealed partial class CombatUnit
         Weapons.Select(item => item.Enabled).ToArray(), Weapons.Select(item => item.Remaining).ToArray(), _ammo.Select(item => item.Shots).ToArray(), Kills, Extracted,
         EquipmentState(), Injuries, LifeSupportInjury, Prone, StandUpRemaining, FellAt, StoodAt, KnockdownPending, MaintainRange, AmmoEconomy,
         Stress, Ejected, Surrendered, SurrenderOffered, Fleeing, Fled, Weapons.Select(item => item.Tally).ToArray(), Use, Inbound,
-        QueuedOrders.Count == 0 ? null : [.. QueuedOrders], SpeedEvasiveness, JankEvasiveness);
+        QueuedOrders.Count == 0 ? null : [.. QueuedOrders], SpeedEvasiveness, JankEvasiveness,
+        Spec.IsVehicle ? new(MotiveLoss, Immobilized, CrewStunnedRemaining, CrewKilled, TurretJammed, VehicleSensorHits, Catastrophic) : null);
 
     /// <summary>Takes on the leader's state, except the pose, which <see cref="CombatSimulation"/> blends toward it.</summary>
     internal void Apply(CombatUnitState state)
@@ -72,6 +77,11 @@ public sealed partial class CombatUnit
         Fleeing = state.Fleeing; Fled = state.Fled; Use = state.Use ?? SkillUse.None; Inbound = state.Inbound; QueuedOrders = state.Queue ?? [];
         SpeedEvasiveness = state.SpeedEvasiveness; JankEvasiveness = state.JankEvasiveness;
         Prone = state.Prone; StandUpRemaining = state.StandUpRemaining; FellAt = state.FellAt; StoodAt = state.StoodAt; KnockdownPending = state.KnockdownPending;
+        if (state.Vehicle is { } vehicle)
+        {
+            MotiveLoss = vehicle.MotiveLoss; Immobilized = vehicle.Immobilized; CrewStunnedRemaining = vehicle.CrewStunnedRemaining;
+            CrewKilled = vehicle.CrewKilled; TurretJammed = vehicle.TurretJammed; VehicleSensorHits = vehicle.SensorHits; Catastrophic = vehicle.Catastrophic;
+        }
     }
 }
 

@@ -58,6 +58,7 @@ public partial class MechModel : Node3D
     /// <paramref name="hullOutline"/> the armor carries no outline pass; the battlefield draws its silhouette instead.</summary>
     public static MechModel Create(MechSpec spec, CombatSide side, MountMap? mounts = null, int? lance = null, bool hullOutline = true)
     {
+        if (spec.Vehicle is { } vehicle) return CreateVehicle(spec, vehicle, side, lance, hullOutline);
         var model = new MechModel { Name = "MechModel", ChassisId = spec.Id };
         model.Mounts = mounts ?? WeaponMounts.Resolve(spec);
         model.Scale = Vector3.One * (.9f + spec.Tonnage / 200f) * MetresPerModelUnit;
@@ -71,7 +72,7 @@ public partial class MechModel : Node3D
             if (prepared is not null) model._outlineWidth = .65f;
             model._outline.SetShaderParameter("outline_width", model._outlineWidth);
         }
-        foreach (var location in Enum.GetValues<MechLocation>())
+        foreach (var location in UnitLocations.Mech)
         {
             var root = new Node3D { Name = location.ToString() };
             model.AddChild(root); model._locations[location] = root;

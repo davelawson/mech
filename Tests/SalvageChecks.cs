@@ -21,7 +21,8 @@ internal static class SalvageChecks
         for (ulong seed = 7; ; seed++)
         {
             campaign = CampaignChecks.NewCompany(seed); save = campaign.Snapshot();
-            offer = save.Missions!.Offers.FirstOrDefault(item => item.Opposition.Length >= 3
+            // Mechs only: vehicles are never claimed whole and lose no legs.
+            offer = save.Missions!.Offers.FirstOrDefault(item => item.Opposition.Length >= 3 && item.Opposition.All(enemy => !UnitCatalog.Spec(enemy.MechId).IsVehicle)
                 && SalvageTuning.Picks(DraftCatalog.Mech(item.Opposition[0].MechId).WeightClass) < MissionTuning.MaxSalvagePicks && item.Kind is MissionKind.Raid or MissionKind.Defense
                 && item.Employer.Faction is { } faction && faction != Faction.ComStar);
             if (offer is not null) break;

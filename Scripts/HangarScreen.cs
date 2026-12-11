@@ -206,7 +206,7 @@ public partial class HangarScreen : Control
         Board = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Pass };
         AddChild(Board);
         _boardContent = new Control { MouseFilter = MouseFilterEnum.Pass }; Board.AddChild(_boardContent);
-        foreach (var location in Enum.GetValues<MechLocation>())
+        foreach (var location in UnitLocations.Mech)
         {
             var panel = new HangarLocationPanel(location); _boardContent.AddChild(panel); _locations[location] = panel;
             panel.Dropped += (id, purchase, mount) => Install(id, location, mount, purchase);

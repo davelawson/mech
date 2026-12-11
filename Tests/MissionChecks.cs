@@ -53,6 +53,7 @@ internal static class MissionChecks
         CheckChallenge(check);
         CheckPatrols(chart, check);
         CheckTakeAndHold(chart, check);
+        CheckVehicleOpposition(check);
         NegotiationChecks.Run(check);
 
         var unseen = Campaign.Restore(campaign.Snapshot());
@@ -321,7 +322,7 @@ internal static class MissionChecks
         check(Math.Abs(MissionGenerator.ChallengeTonnage(two, mixed, 2) - .5 * MissionGenerator.ChallengeTonnage(one, mixed, 4)) < 1e-9,
             "the challenge tonnage is a quarter of the per-lance default for each mech in lances");
         var fills = Enumerable.Range(0, 300).Select(i => (Target: 80.0 + i * 2, Mechs: MissionGenerator.Fill(new MissionRandom((ulong)i), 80 + i * 2, MissionTuning.WeightOdds))).ToArray();
-        var worst = fills.Max(item => Math.Abs(item.Mechs.Sum(mech => mech.Tonnage) - item.Target));
+        var worst = fills.Max(item => Math.Abs(item.Mechs.Sum(MissionTuning.ChallengeTons) - item.Target));
         check(fills.All(item => item.Mechs.Count > 0) && worst <= 20, $"an opposition is filled to within 20 t of its target (worst {worst:0} t)");
         CheckEnemyPilots(none, mixed, honored, check);
     }
@@ -365,6 +366,25 @@ internal static class MissionChecks
             "difficulty weights Private 0.6 and Private First Class 0.7, below Corporal's 0.8");
     }
 
+    /// <summary>Every enemy drawn is a combat vehicle or a BattleMech at even odds, and a vehicle counts half its tons.</summary>
+    private static void CheckVehicleOpposition(Action<bool, string> check)
+    {
+        var units = SampleOffers.Value.SelectMany(offer => offer.Opposition).Select(item => UnitCatalog.Spec(item.MechId)).ToArray();
+        var vehicles = units.Count(item => item.IsVehicle) / (double)units.Length;
+        // About half the units drawn are vehicles (52% over these offers).
+        check(vehicles is > .45 and < .62 && units.Where(item => item.IsVehicle).Select(item => item.Id).Distinct().Count() > 30,
+            $"oppositions mix combat vehicles and BattleMechs, drawn at even odds ({vehicles:P0} vehicles)");
+        check(SampleOffers.Value.Count(offer => offer.Opposition.Any(item => UnitCatalog.Spec(item.MechId).IsVehicle)
+            && offer.Opposition.Any(item => !UnitCatalog.Spec(item.MechId).IsVehicle)) > SampleOffers.Value.Length / 2,
+            "most oppositions hold both vehicles and mechs (84% over these offers)");
+        var mixed = new[] { EnemyMech.Piloted("scorpion", EnemySkills.Uniform(WarriorExperience.Sergeant)), EnemyMech.Piloted("griffin", EnemySkills.Uniform(WarriorExperience.Sergeant)) };
+        var offer = SampleOffers.Value.First(item => item.Kind == MissionKind.Raid) with { Opposition = mixed };
+        check(Math.Abs(offer.OppositionTonnage - (12.5 + 55)) < 1e-9 && Math.Abs(MissionGenerator.Difficulty(mixed) - 67.5) < 1e-9
+            && offer.OppositionParts.Single().Tonnage == 67.5,
+            "a 25-ton Scorpion counts 12.5 t toward the challenge, the relative strength and the reward");
+        check(RelativeStrength.Adjective(199.5, 400) == "trivial" && RelativeStrength.Adjective(200, 400) == "easy", "half tons rate like whole ones");
+    }
+
     private static void CheckPatrols(StarChart chart, Action<bool, string> check)
     {
         var patrols = SampleOffers.Value
@@ -373,16 +393,16 @@ internal static class MissionChecks
             .Where(offer => offer.Kind is MissionKind.Raid or MissionKind.Defense).ToArray();
         var ratio = patrols.Average(offer => offer.OppositionTonnage) / others.Average(offer => offer.OppositionTonnage);
         check(ratio is > 1.35 and < 1.65, $"patrols field half as much tonnage again as raids and defenses ({ratio:0.00}×)");
-        var light = patrols.SelectMany(offer => offer.Opposition).Average(item => DraftCatalog.Mech(item.MechId).Tonnage);
-        var usual = others.SelectMany(offer => offer.Opposition).Average(item => DraftCatalog.Mech(item.MechId).Tonnage);
-        check(light < usual - 3, $"patrol mechs are lighter on average ({light:0} t against {usual:0} t)");
+        var light = patrols.SelectMany(offer => offer.Opposition).Average(item => UnitCatalog.Spec(item.MechId).Tonnage);
+        var usual = others.SelectMany(offer => offer.Opposition).Average(item => UnitCatalog.Spec(item.MechId).Tonnage);
+        check(light < usual - 3, $"patrol units are lighter on average ({light:0} t against {usual:0} t)");
         var counts = patrols.GroupBy(offer => offer.PatrolLocations).ToDictionary(group => group.Key, group => group.Count() * 100.0 / patrols.Length);
         check(counts.Keys.Order().SequenceEqual([2, 3, 4]) && counts[2] is > 18 and < 32 && counts[3] is > 34 and < 56 && counts[4] is > 23 and < 37,
             $"patrols have 2, 3 or 4 locations about 25/45/30% of the time ({string.Join(", ", counts.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}: {pair.Value:0}%"))})");
         var unbalanced = patrols.Where(offer => offer.PatrolGroups > 1).Select(offer =>
         {
             var tons = Enumerable.Range(0, offer.PatrolGroups).Select(group => offer.Opposition.Where(item => item.Group == group)
-                .Sum(item => DraftCatalog.Mech(item.MechId).Tonnage)).ToArray();
+                .Sum(item => MissionTuning.ChallengeTons(UnitCatalog.Spec(item.MechId)))).ToArray();
             return tons.Max() - tons.Min();
         }).Max();
         check(unbalanced <= 45, $"a patrol's groups carry similar tonnage (largest spread {unbalanced} t)");
@@ -407,7 +427,7 @@ internal static class MissionChecks
         check(waves.Keys.Order().SequenceEqual([1, 2, 3]) && waves.Values.All(share => share is > 26 and < 40),
             $"a Take and Hold has 1, 2 or 3 reinforcement waves, about equally often ({string.Join(", ", waves.OrderBy(pair => pair.Key).Select(pair => $"{pair.Key}: {pair.Value:0}%"))})");
         double Share(int wave) => holds.Where(offer => offer.ReinforcementWaves >= wave)
-            .Average(offer => offer.Opposition.Where(item => item.Wave == wave).Sum(item => DraftCatalog.Mech(item.MechId).Tonnage)) / standard;
+            .Average(offer => offer.Opposition.Where(item => item.Wave == wave).Sum(item => MissionTuning.ChallengeTons(UnitCatalog.Spec(item.MechId)))) / standard;
         var shares = Enumerable.Range(0, MissionTuning.MaxWaves + 1).Select(Share).ToArray();
         check(shares.All(share => share is > .4 and < .62),
             $"the garrison and each wave carry about half of a raid's tonnage ({string.Join(", ", shares.Select(share => $"{share:0.00}×"))})");
@@ -542,7 +562,9 @@ internal static class MissionChecks
         var friends = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
         friends[0].ApplyDamage(MechLocation.Head, 10000);
         friends[1].ApplyDamage(MechLocation.LeftArm, 20);
-        sim.Units.First(unit => unit.Side == CombatSide.Enemy).ApplyDamage(MechLocation.Head, 10000);
+        // The first enemy's pilot dies: a mech's with its head, a vehicle's crew to a critical hit.
+        var foe = sim.Units.First(unit => unit.Side == CombatSide.Enemy);
+        if (foe.Spec.IsVehicle) foe.CrewKilled = true; else foe.ApplyDamage(MechLocation.Head, 10000);
         sim.End();
         var report = sim.MissionReport();
         check(report.Outcome == MissionOutcome.Failure && report.EnemyWarriorsSpared == offer.Opposition.Length - 1

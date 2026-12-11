@@ -47,6 +47,8 @@ Right click shouldn't go back a screen here (opt the Lobby out of right-click ba
 
 - A control zone capture that stalls and starts again (control falls back to the enemy's end, then the company pushes again) is called *We're claiming an objective.* again. Consider calling each side's capture once per zone.
 
+- Combat vehicles are silent or play mech footsteps. Give tracked, wheeled and hover vehicles their own engine sounds.
+
 ## Campaign
 
 ### Drafting Interface
@@ -135,6 +137,10 @@ Starting mechs should be deducted from a budget
 
 - The challenge rating counts mechs in lances but not their weight: two lights meet the same tonnage as two assaults.
 
+- Every enemy is a combat vehicle at even odds (`MissionTuning.VehicleChance`) whoever the opponent. Consider varying the share by opponent, such as more vehicles for pirates and local forces.
+
+- VTOLs (the Warrior and Igor models) and the SRM carriers are left out of the vehicle catalog: VTOLs need flight rules and the carriers' SRM-10 launchers aren't modelled. Bring them into the opposition.
+
 ### Salvage Screen
 
 - Make the list reasonable
@@ -188,6 +194,8 @@ Starting mechs should be deducted from a budget
 - A mech whose only working weapons are LRMs doesn't back away when its target is inside their minimum range. In the Lunar catapult engagement (`TerrainEngagements` test) this stalls the battle.
 
 - Mechs' preferred range is a third of each weapon's reach, weighted by full damage. It ignores laser damage falloff and LRMs' freedom from the range penalty, so LRM boats could stand further off and laser mechs could close in.
+
+- Combat vehicles use the mech tactics unchanged. Tanks don't keep their front armour toward the enemy, turretless vehicles such as the Hetzer don't aim with the hull deliberately, and hovercraft don't seek water routes the company can't follow.
 
 ### Balance
 
@@ -264,6 +272,8 @@ Starting mechs should be deducted from a budget
 
 - Firing arc fill tints a wedge shared by several weapon classes only in the first class's colour.
 
+- A destroyed combat vehicle only settles at a tilt. Leave a burning, smoking wreck instead.
+
 ### Mech Details Panel
 
 - The speed gauge reads 0 km/h while a mech is jumping; show the jump's ground speed, which the to-hit tooltip already does.
@@ -315,6 +325,8 @@ Starting mechs should be deducted from a budget
 - A little stranded ground is left (about 0.05% of passable ground: thin strips along the arena edge and narrow channels). Jumps no longer land there, but a mech sliding along a cliff could still walk in. Consider marking it impassable with a finer check.
 
 - Scatter small boulders around larger rock formations.
+
+- Generation guarantees routes between deployment zones only for mechs, so a deep unbridged river (over 2.5 m) can cut tracked and wheeled vehicles off from the company. Guarantee routes for them too, such as by bridging or fording rivers that cross the arena.
 
 - The talus boulders at cliff feet still use the old lump model; draw them with the new boulder and boulder pile formations so they match.
 

@@ -55,7 +55,7 @@ public partial class SmokeTests : Node
         new("mech-visuals", Setup.None, async () =>
         {
             TestMechTextures(); await TestMechVisuals(); await TestChassisVisuals(); await TestAdditionalChassis(); await TestFinalChassis(); await TestAdditionalBatch(); await TestWeaponMounts(); await TestJumpVisuals(); await TestStandUpVisuals(); await TestRunningGaits();
-            TestVehicleModels();
+            TestVehicleModels(); await TestVehicleBattle();
         }),
         new("layout", Setup.Drafted, TestResizing),
         new("update", Setup.Menu, async () =>
@@ -409,8 +409,8 @@ public partial class SmokeTests : Node
             var offer = board.Available[i]; var terms = _app.Missions.TermsText;
             var visibleText = string.Join("\n", _app.Missions.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => label.IsVisibleInTree()).Select(label => label.Text));
             Check(_app.Missions.MissionName.Text == offer.Name && !terms.Contains($"{offer.OppositionTonnage} t") && !visibleText.Contains($"{offer.OppositionTonnage} t")
-                && offer.Opposition.All(item => !terms.Contains(DraftCatalog.Mech(item.MechId).DisplayName) && !terms.Contains($"{item.Rank}")
-                    && !visibleText.Contains(DraftCatalog.Mech(item.MechId).DisplayName) && !visibleText.Contains($"{item.Rank}")),
+                && offer.Opposition.All(item => !terms.Contains(UnitCatalog.Spec(item.MechId).DisplayName) && !terms.Contains($"{item.Rank}")
+                    && !visibleText.Contains(UnitCatalog.Spec(item.MechId).DisplayName) && !visibleText.Contains($"{item.Rank}")),
                 $"the offer does not tell the mechs, pilot ranks or tonnage to be faced:\n{terms}");
         }
         _app.Missions.MissionButtons[0].EmitSignal(BaseButton.SignalName.Pressed);

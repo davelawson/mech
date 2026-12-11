@@ -25,6 +25,8 @@ Excess damage from the blow that destroys a location transfers immediately. Tran
 
 ## Location loss and defeat
 
+Combat vehicles have [their own locations and defeat](vehicles.md#damage-and-defeat); the rules below are a mech's.
+
 - A location is destroyed when its internal structure reaches zero; its mounted weapons cease functioning.
 
 - Destroying a side torso also destroys its attached arm.

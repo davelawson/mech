@@ -44,7 +44,7 @@ Individual seeded simulation trees have positions/sizes; co-op replicas rebuild 
 
 ## Lakes, rivers and the sea
 
-Water, ice and lava conform to the heightfield. **Lakes** flood connected low ground until intended area or spill level, with flat surfaces and unchanged beds unless an irregular bowl is needed. Keep away from drop zones, clear areas and settlements; volcanic pools start in calderas. Only Tropical/Archipelago water deeper than 8 m is impassable; other biomes remain wadeable at any depth.
+Water, ice and lava conform to the heightfield. **Lakes** flood connected low ground until intended area or spill level, with flat surfaces and unchanged beds unless an irregular bowl is needed. Keep away from drop zones, clear areas and settlements; volcanic pools start in calderas. Only Tropical/Archipelago water deeper than 8 m is impassable; other biomes remain wadeable at any depth. [Combat vehicles](vehicles.md#terrain) cross water by their motive type.
 
 **Sea:** Archipelago uses one level over ~40% of the map, shallow at shores/deep offshore; settlements stay dry. Raise sand bars where needed to connect spawns, rendezvous, clearings and objective settlement.
 

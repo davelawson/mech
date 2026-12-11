@@ -245,7 +245,7 @@ internal static partial class CombatChecks
             var sim = CombatSimulation.DeployMissionOnTerrain(roster, deployed.Select(mech => mech.Id), offer, 5, 183, terrain: BattlefieldTerrain.Flat);
             var enemies = sim.Units.Where(unit => unit.Side == CombatSide.Enemy).ToArray();
             enemies[0].Surrendered = true; enemies[1].Fled = true;
-            foreach (var other in enemies.Skip(2)) other.ApplyDamage(MechLocation.CenterTorso, 100000);
+            foreach (var other in enemies.Skip(2)) other.ApplyDamage(other.Spec.IsVehicle ? MechLocation.Front : MechLocation.CenterTorso, 100000);
             if (!won) sim.Units.First(unit => unit.Side == CombatSide.Friendly).ApplyDamage(MechLocation.CenterTorso, 100000);
             sim.NerveChecksEnabled = false; foreach (var unit in sim.Units) unit.Firing = FiringMode.HoldFire;
             if (won) { sim.Paused = false; sim.Advance(CombatRules.WindDownSeconds + .1); } else sim.End();

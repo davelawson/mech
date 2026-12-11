@@ -19,8 +19,9 @@ public sealed partial class CombatUnit
     public float ConditionFraction => Share(Locations.Values.Sum(part => part.Armor + part.RearArmor + part.Structure),
         Spec.Locations.Sum(part => part.Armor + part.RearArmor + part.Structure));
     /// <summary>The worse of the head's and the center torso's front armour and structure left, which a condition bar is coloured by:
-    /// losing either ends the mech's fight.</summary>
-    public float VitalFraction => new[] { MechLocation.Head, MechLocation.CenterTorso }.Min(location =>
+    /// losing either ends the mech's fight. A vehicle's is its worst hull location, since losing any ends its fight.</summary>
+    public float VitalFraction => (Spec.IsVehicle ? Locations.Keys.Where(location => location != MechLocation.Turret).ToArray()
+        : [MechLocation.Head, MechLocation.CenterTorso]).Min(location =>
     {
         var spec = Spec.Locations.Single(part => part.Location == location); var part = Locations[location];
         return part.Structure <= 0 ? 0 : Share(part.Armor + part.Structure, spec.Armor + spec.Structure);

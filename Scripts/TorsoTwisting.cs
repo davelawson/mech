@@ -3,7 +3,9 @@ using Godot;
 namespace Mech;
 
 /// <summary>Which arc a weapon fires through, from its mount.</summary>
-public enum FiringArcDirection { Forward, LeftArm, RightArm, Leg, Rear }
+/// <summary>Which arc a weapon fires through, from its mount. A vehicle's turret guns fire Forward about the turret, its front guns
+/// Leg (about the hull's heading), its side guns LeftSide and RightSide, and its rear guns Rear about the hull.</summary>
+public enum FiringArcDirection { Forward, LeftArm, RightArm, Leg, Rear, LeftSide, RightSide }
 
 /// <summary>A piece of the firing arc overlay's outline: Radial runs out from the mech at angle At, Start to End metres; otherwise an
 /// arc at range At from angle Start to End (radians, as <see cref="Vector2.Angle"/> measures). Classes are every class along it.</summary>
@@ -25,7 +27,12 @@ public static partial class CombatRules
     public static bool IsTorso(MechLocation location) => location is
         MechLocation.CenterTorso or MechLocation.LeftTorso or MechLocation.RightTorso;
     public static bool IsLeg(MechLocation location) => location is MechLocation.LeftLeg or MechLocation.RightLeg;
-    public static FiringArcDirection ArcDirection(WeaponSpec weapon) => weapon.Rear ? FiringArcDirection.Rear
+    public static FiringArcDirection ArcDirection(WeaponSpec weapon) => UnitLocations.IsVehicle(weapon.Location) ? weapon.Location switch
+        {
+            MechLocation.Turret => FiringArcDirection.Forward, MechLocation.LeftSide => FiringArcDirection.LeftSide,
+            MechLocation.RightSide => FiringArcDirection.RightSide, MechLocation.Rear => FiringArcDirection.Rear, _ => FiringArcDirection.Leg
+        }
+        : weapon.Rear ? FiringArcDirection.Rear
         : IsLeg(weapon.Location) ? FiringArcDirection.Leg : weapon.Location switch
         {
             MechLocation.LeftArm => FiringArcDirection.LeftArm, MechLocation.RightArm => FiringArcDirection.RightArm,
@@ -35,7 +42,9 @@ public static partial class CombatRules
     public static (Vector2 Facing, float From, float To) FiringArc(CombatUnit unit, FiringArcDirection direction) => direction switch
     {
         FiringArcDirection.Leg => (unit.Facing, -FiringHalfArc, FiringHalfArc),
-        FiringArcDirection.Rear => (-unit.TorsoFacing, -FiringHalfArc, FiringHalfArc),
+        FiringArcDirection.Rear => (unit.Spec.IsVehicle ? -unit.Facing : -unit.TorsoFacing, -FiringHalfArc, FiringHalfArc),
+        FiringArcDirection.LeftSide => (unit.Facing.Rotated(-Mathf.Pi / 2), -FiringHalfArc, FiringHalfArc),
+        FiringArcDirection.RightSide => (unit.Facing.Rotated(Mathf.Pi / 2), -FiringHalfArc, FiringHalfArc),
         FiringArcDirection.LeftArm => (unit.TorsoFacing, -FiringHalfArc - ArmArcExtension, FiringHalfArc),
         FiringArcDirection.RightArm => (unit.TorsoFacing, -FiringHalfArc, FiringHalfArc + ArmArcExtension),
         _ => (unit.TorsoFacing, -FiringHalfArc, FiringHalfArc)
@@ -135,6 +144,8 @@ public static partial class CombatRules
     public static bool ReachableByTwist(CombatUnit unit, CombatUnit target, CombatWeapon weapon)
     {
         var direction = ArcDirection(weapon.Spec);
+        // A working turret turns all the way round; a vehicle's hull guns turn only with the hull.
+        if (unit.Spec.IsVehicle) return direction == FiringArcDirection.Forward && unit.TurretWorks;
         if (direction is FiringArcDirection.Rear or FiringArcDirection.Leg) return false;
         var (_, from, to) = FiringArc(unit, direction);
         var angle = unit.Facing.AngleTo(target.Position - unit.Position);
@@ -146,7 +157,8 @@ public static partial class CombatRules
 
 public sealed partial class CombatUnit
 {
-    /// <summary>Waist-joint angle in radians relative to leg Facing, not a world-space heading.</summary>
+    /// <summary>Waist-joint angle in radians relative to leg Facing, not a world-space heading. A vehicle's turret angle relative to
+    /// its hull, from −π to π.</summary>
     public float TorsoTwist { get; internal set; }
     public Vector2 TorsoFacing => Facing.Rotated(TorsoTwist);
     /// <summary>The waist turned during the current step.</summary>
@@ -178,10 +190,22 @@ public sealed partial class CombatSimulation
     }
     private static void UpdateTorso(CombatUnit unit, CombatUnit? target, float delta)
     {
+        if (unit.Spec.IsVehicle) { UpdateTurret(unit, target, delta); return; }
         var desired = target is null ? 0 : Math.Clamp(unit.Facing.AngleTo(target.Position - unit.Position),
             -CombatRules.MaxTorsoTwist, CombatRules.MaxTorsoTwist);
         var twist = Mathf.MoveToward(unit.TorsoTwist, desired, unit.TorsoTurnRate * delta);
         unit.TorsoTurning = twist != unit.TorsoTwist; unit.TorsoTwist = twist;
+    }
+    /// <summary>A working turret turns the shorter way toward its target, all the way round, and back to the nose without one; a
+    /// jammed or stunned turret holds where it points.</summary>
+    private static void UpdateTurret(CombatUnit unit, CombatUnit? target, float delta)
+    {
+        unit.TorsoTurning = false;
+        if (!unit.TurretWorks) return;
+        var desired = target is null ? 0 : unit.Facing.AngleTo(target.Position - unit.Position);
+        var turn = Math.Clamp(Mathf.AngleDifference(unit.TorsoTwist, desired), -unit.TorsoTurnRate * delta, unit.TorsoTurnRate * delta);
+        if (Math.Abs(turn) < 1e-7f) return;
+        unit.TorsoTwist = Mathf.Wrap(unit.TorsoTwist + turn, -Mathf.Pi, Mathf.Pi); unit.TorsoTurning = true;
     }
     public CombatUnit? SelectRearTarget(CombatUnit unit)
     {
@@ -257,6 +281,7 @@ public sealed partial class CombatSimulation
     private string? WeaponRestriction(CombatUnit unit, CombatWeapon weapon, CombatUnit? target)
     {
         if (unit.Shutdown && !unit.Defeated) return "Thermal shutdown";
+        if (unit.CrewStunned && !unit.Defeated) return "Crew stunned";
         if (!unit.Active || !unit.WeaponIntact(weapon)) return "Unavailable";
         if (unit.Prone) return "Prone";
         if (!unit.WeaponUsable(weapon)) return "Out of ammunition";

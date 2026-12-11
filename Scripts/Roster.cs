@@ -61,12 +61,16 @@ public static class DraftCatalog
     public static string LocationName(MechLocation location) => location switch
     {
         MechLocation.CenterTorso => "Center torso", MechLocation.LeftTorso => "Left torso", MechLocation.RightTorso => "Right torso",
-        MechLocation.LeftArm => "Left arm", MechLocation.RightArm => "Right arm", MechLocation.LeftLeg => "Left leg", MechLocation.RightLeg => "Right leg", _ => "Head"
+        MechLocation.LeftArm => "Left arm", MechLocation.RightArm => "Right arm", MechLocation.LeftLeg => "Left leg", MechLocation.RightLeg => "Right leg",
+        MechLocation.Front => "Front", MechLocation.LeftSide => "Left side", MechLocation.RightSide => "Right side", MechLocation.Rear => "Rear",
+        MechLocation.Turret => "Turret", _ => "Head"
     };
     public static string Abbreviation(MechLocation location) => location switch
     {
         MechLocation.CenterTorso => "CT", MechLocation.LeftTorso => "LT", MechLocation.RightTorso => "RT",
-        MechLocation.LeftArm => "LA", MechLocation.RightArm => "RA", MechLocation.LeftLeg => "LL", MechLocation.RightLeg => "RL", _ => "HD"
+        MechLocation.LeftArm => "LA", MechLocation.RightArm => "RA", MechLocation.LeftLeg => "LL", MechLocation.RightLeg => "RL",
+        MechLocation.Front => "FR", MechLocation.LeftSide => "LS", MechLocation.RightSide => "RS", MechLocation.Rear => "RR",
+        MechLocation.Turret => "TU", _ => "HD"
     };
 }
 

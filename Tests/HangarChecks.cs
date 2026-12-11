@@ -124,7 +124,7 @@ internal static class HangarChecks
         var weapon = stock.Weapons.First(item => EquipmentRules.Slots(item.Kind) <= EquipmentRules.Capacity(item.Location)
             && Loadout.FreeMounts(Loadout.Strip(stock, new HashSet<string> { item.Id }), item.Location, WeaponMounts.ClassOf(item.Kind)) > 0);
         var weaponId = StorageCatalog.WeaponId(weapon.Kind);
-        var unmounted = Enum.GetValues<MechLocation>().First(location => Loadout.FreeMounts(stock, location, WeaponMounts.ClassOf(weapon.Kind)) <= 0
+        var unmounted = UnitLocations.Mech.First(location => Loadout.FreeMounts(stock, location, WeaponMounts.ClassOf(weapon.Kind)) <= 0
             && Free(mech, location) >= EquipmentRules.Slots(weapon.Kind));
         check(Loadout.InstallProblem(mech, weaponId, unmounted) == $"No free {WeaponMounts.ClassOf(weapon.Kind).ToString().ToLowerInvariant()} mount",
             "a weapon needs a free mount of its class in the location");
@@ -186,7 +186,7 @@ internal static class HangarChecks
         // Heat sinks add cooling and mass.
         var sinkId = StorageCatalog.HeatSinkId(stock.HeatSinkType);
         var full = roster.Mechs[1];
-        var room = Enum.GetValues<MechLocation>().First(location => Free(full, location) >= EquipmentRules.HeatSinkSlots(stock.HeatSinkType));
+        var room = UnitLocations.Mech.First(location => Free(full, location) >= EquipmentRules.HeatSinkSlots(stock.HeatSinkType));
         var heavy = full.WithLoadout(full.Plan with { Installed = [new(Loadout.NextId(full.Installed), sinkId, room)] });
         check(heavy.Spec.HeatSinks == stock.HeatSinks + 1 && heavy.Tons == stock.Tonnage + 1 && heavy.Spec.ExtraTons == 1, "a heat sink adds cooling and a ton");
         var other = stock.HeatSinkType == HeatSinkKind.Single ? HeatSinkKind.Double : HeatSinkKind.Single;
@@ -250,7 +250,7 @@ internal static class HangarChecks
             "removing any sink above ten frees a ton, and the next slotted sink becomes free");
         var sinkId = StorageCatalog.HeatSinkId(flea.HeatSinkType);
         int Free(OwnedMech owned, MechLocation location) => EquipmentRules.Capacity(location) - CriticalLayout.Used(CriticalLayout.For(owned.Spec)[location]);
-        var room = Enum.GetValues<MechLocation>().First(location => Free(fleaMech, location) >= EquipmentRules.HeatSinkSlots(flea.HeatSinkType));
+        var room = UnitLocations.Mech.First(location => Free(fleaMech, location) >= EquipmentRules.HeatSinkSlots(flea.HeatSinkType));
         var refilled = lighterFlea.WithLoadout(lighterFlea.Plan with { Installed = [new(Loadout.NextId(lighterFlea.Installed), sinkId, room)] });
         check(refilled.Spec.HeatSinks == 10 && refilled.Tons == flea.Tonnage, "a sink installed back up to ten is free");
         var eleventh = fleaMech.WithLoadout(fleaMech.Plan with { Installed = [new(Loadout.NextId(fleaMech.Installed), sinkId, room)] });
@@ -263,7 +263,7 @@ internal static class HangarChecks
         var locust = DraftCatalog.Mech("locust");
         var roster = ForceRoster.Create("Tonnage Test", [locust], TestPilots.Warriors.Take(1)); var mech = roster.Mechs[0];
         // Locust sinks are already at the free ten, so each one added weighs a ton.
-        var places = Enum.GetValues<MechLocation>().SelectMany(location => Enumerable.Repeat(location, EquipmentRules.Capacity(location)
+        var places = UnitLocations.Mech.SelectMany(location => Enumerable.Repeat(location, EquipmentRules.Capacity(location)
             - CriticalLayout.Used(CriticalLayout.For(locust)[location]))).ToArray();
         LoadoutPlan Sinks(int count) => mech.Plan with
         { Installed = [.. Enumerable.Range(1, count).Select(i => new InstalledItem($"fit:{i}", StorageCatalog.HeatSinkId(locust.HeatSinkType), places[i]))] };
@@ -631,7 +631,7 @@ public partial class SmokeTests
             "a mech a ton over warns in yellow, shows its lower speed and can apply");
         await Capture("hangar-over-tonnage");
         foreach (var id in roster.Storage.Select(item => item.Id).OrderByDescending(id => StorageCatalog.Describe(id)!.Tons).ToArray())
-            foreach (var location in Enum.GetValues<MechLocation>())
+            foreach (var location in UnitLocations.Mech)
                 while (!hangar.SelectedOverTonnageLimit && hangar.InstallProblem(id, location) is null && hangar.Install(id, location)) { }
         await Frames();
         Check(hangar.SelectedOverTonnageLimit && hangar.ApplyButton.Disabled && !hangar.ResetButton.Disabled && WarningColor() == HangarLocationPanel.Destroyed

@@ -42,15 +42,19 @@ public sealed partial class CombatSimulation
         foreach (var explosion in criticals.Where(item => item.Explosion > 0))
             Highlight(target, $"{Name(target)}'s {Bin(explosion.Location, explosion.ItemId)} exploded for {explosion.Explosion} damage "
                 + $"after a critical hit from {source}.");
-        var lost = destroyed.Where(location => location is not (MechLocation.Head or MechLocation.CenterTorso)).Order().ToArray();
+        // A vehicle's lost hull location destroys it, which its own highlight tells; only a lost turret is told as a loss.
+        var lost = destroyed.Where(location => location is not (MechLocation.Head or MechLocation.CenterTorso)
+            && (!target.Spec.IsVehicle || location == MechLocation.Turret)).Order().ToArray();
         if (lost.Length > 0)
             Highlight(target, $"{Name(target)} lost its {BattleSummary.List(lost.Select(item => DraftCatalog.LocationName(item).ToLowerInvariant()))} to {source}.");
         if (piloting is { Fell: true })
             Highlight(target, $"{Name(target)} was knocked down by {source}{(target.Airborne ? " in mid-jump" : "")}.");
-        var nowWhole = target.Intact(MechLocation.Head) && target.Intact(MechLocation.CenterTorso);
+        var nowWhole = target.Whole;
         if (whole && !nowWhole)
         {
-            if (_fatalExplosion is { } fatal)
+            if (target.Catastrophic)
+                Highlight(target, $"{Name(target)} was destroyed when {source} {(target.CrewKilled ? "set off its ammunition" : "ruptured its fuel tank")}.");
+            else if (_fatalExplosion is { } fatal)
                 Highlight(target, $"{Name(target)} was destroyed when its {Bin(fatal.Location, fatal.BinId)} exploded after a hit from {source}.");
             else
             {
@@ -59,9 +63,12 @@ public sealed partial class CombatSimulation
                 Highlight(target, $"{Name(target)} was destroyed by {Name(attacker)}: {shot.Weapon} to {BattleSummary.List(struck.Select(BattleSummary.Place))}.");
             }
         }
-        if (!ejected && target.Ejected) Highlight(target, $"{target.Warrior.Callsign} ejected as the {target.Spec.DisplayName}'s center torso was destroyed.");
+        if (!ejected && target.Ejected)
+            Highlight(target, target.Spec.IsVehicle ? $"{target.Warrior.Callsign}'s crew bailed out of the burning {target.Spec.DisplayName}."
+                : $"{target.Warrior.Callsign} ejected as the {target.Spec.DisplayName}'s center torso was destroyed.");
         if (!killed && target.WarriorKilled)
-            Highlight(target, $"{target.Warrior.Callsign} was killed when {source} "
+            Highlight(target, target.Spec.IsVehicle ? $"{target.Warrior.Callsign}'s crew was killed in the {target.Spec.DisplayName} by {source}."
+                : $"{target.Warrior.Callsign} was killed when {source} "
                 + $"{(target.Intact(MechLocation.Head) ? "struck the cockpit" : "destroyed the head")} of the {target.Spec.DisplayName}.");
         else if (!CombatUnit.IsDefeated(status) && target.Status == CombatStatus.Disabled && nowWhole && !target.Ejected)
             Highlight(target, !target.Intact(MechLocation.LeftLeg) && !target.Intact(MechLocation.RightLeg)

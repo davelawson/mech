@@ -420,7 +420,7 @@ public sealed partial class CombatSimulation
         {
             var requested = Leashed(Spaced(unit, target.Position + away.Rotated(unit.StrafeSign * CombatRules.StrafeLead / unit.PreferredDistance)
                 * unit.PreferredDistance, members), leash);
-            goal = Terrain.ReachableDestination(unit.Position, requested);
+            goal = Terrain.ReachableDestination(unit.Position, requested, unit.Mobility);
             // Blocked one way: strafe the other.
             if (goal.DistanceTo(requested) <= 40 && unit.BlockedSeconds < .5f) break;
             FlipStrafe(unit, false);
@@ -446,14 +446,16 @@ public sealed partial class CombatSimulation
         leash is { } circle && goal.DistanceTo(circle.Center) > circle.Radius ? circle.Center + (goal - circle.Center).Normalized() * circle.Radius : goal;
 
     /// <summary>Starts or ends a pull-back. A mech pulls back when Stressed (a Corporal only when Panicked), when the last 15 s cost it
-    /// its rank's share of what it had, or when a torso or leg facing its attacker is stripped of armor; it returns once Excited or
+    /// its rank's share of what it had, or when a torso or leg facing its attacker (any of a vehicle's hull locations) is stripped of
+    /// armor; it returns once Excited or
     /// calmer and has spent 20 s back without a hit. The last of a group never pulls back.</summary>
     private void UpdatePullBack(CombatUnit unit, bool last, List<CombatUnit> targets)
     {
         unit.RecentDamage.RemoveAll(item => Elapsed - item.Time > CombatRules.PullBackWindowSeconds + 1e-9);
         var from = unit.LastAttackFrom is { } shooter && Elapsed - unit.LastHitAt <= CombatRules.PullBackWindowSeconds
             ? shooter : targets.MinBy(target => target.Position.DistanceSquaredTo(unit.Position))!.Position;
-        var breaches = new[] { MechLocation.LeftTorso, MechLocation.CenterTorso, MechLocation.RightTorso, MechLocation.LeftLeg, MechLocation.RightLeg }
+        var breaches = (unit.Spec.IsVehicle ? [MechLocation.Front, MechLocation.LeftSide, MechLocation.RightSide, MechLocation.Rear]
+                : new[] { MechLocation.LeftTorso, MechLocation.CenterTorso, MechLocation.RightTorso, MechLocation.LeftLeg, MechLocation.RightLeg })
             .Select(location => unit.Locations[location]).Select(part => (part, rear: CombatRules.IsTorso(part.Location) && unit.RearHitFrom(from)))
             .Where(item => item.rear ? item.part.InitialRearArmor > 0 && item.part.RearArmor == 0 : item.part.InitialArmor > 0 && item.part.Armor == 0)
             .Select(item => (item.part.Location, item.rear)).ToArray();
@@ -486,7 +488,7 @@ public sealed partial class CombatSimulation
         var behind = (line.Count > 0 ? line.Aggregate(Vector2.Zero, (sum, other) => sum + other.Position) / line.Count : unit.Position) - enemies;
         if (behind.LengthSquared() < 1) behind = unit.Position - enemies;
         if (behind.LengthSquared() < 1) behind = unit.Side == CombatSide.Enemy ? Vector2.Up : Vector2.Down;
-        var spot = Terrain.ReachableDestination(unit.Position, Leashed(Spaced(unit, enemies + behind.Normalized() * (front + CombatRules.PullBackDistance), members), leash));
+        var spot = Terrain.ReachableDestination(unit.Position, Leashed(Spaced(unit, enemies + behind.Normalized() * (front + CombatRules.PullBackDistance), members), leash), unit.Mobility);
         HeadFor(unit, spot);
         unit.PriorityTarget = targets.Where(target => view.CanEngage(unit, target)).OrderByDescending(target => target.Id == focus)
             .ThenBy(target => target.Position.DistanceSquaredTo(unit.Position)).FirstOrDefault()?.Id;
@@ -498,7 +500,7 @@ public sealed partial class CombatSimulation
     {
         var toward = unit.Position - anchor.Position;
         var spot = Terrain.ReachableDestination(unit.Position, Leashed(Spaced(unit,
-            anchor.Position + (toward.LengthSquared() < 1 ? Vector2.Up : toward.Normalized()) * (CombatRules.CohesionRadius / 3), members), leash));
+            anchor.Position + (toward.LengthSquared() < 1 ? Vector2.Up : toward.Normalized()) * (CombatRules.CohesionRadius / 3), members), leash), unit.Mobility);
         HeadFor(unit, spot);
         unit.PriorityTarget = null; unit.TacticalTarget = null;
         SetGait(unit, true);

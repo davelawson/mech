@@ -132,5 +132,5 @@ internal static partial class CombatChecks
         check(sim.Outcome == CombatOutcome.Draw, "the outcome is decided when the wind-down ends");
     }
 
-    private static IEnumerable<MechLocation> MechLocations() => Enum.GetValues<MechLocation>();
+    private static IEnumerable<MechLocation> MechLocations() => UnitLocations.Mech;
 }

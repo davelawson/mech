@@ -4,6 +4,9 @@ using System.Buffers;
 namespace Mech;
 
 public enum TerrainKind { Rock, Vegetation, Water, Ice, Lava, DeepWater }
+/// <summary>How a unit gets about, which sets the ground it may cross: BattleMechs walk, tracked and wheeled vehicles keep to ground
+/// and fords no deeper than <see cref="CombatRules.VehicleFordDepth"/>, and hovercraft ride over any water but not lava.</summary>
+public enum Mobility { Legged, Ground, Hover }
 /// <summary>A rock, or a hand-built liquid or vegetation patch. A rock's <paramref name="Shape"/> only changes how it is drawn.</summary>
 public sealed record TerrainPatch(TerrainKind Kind, Vector2 Center, float Radius, float Height = 0, RockShape Shape = RockShape.Crag);
 public sealed record TerrainHill(Vector2 Center, float Radius, float Height);
@@ -28,8 +31,24 @@ public sealed partial class BattlefieldTerrain
     /// <summary>Generated lakes, rivers and sea. Hand-built test terrain uses liquid patches instead.</summary>
     public IReadOnlyList<LiquidBody> Liquids { get; }
     private readonly float[] _heights = new float[GridSize * GridSize];
-    private readonly bool[] _walkable = new bool[GridSize * GridSize];
-    private readonly int[] _components = new int[GridSize * GridSize];
+    /// <summary>Navigation for one mobility: the walkable grid points, their connected regions, the edges between them and the bridge
+    /// decks' routes. A BattleMech's is built with the terrain; a vehicle's only once a vehicle asks for it.</summary>
+    private sealed class Navigation(Mobility mobility)
+    {
+        public readonly Mobility Mobility = mobility;
+        public readonly bool[] Walkable = new bool[GridSize * GridSize];
+        public readonly int[] Components = new int[GridSize * GridSize];
+        public List<NavigationEdge>[] Neighbors = [];
+        public readonly Dictionary<(int, int), Vector2[]> Vias = [];
+    }
+    private readonly Navigation _legged = new(Mobility.Legged);
+    private readonly Lazy<Navigation> _ground, _hover;
+    private Navigation Nav(Mobility mobility) => mobility switch
+    {
+        Mobility.Ground => _ground.Value, Mobility.Hover => _hover.Value, _ => _legged
+    };
+    private bool[] _walkable => _legged.Walkable;
+    private int[] _components => _legged.Components;
     /// <summary>Each heightfield triangle too steep for any mech: two per grid cell, the lower then the upper.</summary>
     private readonly bool[] _steep;
     private readonly record struct NavigationEdge(int Node, float Cost);
@@ -59,7 +78,6 @@ public sealed partial class BattlefieldTerrain
     }
     private const float SolidCellSize = 240;
     private const int SolidCells = (int)(CombatRules.ArenaHalfSize * 2 / SolidCellSize) + 1;
-    private readonly List<NavigationEdge>[] _neighbors;
     private readonly bool _flat;
     private readonly Solid[] _solids;
     /// <summary>Lava and deep water: flat, open to sight and fire, but no mech may stand in them.</summary>
@@ -132,7 +150,23 @@ public sealed partial class BattlefieldTerrain
         FillLedges();
         IndexTrees((trees ?? []).Concat(allPatches.Where(patch => patch.Kind == TerrainKind.Vegetation).SelectMany(patch => Grove(patch.Center, patch.Radius)))
             .Concat(plant?.Invoke(this) ?? []));
-        _neighbors = Enumerable.Range(0, _heights.Length).Select(_ => new List<NavigationEdge>(8)).ToArray();
+        Connect(_legged);
+        _ground = new(() => Layer(Mobility.Ground)); _hover = new(() => Layer(Mobility.Hover));
+    }
+    /// <summary>A vehicle's navigation, built on first use from the finished terrain: its own walkable points, then edges and regions
+    /// as a BattleMech's are made. Ledges and trees stay as the BattleMech's navigation placed them.</summary>
+    private Navigation Layer(Mobility mobility)
+    {
+        var nav = new Navigation(mobility);
+        Parallel.For(0, GridSize, z => { for (var x = 0; x < GridSize; x++) nav.Walkable[Index(x, z)] = Passable(Point(Index(x, z)), mobility); });
+        Connect(nav);
+        return nav;
+    }
+    /// <summary>Joins a navigation's walkable points with edges costed by travel time, adds the bridge decks and numbers the regions.</summary>
+    private void Connect(Navigation nav)
+    {
+        var _walkable = nav.Walkable; var _components = nav.Components; var mobility = nav.Mobility;
+        var _neighbors = nav.Neighbors = Enumerable.Range(0, _heights.Length).Select(_ => new List<NavigationEdge>(8)).ToArray();
         // Terrain never changes: evaluate traversal speeds once instead of for every A* expansion. Rows run in
         // parallel: every check only reads the finished heights and solids, and each row writes its own nodes. Routes favour
         // clearings: the trees standing when the battle begins make a point dearer to reach.
@@ -142,7 +176,7 @@ public sealed partial class BattlefieldTerrain
             for (var x = 0; x < GridSize; x++)
             {
                 var index = Index(x, z);
-                if (_walkable[index]) speeds[index] = SpeedFactor(Point(index)) / (1 + TreePathCost * TreesWithin(Point(index), TreePathReach));
+                if (_walkable[index]) speeds[index] = SpeedFactor(Point(index), mobility) / (1 + TreePathCost * TreesWithin(Point(index), TreePathReach));
             }
         });
         // Each pair of neighbouring nodes is tested once, in one direction, and gives the edge both ways. Edges are kept
@@ -160,7 +194,7 @@ public sealed partial class BattlefieldTerrain
                     if (nextX < 0 || nextX >= GridSize || nextZ >= GridSize) continue;
                     int index = Index(x, z), next = Index(nextX, nextZ);
                     bool inner = Interior(x, z), nextInner = Interior(nextX, nextZ);
-                    if ((!inner && !nextInner) || !_walkable[index] || !_walkable[next] || !CanTraverseBetweenWalkable(Point(index), Point(next))) continue;
+                    if ((!inner && !nextInner) || !_walkable[index] || !_walkable[next] || !CanTraverseBetweenWalkable(Point(index), Point(next), mobility)) continue;
                     var distance = Point(index).DistanceTo(Point(next));
                     if (inner) slots[index * 8 + Slot(dx, dz)] = new(next, distance / speeds[next]);
                     if (nextInner) slots[next * 8 + Slot(-dx, -dz)] = new(index, distance / speeds[index]);
@@ -168,7 +202,7 @@ public sealed partial class BattlefieldTerrain
             });
         for (var index = 0; index < _heights.Length; index++)
             for (var slot = 0; slot < 8; slot++) if (slots[index * 8 + slot] is { } edge) _neighbors[index].Add(edge);
-        BridgeEdges();
+        BridgeEdges(nav);
         var component = 0;
         for (var index = 0; index < _heights.Length; index++)
         {
@@ -511,15 +545,19 @@ public sealed partial class BattlefieldTerrain
     }
     public bool Contains(TerrainKind kind, Vector2 point) => Patches.Any(patch => patch.Kind == kind && point.DistanceSquaredTo(patch.Center) <= patch.Radius * patch.Radius)
         || IsFlat(kind) && LiquidAt(point)?.Kind == kind;
-    public bool Passable(Vector2 point)
+    /// <summary>Whether a unit of this mobility can stand here: inside the arena, clear of solids, liquids it cannot cross and steep
+    /// footing, or on a bridge deck.</summary>
+    public bool Passable(Vector2 point) => Passable(point, Mobility.Legged);
+    public bool Passable(Vector2 point, Mobility mobility)
     {
         if (CombatRules.Clamp(point).DistanceSquaredTo(point) > 1e-8f) return false;
         if (DeckFooting(point) is { } footing) return footing;
         foreach (var solid in SolidsNear(point))
             if (_solids[solid].Contains(point, CombatRules.UnitRadius + 1.5f)) return false;
         foreach (var barrier in _barriers)
-            if (point.DistanceSquaredTo(barrier.Center) < (barrier.Radius + CombatRules.UnitRadius) * (barrier.Radius + CombatRules.UnitRadius)) return false;
-        if (InLiquidBarrier(point)) return false;
+            if ((mobility != Mobility.Hover || barrier.Kind == TerrainKind.Lava)
+                && point.DistanceSquaredTo(barrier.Center) < (barrier.Radius + CombatRules.UnitRadius) * (barrier.Radius + CombatRules.UnitRadius)) return false;
+        if (InLiquidBarrier(point, mobility)) return false;
         return !NearSteep(point, CombatRules.UnitRadius + SteepPadding);
     }
     /// <summary>Clear ground, in metres, a mech's footprint keeps from steep footing. Without it, ground along ridge crests and in
@@ -626,23 +664,25 @@ public sealed partial class BattlefieldTerrain
     }
     /// <summary>Segment clearance samples a quarter of a grid cell apart, so no impassable sliver slips between them.</summary>
     private const float TraverseStep = CellSize / 4;
-    public bool CanTraverse(Vector2 from, Vector2 to)
+    public bool CanTraverse(Vector2 from, Vector2 to, Mobility mobility = Mobility.Legged)
     {
-        if (_flat) return Passable(to);
+        if (_flat) return Passable(to, mobility);
         var steps = Math.Max(1, (int)MathF.Ceiling(from.DistanceTo(to) / TraverseStep));
-        for (var i = 0; i <= steps; i++) if (!Passable(from.Lerp(to, i / (float)steps))) return false;
+        for (var i = 0; i <= steps; i++) if (!Passable(from.Lerp(to, i / (float)steps), mobility)) return false;
         return true;
     }
     /// <summary><see cref="CanTraverse"/> for two points already known to be passable: samples only between them.</summary>
-    private bool CanTraverseBetweenWalkable(Vector2 from, Vector2 to)
+    private bool CanTraverseBetweenWalkable(Vector2 from, Vector2 to, Mobility mobility)
     {
         if (_flat) return true;
         var steps = Math.Max(1, (int)MathF.Ceiling(from.DistanceTo(to) / TraverseStep));
-        for (var i = 1; i < steps; i++) if (!Passable(from.Lerp(to, i / (float)steps))) return false;
+        for (var i = 1; i < steps; i++) if (!Passable(from.Lerp(to, i / (float)steps), mobility)) return false;
         return true;
     }
-    // Mechs walk on the ice's flat top: it neither slows nor screens. Trees slow a mech only as it knocks them down.
-    public float SpeedFactor(Vector2 point) => (Contains(TerrainKind.Water, point) ? WaterSpeed : OnRoad(point) ? RoadSpeed : 1) / (1 + SlopeAt(point));
+    // Mechs walk on the ice's flat top: it neither slows nor screens. Trees slow a mech only as it knocks them down. Hovercraft cross
+    // water at full speed.
+    public float SpeedFactor(Vector2 point, Mobility mobility = Mobility.Legged) =>
+        (mobility != Mobility.Hover && Contains(TerrainKind.Water, point) ? WaterSpeed : OnRoad(point) ? RoadSpeed : 1) / (1 + SlopeAt(point));
 
     private static bool SegmentCircle(Vector2 from, Vector2 to, Vector2 center, float radius, out float enter, out float exit)
     {
@@ -795,14 +835,14 @@ public sealed partial class BattlefieldTerrain
     /// <summary>How many grid cells out from a point its nearest navigation point is looked for. Past this a mech is stranded: it
     /// has no route, and searches for one stay cheap.</summary>
     public const int NodeReach = 4;
-    /// <summary>The nearest walkable navigation point a mech here can walk straight to, or -1.</summary>
-    private int NearestNode(Vector2 point)
+    /// <summary>The nearest walkable navigation point a unit here can travel straight to, or -1.</summary>
+    private int NearestNode(Vector2 point, Navigation nav)
     {
         var node = Node(point);
-        if (_walkable[node] && CanTraverse(point, Point(node))) return node;
+        if (nav.Walkable[node] && CanTraverse(point, Point(node), nav.Mobility)) return node;
         // No straight walk starts on impassable ground.
-        if (!Passable(point)) return -1;
-        return NearestNode(point, NodeReach, index => _walkable[index], index => CanTraverse(point, Point(index)));
+        if (!Passable(point, nav.Mobility)) return -1;
+        return NearestNode(point, NodeReach, index => nav.Walkable[index], index => CanTraverse(point, Point(index), nav.Mobility));
     }
     /// <summary>The nearest grid node within <paramref name="reach"/> cells of a point that passes <paramref name="candidate"/> and
     /// then <paramref name="accept"/>, nearer first and lower index first at equal distance; -1 when none does. Nodes are taken in
@@ -839,32 +879,44 @@ public sealed partial class BattlefieldTerrain
         return -1;
     }
     /// <summary>The connected walkable region a point belongs to; 0 off walkable ground.</summary>
-    public int Component(Vector2 point) { var node = NearestNode(point); return node < 0 ? 0 : _components[node]; }
+    public int Component(Vector2 point, Mobility mobility = Mobility.Legged)
+    { var nav = Nav(mobility); var node = NearestNode(point, nav); return node < 0 ? 0 : nav.Components[node]; }
     /// <summary>Whether a mech standing at <paramref name="from"/> can walk to exactly <paramref name="to"/>. Ground with no walkable
     /// navigation point beside it counts as out of reach unless the way there is straight.</summary>
     /// <param name="component">The <see cref="Component"/> of <paramref name="from"/>, which is slow to find on awkward ground.</param>
-    public bool Reachable(Vector2 from, int component, Vector2 to)
+    public bool Reachable(Vector2 from, int component, Vector2 to, Mobility mobility = Mobility.Legged)
     {
-        if (!Passable(to)) return false;
-        if (_flat || CanTraverse(from, to)) return true;
-        var node = Node(to);
-        return _walkable[node] && _components[node] == component && CanTraverse(to, Point(node));
+        if (!Passable(to, mobility)) return false;
+        if (_flat || CanTraverse(from, to, mobility)) return true;
+        var node = Node(to); var nav = Nav(mobility);
+        return nav.Walkable[node] && nav.Components[node] == component && CanTraverse(to, Point(node), mobility);
     }
-    public Vector2 ReachableDestination(Vector2 from, Vector2 requested)
+    public Vector2 ReachableDestination(Vector2 from, Vector2 requested, Mobility mobility = Mobility.Legged)
     {
         requested = CombatRules.Clamp(requested);
-        if (_flat || CanTraverse(from, requested)) return requested;
-        var component = Component(from);
+        if (_flat || CanTraverse(from, requested, mobility)) return requested;
+        var component = Component(from, mobility);
         if (component == 0) return from;
-        if (Passable(requested) && Component(requested) == component) return requested;
-        var nearest = NearestNode(requested, GridSize, index => _components[index] == component, _ => true);
+        if (Passable(requested, mobility) && Component(requested, mobility) == component) return requested;
+        var components = Nav(mobility).Components;
+        var nearest = NearestNode(requested, GridSize, index => components[index] == component, _ => true);
         return nearest < 0 ? from : Point(nearest);
     }
-    public IReadOnlyList<Vector2> FindPath(Vector2 from, Vector2 requested)
+    /// <summary>The walkable navigation point nearest to a point that a unit of this mobility could stand on, or the point itself when
+    /// there is none: where a vehicle placed among mechs on ground it cannot cross is put instead.</summary>
+    public Vector2 NearestPassable(Vector2 point, Mobility mobility, int reach = 40)
     {
-        var to = ReachableDestination(from, requested);
-        if (CanTraverse(from, to)) return [to];
-        var start = NearestNode(from); var end = NearestNode(to);
+        if (Passable(point, mobility)) return point;
+        var walkable = Nav(mobility).Walkable;
+        var node = NearestNode(point, reach, index => walkable[index], _ => true);
+        return node < 0 ? point : Point(node);
+    }
+    public IReadOnlyList<Vector2> FindPath(Vector2 from, Vector2 requested, Mobility mobility = Mobility.Legged)
+    {
+        var to = ReachableDestination(from, requested, mobility);
+        if (CanTraverse(from, to, mobility)) return [to];
+        var nav = Nav(mobility); var _walkable = nav.Walkable; var _components = nav.Components; var _neighbors = nav.Neighbors; var _vias = nav.Vias;
+        var start = NearestNode(from, nav); var end = NearestNode(to, nav);
         if (start < 0 || end < 0 || _components[start] != _components[end]) return [];
         // Each query owns its rented buffers, so parallel searches cannot overwrite one another.
         var costs = ArrayPool<float>.Shared.Rent(_walkable.Length);
@@ -900,7 +952,7 @@ public sealed partial class BattlefieldTerrain
             for (var i = 0; i < route.Count;)
             {
                 var last = i;
-                while (last + 1 < route.Count && CanTraverse(anchor, route[last + 1])) last++;
+                while (last + 1 < route.Count && CanTraverse(anchor, route[last + 1], mobility)) last++;
                 smooth.Add(route[last]); anchor = route[last]; i = last + 1;
             }
             return smooth;
@@ -912,9 +964,9 @@ public sealed partial class BattlefieldTerrain
         }
     }
 
-    public Vector2 FiringPosition(Vector2 from, Vector2 target, float preferred, float maximumRange)
+    public Vector2 FiringPosition(Vector2 from, Vector2 target, float preferred, float maximumRange, Mobility mobility = Mobility.Legged)
     {
-        var component = Component(from);
+        var component = Component(from, mobility); var _walkable = Nav(mobility).Walkable; var _components = Nav(mobility).Components;
         // Only cells inside the weapon's range can be candidates. Preserve row-major tie order.
         var minX = Math.Clamp((int)MathF.Ceiling((target.X - maximumRange) / CellSize + HalfCells), 0, GridSize - 1);
         var maxX = Math.Clamp((int)MathF.Floor((target.X + maximumRange) / CellSize + HalfCells), 0, GridSize - 1);

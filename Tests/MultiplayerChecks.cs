@@ -323,7 +323,8 @@ public partial class SmokeTests
     {
         var campaign = host.Campaign!;
         // A patrol ends by extraction, not by beating the opposition, so this mission is fought to a victory.
-        campaign.AcceptMission(campaign.Missions.Available.First(item => campaign.DeadlineDays(item) is not null && item.Kind is MissionKind.Raid or MissionKind.Defense).Id); host.MarkDirty();
+        campaign.AcceptMission(campaign.Missions.Available.First(item => campaign.DeadlineDays(item) is not null && item.Kind is MissionKind.Raid or MissionKind.Defense
+            && item.Opposition.Any(enemy => !UnitCatalog.Spec(enemy.MechId).IsVehicle)).Id); host.MarkDirty();
         await Exchange(() => _app.State.Missions.Current is not null, "the joined player sees the accepted mission", host);
         Check(_app.Hangar.QuickLaunchBlock == "Only the leader launches missions.", "only the leader launches missions");
         host.OpenDeployment();
@@ -387,11 +388,11 @@ public partial class SmokeTests
         await Exchange(() => battle.Unit(mine[0]).Weapons[0].Enabled && tactical.Simulation!.Unit(mine[0]).Weapons[0].Enabled, "and back on again", host);
         tactical.OpenMenu(); await Frames();
         Check(tactical.EndButton.Disabled, "only the leader withdraws"); tactical.Resume(); await Frames();
-        // The lightest enemy loses both legs, disabled but whole; the rest lose their center torso.
-        var enemies = battle.Units.Where(unit => unit.Side == CombatSide.Enemy).OrderBy(unit => unit.Spec.WeightClass).ToArray();
+        // The lightest enemy mech loses both legs, disabled but whole; the rest are destroyed.
+        var enemies = battle.Units.Where(unit => unit.Side == CombatSide.Enemy).OrderBy(unit => unit.Spec.IsVehicle).ThenBy(unit => unit.Spec.WeightClass).ToArray();
         foreach (var leg in new[] { MechLocation.LeftLeg, MechLocation.RightLeg })
             enemies[0].ApplyDamage(leg, enemies[0].Locations[leg].Armor + enemies[0].Locations[leg].Structure);
-        foreach (var enemy in enemies.Skip(1)) enemy.ApplyDamage(MechLocation.CenterTorso, 100000);
+        foreach (var enemy in enemies.Skip(1)) DestroyUnit(enemy);
         battle.Paused = false;
         for (var step = 0; step < 2000 && battle.Outcome == CombatOutcome.Ongoing; step++) battle.Advance(CombatRules.StepSeconds);
         Check(battle.Outcome == CombatOutcome.Victory, "the leader's battle is won");

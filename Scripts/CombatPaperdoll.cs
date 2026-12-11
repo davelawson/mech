@@ -124,6 +124,19 @@ public partial class CombatPaperdoll : Control
         [MechLocation.RightLeg] = [new(48, 123), new(83, 130), new(79, 173), new(78, 208), new(38, 208), new(42, 173)],
         [MechLocation.LeftLeg] = [new(95, 130), new(130, 123), new(136, 173), new(140, 208), new(100, 208), new(99, 173)]
     };
+    // A combat vehicle seen from above, its front at the top and its left on the viewer's left, the turret over the middle of the hull.
+    private static readonly Dictionary<MechLocation, Vector2[]> VehicleShapes = new()
+    {
+        [MechLocation.Front] = [new(44, 25), new(134, 25), new(146, 62), new(32, 62)],
+        [MechLocation.LeftSide] = [new(18, 66), new(50, 66), new(50, 166), new(18, 166)],
+        [MechLocation.RightSide] = [new(128, 66), new(160, 66), new(160, 166), new(128, 166)],
+        [MechLocation.Rear] = [new(32, 170), new(146, 170), new(134, 208), new(44, 208)],
+        [MechLocation.Turret] = [.. Enumerable.Range(0, 8).Select(i => new Vector2(89, 116) + Vector2.FromAngle(i * Mathf.Tau / 8 + Mathf.Pi / 8) * 32)]
+    };
+    /// <summary>The front-view shapes for this unit's kind, only the locations it has.</summary>
+    private static IEnumerable<KeyValuePair<MechLocation, Vector2[]>> FrontShapes(CombatUnit unit) =>
+        (unit.Spec.IsVehicle ? VehicleShapes : Shapes).Where(pair => unit.Locations.ContainsKey(pair.Key));
+    private static IEnumerable<(MechLocation Location, Vector2[] Shape)> BackShapes(CombatUnit unit) => unit.Spec.IsVehicle ? [] : RearShapes;
     // Rear view: anatomical left is on the viewer's left.
     private static readonly (MechLocation Location, Vector2[] Shape)[] RearShapes =
     [
@@ -308,9 +321,9 @@ public partial class CombatPaperdoll : Control
     {
         if (Unit is null) return null;
         var point = (at - Origin) / DrawScale;
-        foreach (var (location, shape) in Shapes) if (Geometry2D.IsPointInPolygon(point, shape)) return location;
+        foreach (var (location, shape) in FrontShapes(Unit)) if (Geometry2D.IsPointInPolygon(point, shape)) return location;
         var rear = Compact ? point - CompactRearShift : point;
-        foreach (var (location, shape) in RearShapes) if (Geometry2D.IsPointInPolygon(rear, shape)) return location;
+        foreach (var (location, shape) in BackShapes(Unit)) if (Geometry2D.IsPointInPolygon(rear, shape)) return location;
         return null;
     }
     public string LocationTooltip(MechLocation location) => Unit is null ? "" : DraftCatalog.LocationName(location).ToUpperInvariant() + "\n"
@@ -389,9 +402,10 @@ public partial class CombatPaperdoll : Control
                 HorizontalAlignment.Left, -1, fontSize, state.Structure > 0 ? new Color("101916") : Ui.Muted);
         }
         if (ShowsFuel) Bar(FuelBarRect, FuelFraction(Unit), FuelColor, FuelIcon, false);
-        Bar(HeatBarRect, HeatFraction(Unit), HeatColor(Unit.Heat), HeatIcon, true);
-        foreach (var (location, shape) in Shapes) Region(location, shape, false);
-        foreach (var (location, shape) in RearShapes)
+        // A vehicle builds no heat, so it has no heat bar.
+        if (!Unit.Spec.IsVehicle) Bar(HeatBarRect, HeatFraction(Unit), HeatColor(Unit.Heat), HeatIcon, true);
+        foreach (var (location, shape) in FrontShapes(Unit)) Region(location, shape, false);
+        foreach (var (location, shape) in BackShapes(Unit))
             Region(location, Compact ? shape.Select(point => point + CompactRearShift).ToArray() : shape, true);
         if (DisplayedHeatLimit is { } limit) HeatLimitHandle(limit);
         if (ShowsSpeed) SpeedGauge(Unit);
@@ -403,7 +417,7 @@ public partial class CombatPaperdoll : Control
     {
         var scale = Math.Min(Size.X / FrontBounds.Size.X, Size.Y / FrontBounds.Size.Y);
         var origin = (Size - FrontBounds.Size * scale) / 2 - FrontBounds.Position * scale;
-        foreach (var (location, shape) in Shapes)
+        foreach (var (location, shape) in FrontShapes(unit))
         {
             var outer = shape.Select(point => origin + point * scale).ToArray();
             var spec = unit.Spec.Locations.Single(item => item.Location == location); var state = unit.Locations[location];
@@ -426,7 +440,9 @@ public partial class CombatPaperdoll : Control
             {
                 ("Armor", Percent(unit.ArmorFraction), Level(unit.ArmorFraction)),
                 ("Internal", Percent(unit.StructureFraction), Level(unit.StructureFraction)),
-                ("Heat", $"{unit.Heat:0}" + (DisplayedHeatLimit is { } limit ? $" / {limit}" : ""), unit.Heat < CombatRules.WarmHeat ? Ui.Text : HeatColor(unit.Heat)),
+                unit.Spec.IsVehicle ? ("Motive", unit.Immobilized ? "immobilized" : unit.MotiveLoss > 0 ? $"{Mathf.CeilToInt((1 - unit.MotiveLoss) * 100)}%" : "intact",
+                    unit.Immobilized ? CriticalDamage : unit.MotiveLoss > 0 ? ModerateDamage : Ui.Text)
+                : ("Heat", $"{unit.Heat:0}" + (DisplayedHeatLimit is { } limit ? $" / {limit}" : ""), unit.Heat < CombatRules.WarmHeat ? Ui.Text : HeatColor(unit.Heat)),
                 ("Speed", $"{Kmh(Math.Abs(unit.CurrentSpeed))}" + (DisplayedDesiredSpeed is { } wanted ? $" / {Kmh(wanted)}" : ""), Ui.Text),
             };
             if (ShowsAmmo && AmmoUnit!.Side == CombatSide.Friendly) lines.Add(("Ammo", $"{AmmoShots(AmmoUnit).Left}", AmmoFraction(AmmoUnit) > 0 ? Ui.Text : CriticalDamage));

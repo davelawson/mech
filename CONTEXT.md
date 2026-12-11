@@ -114,6 +114,12 @@ A critical system at its maximum damage level. A system below it is damaged.
 **Ammunition explosion**:
 A struck ammunition bin's remaining shots going off, damaging its location's internal structure directly.
 
+**Combat vehicle**:
+A crewed tracked, wheeled or hover vehicle in mission opposition, never the company's; it has front, side, rear and turret locations and builds no heat.
+
+**Motive damage**:
+Lost top speed from motive rolls on hits to a combat vehicle; enough of it immobilizes the vehicle, which still fights.
+
 **Piloting check**:
 A 2d6 roll against a MechWarrior's Piloting, made when a BattleMech takes heavy damage in a short time. Failing it causes a knockdown.
 

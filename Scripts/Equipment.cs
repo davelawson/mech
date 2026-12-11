@@ -69,7 +69,7 @@ public static class CriticalLayout
 
     public static ImmutableDictionary<MechLocation, ImmutableArray<CriticalBlock>> For(MechSpec spec)
     {
-        var items = Enum.GetValues<MechLocation>().ToDictionary(location => location, _ => new List<Item>());
+        var items = (spec.IsVehicle ? UnitLocations.Vehicle : UnitLocations.Mech).ToDictionary(location => location, _ => new List<Item>());
         static bool Stock(string id) => !Loadout.Installed(id);
         foreach (var c in spec.Components.Where(c => c.Kind is not (ComponentKind.HeatSink or ComponentKind.JumpJet)))
             items[c.Location].Add(new(Kind(c.Kind), c.Id, c.Name, c.Slots));

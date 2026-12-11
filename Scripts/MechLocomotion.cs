@@ -42,6 +42,7 @@ public partial class MechModel
     private float _torsoTwist;
     public void SetTorsoTwist(float radians)
     {
+        if (IsVehicle) { TurnTurret(radians); return; }
         _torsoTwist = Math.Clamp(radians, -CombatRules.MaxTorsoTwist, CombatRules.MaxTorsoTwist);
         if (_body is not null) TiltBody(_body.Rotation.X, _body.Rotation.Z);
     }
@@ -205,6 +206,7 @@ public partial class MechModel
     /// Foot cadence follows distance, with overlapping planted phases and two-link leg articulation.</summary>
     public void AnimateLocomotion(float delta, float speed, float walkingSpeed, float runningSpeed, float turning = 0)
     {
+        if (IsVehicle) { AnimateVehicle(delta, speed); return; }
         if (_body is null || _rig is null || delta <= 0) return;
         var gait = _rig.Gait;
         var walk = Math.Max(.001f, walkingSpeed);

@@ -44,7 +44,7 @@ public sealed partial class CombatUnit
         .Where(component => component.Kind == ComponentKind.JumpJet && component.Location == location).Sum(WorkingJets);
     private int WorkingJets(ComponentSpec component) => !Intact(component.Location) ? 0 : Equipment[component.Id] switch
     { ComponentCondition.Destroyed => 0, ComponentCondition.Damaged => component.Slots / 2, _ => component.Slots };
-    public float JumpRange => EffectiveJumpMp * CombatRules.JumpMetresPerMp * Mobility;
+    public float JumpRange => EffectiveJumpMp * CombatRules.JumpMetresPerMp * LegMobility;
     /// <summary>Why this unit cannot start the shortest jump now, or null when it can.</summary>
     public string? JumpUnavailableReason => Spec.Jump == 0 ? "No jump jets" : Defeated ? Status.ToString()
         : JumpRange <= 0 ? "Jump jets lost" : Shutdown ? "Shut down" : Airborne ? "Airborne" : Prone ? "Prone"

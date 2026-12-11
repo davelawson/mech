@@ -7,7 +7,7 @@ namespace Mech;
 public enum ToHitSource
 {
     Gunnery, Stress, BaseAim, Range, MinimumRange, Vegetation, IndirectFire, Heat, Interference, WeaponDamage, Sensors, Shoulder,
-    ArmActuators, ShooterMovement, Evasiveness
+    ArmActuators, Stabilizer, ShooterMovement, Evasiveness
 }
 public readonly record struct ToHitModifier(ToHitSource Source, double Value);
 
@@ -93,11 +93,12 @@ public sealed partial class CombatSimulation
         values[(int)ToHitSource.Sensors] = attacker.SensorsAimModifier;
         values[(int)ToHitSource.Shoulder] = attacker.ShoulderAimModifier(weapon);
         values[(int)ToHitSource.ArmActuators] = attacker.ArmActuatorAimModifier(weapon);
+        values[(int)ToHitSource.Stabilizer] = attacker.StabilizerAimModifier(weapon);
         values[(int)ToHitSource.ShooterMovement] = attacker.ShooterMovementModifier(groundSpeed);
         values[(int)ToHitSource.Evasiveness] = target.Evasiveness;
     }
     /// <summary>The terrain's speed factor under a mech moving on the ground. Any other mech's aim does not depend on it.</summary>
-    private float GroundSpeedFactor(CombatUnit unit) => unit.Moving && !unit.Airborne ? Terrain.SpeedFactor(unit.Position) : 1;
+    private float GroundSpeedFactor(CombatUnit unit) => unit.Moving && !unit.Airborne ? Terrain.SpeedFactor(unit.Position, unit.Mobility) : 1;
     public static double HitChance(CombatUnit attacker, CombatUnit target, CombatWeapon weapon, double terrainModifier = 0, float groundSpeed = 1)
     {
         var distance = attacker.Position.DistanceTo(target.Position);
@@ -170,6 +171,7 @@ public sealed partial class CombatSimulation
             ToHitSource.Sensors => "Sensors damaged",
             ToHitSource.Shoulder => "Shoulder damaged",
             ToHitSource.ArmActuators => "Arm actuators damaged",
+            ToHitSource.Stabilizer => "Stabilizer damaged",
             ToHitSource.ShooterMovement => unit.Airborne ? "Shooter jumping" : !unit.Moving ? "Shooter stationary"
                 : $"Shooter {(unit.Gait == Gait.Reverse ? "reversing" : "moving")} ({unit.GroundKmh} km/h)",
             ToHitSource.Evasiveness => "Evasiveness",

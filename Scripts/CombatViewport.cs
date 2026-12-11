@@ -1108,7 +1108,8 @@ public partial class CombatViewport : Control
             model.SetTorsoTwist(unit.TorsoTwist);
             var destroyed = unit.Status == CombatStatus.Destroyed;
             var rising = false;
-            model.Position = ground; model.Rotation = new Vector3(destroyed ? Mathf.Pi / 2 : 0, yaw, 0);
+            // A destroyed mech lies on its back; a destroyed vehicle settles askew where it stopped.
+            model.Position = ground; model.Rotation = new Vector3(destroyed && !unit.Spec.IsVehicle ? Mathf.Pi / 2 : 0, yaw, destroyed && unit.Spec.IsVehicle ? .1f : 0);
             if (unit.Prone)
             {
                 // Knocked down: topple forward about the feet, lie face down, then get up through the rig. A mech destroyed
@@ -1129,7 +1130,7 @@ public partial class CombatViewport : Control
                 if (unit.Surrendered) model.PoseSurrender();
             }
             // A pilot ejecting fires a seat out of the head on a smoke trail; a surrender powers the mech down.
-            if (unit.Ejected && _ejected.Add(unit.Id) && model.Visible && unit.Intact(MechLocation.Head))
+            if (unit.Ejected && _ejected.Add(unit.Id) && model.Visible && !unit.Spec.IsVehicle && unit.Intact(MechLocation.Head))
             { AddEjection(model.GlobalPosition + Vector3.Up * model.Height); _audio.Play(Cue.Ejection, model.GlobalPosition); }
             if (unit.Surrendered && _surrendered.Add(unit.Id) && model.Visible) _audio.Play(Cue.Surrender, model.GlobalPosition);
             model.SetJetting(unit.JumpPhase is { } flight ? MechModel.JetStrength(flight) : 0, Simulation.Clock, unit.WorkingJumpJets);

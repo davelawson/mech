@@ -135,6 +135,7 @@ public sealed partial class CombatSimulation
         simulation._zones.Add(new ControlZone("OBJECTIVE", layout.Objective, CombatRules.ControlZoneRadius, CombatRules.CaptureSeconds, CombatSide.Enemy));
         simulation._holdRandom = new Random(unchecked(seed ^ 0x2C1B3A4D));
         simulation.LandAll(drop, null, dropPhase);
+        simulation.SettleVehicles(simulation.Units.Where(unit => !unit.Inbound));
         return simulation;
     }
 
@@ -286,6 +287,7 @@ public sealed partial class CombatSimulation
                 placed.Add(points[i]);
             }
         }
+        SettleVehicles(members);
         hold.Arrived = wave; hold.LastArrivalAt = Elapsed; hold.ClearSince = null;
         var bearing = Bearing(zone.Center, spawn);
         hold.EventList.Add(new(Elapsed, $"Reinforcement wave {wave} of {hold.Waves} arriving from the {bearing}"));

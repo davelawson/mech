@@ -116,13 +116,21 @@ public sealed partial class BattlefieldTerrain
         var kind = _liquidKind![p] >= 0 ? _liquidKind[p] : _liquidKind[q] >= 0 ? _liquidKind[q] : _liquidKind[r];
         return ((TerrainKind)kind, surface);
     }
-    /// <summary>Lava and deep water bar a mech whose footprint reaches them.</summary>
-    private bool InLiquidBarrier(Vector2 point)
+    /// <summary>Lava and deep water bar a mech whose footprint reaches them. Lava alone bars a hovercraft; a tracked or wheeled vehicle
+    /// is also barred from any water deeper than <see cref="CombatRules.VehicleFordDepth"/>.</summary>
+    private bool InLiquidBarrier(Vector2 point, Mobility mobility = Mobility.Legged)
     {
-        if (_hazardNear is null || !_hazardNear[Node(point)]) return false;
-        if (LiquidAt(point) is { Kind: TerrainKind.Lava or TerrainKind.DeepWater }) return true;
-        for (var i = 0; i < 8; i++)
-            if (LiquidAt(point + Vector2.FromAngle(i * MathF.Tau / 8) * CombatRules.UnitRadius) is { Kind: TerrainKind.Lava or TerrainKind.DeepWater }) return true;
+        // Plain loops: this runs for every passability sample, so it must not allocate.
+        if (mobility == Mobility.Ground ? _liquidKind is null : _hazardNear is null || !_hazardNear[Node(point)]) return false;
+        for (var i = -1; i < 8; i++)
+        {
+            var at = i < 0 ? point : point + Vector2.FromAngle(i * MathF.Tau / 8) * CombatRules.UnitRadius;
+            if (LiquidAt(at) is not { } liquid) continue;
+            if (liquid.Kind == TerrainKind.Lava) return true;
+            if (mobility == Mobility.Legged && liquid.Kind == TerrainKind.DeepWater) return true;
+            if (mobility == Mobility.Ground && (liquid.Kind == TerrainKind.DeepWater
+                || liquid.Kind == TerrainKind.Water && liquid.Depth > CombatRules.VehicleFordDepth)) return true;
+        }
         return false;
     }
     /// <summary>For rendering: the ground height, the liquid surface (NaN where none reaches) and the owning body (-1 on dry or shore nodes) of a grid node.</summary>

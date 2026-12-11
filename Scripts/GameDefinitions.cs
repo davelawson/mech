@@ -3,7 +3,23 @@ using System.Text.Json.Serialization;
 
 namespace Mech;
 
-public enum MechLocation { Head, CenterTorso, LeftTorso, RightTorso, LeftArm, RightArm, LeftLeg, RightLeg }
+/// <summary>A unit's damage location. The first eight are a BattleMech's; Front to Turret are a combat vehicle's (see
+/// docs/combat/vehicles.md). A unit has only its own kind's locations.</summary>
+public enum MechLocation { Head, CenterTorso, LeftTorso, RightTorso, LeftArm, RightArm, LeftLeg, RightLeg, Front, LeftSide, RightSide, Rear, Turret }
+/// <summary>How a combat vehicle moves: tracks and wheels keep out of water deeper than a ford, hovercraft ride over water.</summary>
+public enum VehicleMotive { Tracked, Wheeled, Hover }
+/// <summary>What makes a unit spec a combat vehicle rather than a BattleMech: its motive type and its prepared model.</summary>
+public sealed record VehicleTraits(VehicleMotive Motive, string Model);
+public static class UnitLocations
+{
+    /// <summary>A BattleMech's eight locations, in enum order.</summary>
+    public static readonly ImmutableArray<MechLocation> Mech = [MechLocation.Head, MechLocation.CenterTorso, MechLocation.LeftTorso,
+        MechLocation.RightTorso, MechLocation.LeftArm, MechLocation.RightArm, MechLocation.LeftLeg, MechLocation.RightLeg];
+    /// <summary>A combat vehicle's locations; a vehicle without a turret has the first four.</summary>
+    public static readonly ImmutableArray<MechLocation> Vehicle = [MechLocation.Front, MechLocation.LeftSide, MechLocation.RightSide,
+        MechLocation.Rear, MechLocation.Turret];
+    public static bool IsVehicle(MechLocation location) => location >= MechLocation.Front;
+}
 public enum WarriorHealth { Healthy, Injured, Dead }
 public enum ComponentCondition { Operational, Damaged, Destroyed }
 public enum MechWeightClass { Light, Medium, Heavy, Assault }
@@ -34,7 +50,10 @@ public sealed record MechSpec(string Id, string Chassis, string Variant, int Ton
     /// <summary>Tons above (or, negative, below) the rated tonnage: 0 for a stock design, set for a refitted one by <see cref="Loadout.Build"/>.
     /// It changes movement only; every other rule goes by the rated <see cref="Tonnage"/>.</summary>
     public float ExtraTons { get; init; }
-    public string DisplayName => $"{Chassis} {Variant}";
+    /// <summary>Set for a combat vehicle (docs/combat/vehicles.md); null for a BattleMech.</summary>
+    public VehicleTraits? Vehicle { get; init; }
+    [JsonIgnore] public bool IsVehicle => Vehicle is not null;
+    public string DisplayName => Variant.Length == 0 ? Chassis : $"{Chassis} {Variant}";
     public string Artwork => $"res://Assets/Roster/{Id}.png";
     public int ArmorTotal => Locations.Sum(item => item.Armor + item.RearArmor);
     public int StructureTotal => Locations.Sum(item => item.Structure);

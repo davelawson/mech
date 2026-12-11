@@ -34,7 +34,7 @@ public static class BattleSummary
     /// destroyed. Scratched: only armour below the loadout's installed amount.</summary>
     public static MechCondition Condition(CombatUnit unit)
     {
-        if (!unit.Intact(MechLocation.Head) || !unit.Intact(MechLocation.CenterTorso)) return MechCondition.Destroyed;
+        if (!unit.Whole) return MechCondition.Destroyed;
         if (unit.Locations.Values.Any(part => part.Structure == 0)) return MechCondition.Crippled;
         var full = unit.Spec.Locations.ToDictionary(item => item.Location);
         if (unit.Locations.Values.Any(part => part.Structure < full[part.Location].Structure)
