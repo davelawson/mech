@@ -38,9 +38,11 @@ internal static class CatalogChecks
                 && text.Contains("Range ") && text.Contains("Heat generated ") && text.Contains(" t · ")
                 && (WeaponDefinitions.Of(kind).Ammo is { } ammo ? text.Contains($"Ammo: {StorageCatalog.Bin(ammo)!.Name}") : text.Contains("Ammo: none"))),
             "every stored weapon describes its mass, damage, heat, range and ammunition");
-        check(DefinitionText.WeaponDetails(StorageCatalog.WeaponId(WeaponKind.MediumLaser))!.Contains("Range 810 m\n")
-            && DefinitionText.WeaponDetails(StorageCatalog.WeaponId(WeaponKind.LRM15))!.Contains("Range 540–1890 m\n"),
+        check(DefinitionText.WeaponDetails(StorageCatalog.WeaponId(WeaponKind.MediumLaser))!.Contains("Range 702 m\n")
+            && DefinitionText.WeaponDetails(StorageCatalog.WeaponId(WeaponKind.LRM15))!.Contains("Range 324–1134 m\n"),
             "weapon details give the maximum range, and the minimum range when the weapon has one");
+        check(DraftCatalog.AllMechs.Concat(VehicleCatalog.All).SelectMany(unit => unit.Weapons).Max(weapon => weapon.Maximum) == CombatRules.LongestStockRange,
+            "the longest stock range constant matches the catalog's longest weapon");
         check(DefinitionText.WeaponDetails(StorageCatalog.HeatSinkId(HeatSinkKind.Single)) is null && DefinitionText.WeaponDetails(null) is null,
             "items other than weapons have no weapon details");
     }

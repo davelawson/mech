@@ -17,11 +17,11 @@ public static class DefinitionText
     /// the ammunition it needs. Mass is left to the caller, which may already show it.</summary>
     public static string WeaponStats(WeaponSpec weapon)
     {
-        static string Metres(int range) => (range * CombatRules.WeaponRangeScale).ToString(CultureInfo.InvariantCulture);
-        var minimum = weapon.Minimum > 0 ? $"{Metres(weapon.Minimum)}–" : "";
+        static string Metres(float metres) => metres.ToString(CultureInfo.InvariantCulture);
+        var minimum = weapon.Minimum > 0 ? $"{Metres(CombatRules.MinimumRangeMetres(weapon.Minimum, weapon.Maximum))}–" : "";
         var ammo = weapon.AmmoKind is { } kind ? StorageCatalog.Bin(kind)?.Name ?? kind.ToString() : "none";
         return $"Damage {Damage(weapon.DamageProfile)} · Heat generated {weapon.Heat}\n"
-            + $"Range {minimum}{Metres(weapon.Maximum)} m\nAmmo: {ammo}";
+            + $"Range {minimum}{Metres(CombatRules.MaximumRangeMetres(weapon.Maximum))} m\nAmmo: {ammo}";
     }
     /// <summary>A stored or salvaged weapon's mass and slots above its <see cref="WeaponStats"/>; null for anything not a weapon.</summary>
     public static string? WeaponDetails(string? storageId)

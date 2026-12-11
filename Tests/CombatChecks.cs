@@ -186,9 +186,9 @@ internal static partial class CombatChecks
     /// <summary>Maintain Range: the slider's steps, backing off, searching where the target was last seen, unchecking, and Hold fire.</summary>
     private static void CheckMaintainRange(Action<bool, string> check)
     {
-        check(CombatRules.LowestPreferredStep == 200 && CombatRules.HighestPreferredStep == 1800, "the slider runs from 200 m to 1800 m");
+        check(CombatRules.LowestPreferredStep == 200 && CombatRules.HighestPreferredStep == 1200, "the slider runs from 200 m to 1200 m, inside the longest weapon reach");
         check(CombatRules.RoundPreferredDistance(90) == 200 && CombatRules.RoundPreferredDistance(249) == 200
-            && CombatRules.RoundPreferredDistance(250) == 300 && CombatRules.RoundPreferredDistance(1890) == 1800, "defaults round to the nearest slider step");
+            && CombatRules.RoundPreferredDistance(250) == 300 && CombatRules.RoundPreferredDistance(1890) == 1200, "defaults round to the nearest slider step");
 
         var sim = Battle(); Arrange(sim, 150); var f = Friendly(sim); var e = Enemy(sim);
         f.Firing = FiringMode.HoldFire; f.PreferredDistance = 400; f.MaintainRange = true;
@@ -268,11 +268,11 @@ internal static partial class CombatChecks
         check(sim.TerrainPenalty(f, e, gun) < 0 && Combat(sim, f, e, gun), "a still shooter closer than that has a bonus against a still target");
         sim.Execute(new AmmoEconomyCommand([f.Id], 10));
         check(f.AmmoEconomy == 10 && Chosen(gun), "at full economy an ammo weapon still takes a perfect shot");
-        Place(241);
+        Place(214);
         check(!Chosen(gun) && sim.WeaponStatus(f, gun, e).StartsWith("Saving ammo (+0.1 over +0)"),
             $"a penalty of a hundredth over the allowance holds an ammo weapon back, and reads as more than it: {sim.WeaponStatus(f, gun, e)}");
-        Place(600);
-        check(Math.Abs(sim.TerrainPenalty(f, e, gun) - (4 * (600d - 50) / (gun.MaximumRange - 50) - 1)) < 1e-5 && !Chosen(gun)
+        Place(522);
+        check(Math.Abs(sim.TerrainPenalty(f, e, gun) - (4 * (522d - 50) / (gun.MaximumRange - 50) - 1)) < 1e-5 && !Chosen(gun)
             && sim.WeaponStatus(f, gun, e).StartsWith("Saving ammo (+1.9 over +0)"),
             $"at full economy range holds an ammo weapon back: {sim.WeaponStatus(f, gun, e)}");
         check(Chosen(energy), "energy weapons ignore ammo economy");
@@ -540,44 +540,44 @@ internal static partial class CombatChecks
         var sim = HeatFixture([stock], gunnery: 4); var f = Friendly(sim); var e = Enemy(sim);
         var weapon = f.Weapons[0];
         // Gunnery 4, the base 3 and −1 for standing still, plus up to 2 for a laser's halved range modifier: 6 to 8.
-        foreach (var (distance, chance) in new[] { (20f, 26d / 36), (50f, 26d / 36), (145f, 1 - 5.25 * 4.25 / 72), (240f, 1 - 5.5 * 4.5 / 72),
-            (335f, 1 - 5.75 * 4.75 / 72), (430f, 21d / 36), (620f, 5.5 * 6.5 / 72), (810f, 15d / 36), (810.3f, 0d) })
+        foreach (var (distance, chance) in new[] { (20f, 26d / 36), (50f, 26d / 36), (131.5f, 1 - 5.25 * 4.25 / 72), (213f, 1 - 5.5 * 4.5 / 72),
+            (294.5f, 1 - 5.75 * 4.75 / 72), (376f, 21d / 36), (539f, 5.5 * 6.5 / 72), (702f, 15d / 36), (702.3f, 0d) })
         {
             e.Position = Vector2.Right * distance; sim.RefreshDetection();
             check(Math.Abs(CombatSimulation.HitChance(f, e, weapon) - chance) < .000001,
                 $"range at {distance} m has the expected exact hit chance");
-            check((sim.SelectTarget(f) == e) == (distance <= 810) && sim.CanFire(f, e, weapon) == (distance <= 810),
-                "target selection and discharge use the same tripled maximum range");
+            check((sim.SelectTarget(f) == e) == (distance <= 702) && sim.CanFire(f, e, weapon) == (distance <= 702),
+                "target selection and discharge use the same reduced maximum range");
             check(Math.Abs(CombatSimulation.HitChance(e, f, e.Weapons[0]) - chance) < .000001,
                 "both sides use identical range penalties");
         }
         sim = HeatFixture([stock with { Rear = true }], gunnery: 4); f = Friendly(sim); e = Enemy(sim);
-        f.Facing = Vector2.Left; e.Position = new(810, 0); sim.RefreshDetection();
+        f.Facing = Vector2.Left; e.Position = new(702, 0); sim.RefreshDetection();
         check(sim.SelectRearTarget(f) == e && sim.CanFire(f, e, f.Weapons[0]), "rear mounts acquire and fire at the extended range boundary");
-        e.Position = new(810.3f, 0); sim.RefreshDetection();
+        e.Position = new(702.3f, 0); sim.RefreshDetection();
         check(sim.SelectRearTarget(f) is null && sim.WeaponStatus(f, f.Weapons[0], e) == "Out of range", "rear targeting and readouts reject shots beyond extended range");
 
         sim = HeatFixture([HeatGun("minimum", 0, 1) with { Minimum = 3, Maximum = 18 }], gunnery: 4);
         f = Friendly(sim); e = Enemy(sim);
-        foreach (var (distance, chance) in new[] { (45f, 4.5 * 5.5 / 72), (90f, 15d / 36), (180f, 21d / 36), (270f, 26d / 36) })
+        foreach (var (distance, chance) in new[] { (30f, 4.5 * 5.5 / 72), (60f, 15d / 36), (120f, 21d / 36), (180f, 26d / 36) })
         {
             e.Position = Vector2.Right * distance;
             check(Math.Abs(CombatSimulation.HitChance(f, e, f.Weapons[0]) - chance) < .000001,
                 $"minimum range costs up to 3, evenly, at {distance} m");
         }
-        check(new CombatWeapon(DraftCatalog.Mech("crusader").Weapons.First(weapon => weapon.Kind == WeaponKind.LRM15)).PreferredRange == 630
-            && new CombatWeapon(stock with { Minimum = 6 }).PreferredRange == 540, "a weapon's preferred range is a third of its reach, outside its minimum range");
+        check(new CombatWeapon(DraftCatalog.Mech("crusader").Weapons.First(weapon => weapon.Kind == WeaponKind.LRM15)).PreferredRange == 378
+            && new CombatWeapon(stock with { Maximum = 15 }).PreferredRange == 330, "a weapon's preferred range is a third of its reach, outside its minimum range");
         var jenner = Battle(definition: "jenner");
-        check(jenner.Units.All(unit => unit.PreferredDistance == 300), "both sides prefer a third of the medium laser's range, rounded to 300 m");
+        check(jenner.Units.All(unit => unit.PreferredDistance == 200), "both sides prefer a third of the medium laser's range, rounded to 200 m");
         var griffin = Battle(definition: "griffin");
-        check(griffin.Units.All(unit => unit.PreferredDistance == 600), "mixed long-range loadouts use expanded preferences beyond the old cap, rounded to 600 m");
+        check(griffin.Units.All(unit => unit.PreferredDistance == 400), "mixed long-range loadouts weigh each weapon's preference by damage, rounded to 400 m");
         check(jenner.Units[0].Position.DistanceTo(jenner.Units[1].Position) >= CombatRules.ArenaHalfSize * 2 - CombatRules.DropZoneDepth * 2,
             "the sides drop at least three fifths of the arena apart");
         jenner.EnemyAiEnabled = false;
         foreach (var unit in jenner.Units) unit.Firing = FiringMode.HoldFire;
         f = Friendly(jenner); e = Enemy(jenner); f.Position = Vector2.Zero; e.Position = new(720, 0);
         f.Facing = Vector2.Right; jenner.RefreshDetection(); jenner.Attack([f.Id], e.Id); jenner.Paused = false; jenner.Advance(30);
-        check(Math.Abs(f.Position.DistanceTo(e.Position) - 300) < 15, "Attack settles at the extended stand-off distance rather than the original crowded range");
+        check(Math.Abs(f.Position.DistanceTo(e.Position) - 200) < 15, "Attack settles at the extended stand-off distance rather than the original crowded range");
     }
     private static void CheckDetection(Action<bool, string> check)
     {

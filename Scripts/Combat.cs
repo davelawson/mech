@@ -64,11 +64,25 @@ public static partial class CombatRules
     }
     /// <summary>Metres per stock catalog range point.</summary>
     public const float WeaponRangeScale = 90;
+    /// <summary>Longer-ranged weapons reach proportionally less than stock: the range reduction grows linearly with the stock maximum
+    /// range from none at the machine gun's 3 points to <see cref="MaximumRangeReduction"/> at the LRM's 21 and stays there beyond.
+    /// A weapon's minimum range shrinks by the same share as its maximum.</summary>
+    public const int RangeReductionStart = 3, RangeReductionFull = 21;
+    public const double MaximumRangeReduction = .4;
+    public static double RangeReduction(int maximum) => MaximumRangeReduction
+        * Math.Clamp((maximum - RangeReductionStart) / (double)(RangeReductionFull - RangeReductionStart), 0, 1);
+    /// <summary>A catalog maximum range in combat metres after <see cref="RangeReduction"/>, to the nearest metre.</summary>
+    public static float MaximumRangeMetres(int maximum) => (float)Math.Round(maximum * WeaponRangeScale * (1 - RangeReduction(maximum)));
+    /// <summary>A catalog minimum range in combat metres, reduced by its weapon's <see cref="RangeReduction"/>, to the nearest metre.</summary>
+    public static float MinimumRangeMetres(int minimum, int maximum) => (float)Math.Round(minimum * WeaponRangeScale * (1 - RangeReduction(maximum)));
+    /// <summary>The AC/2's stock maximum range, the longest in the catalog.</summary>
+    public const int LongestStockRange = 24;
     public const float MinimumPreferredDistance = 1.5f * WeaponRangeScale;
-    public const float MaximumPreferredDistance = 21 * WeaponRangeScale;
+    /// <summary>The longest weapon reach (1296 m): standing off further gains nothing.</summary>
+    public static readonly float MaximumPreferredDistance = MaximumRangeMetres(LongestStockRange);
     /// <summary>The Maintain Range slider's step; loadout defaults round to it too.</summary>
     public const float PreferredDistanceStep = 100;
-    /// <summary>The slider's ends: the preferred-distance limits rounded inward to whole steps (200 m and 1800 m).</summary>
+    /// <summary>The slider's ends: the preferred-distance limits rounded inward to whole steps (200 m and 1200 m).</summary>
     public static float LowestPreferredStep => MathF.Ceiling(MinimumPreferredDistance / PreferredDistanceStep) * PreferredDistanceStep;
     public static float HighestPreferredStep => MathF.Floor(MaximumPreferredDistance / PreferredDistanceStep) * PreferredDistanceStep;
     /// <summary>The nearest slider step to <paramref name="distance"/>.</summary>
@@ -143,15 +157,15 @@ public static partial class CombatRules
     public static bool IsSrm(WeaponKind kind) => WeaponDefinitions.Of(kind).Family == WeaponFamily.Srm;
     /// <summary>LRM and SRM racks fire salvos whose missiles roll separately.</summary>
     public static bool FiresSalvo(WeaponKind kind) => WeaponDefinitions.Of(kind).FiresSalvo;
-    /// <summary>LRM salvos fly slower than shells so the swarm reads: 3.6 seconds at the 1890 m maximum range.</summary>
+    /// <summary>LRM salvos fly slower than shells so the swarm reads: about 2.16 seconds at the 1134 m maximum range.</summary>
     public const float MissileSpeed = 525;
     public static double MissileFlightSeconds(float distance) => distance / MissileSpeed;
     /// <summary>SRMs leave the rack at this speed and accelerate steadily.</summary>
     public const double SrmLaunchSpeed = 168;
-    // Calibrated so an SRM still reaches its 810 m maximum range in 810 / MissileSpeed seconds.
-    private const double SrmCalibrationRange = 9 * WeaponRangeScale;
-    private const double SrmCalibrationSeconds = SrmCalibrationRange / MissileSpeed;
-    public const double SrmAcceleration = 2 * (SrmCalibrationRange - SrmLaunchSpeed * SrmCalibrationSeconds)
+    // Calibrated so an SRM still reaches its 702 m maximum range in 702 / MissileSpeed seconds.
+    private static readonly double SrmCalibrationRange = MaximumRangeMetres(9);
+    private static readonly double SrmCalibrationSeconds = SrmCalibrationRange / MissileSpeed;
+    public static readonly double SrmAcceleration = 2 * (SrmCalibrationRange - SrmLaunchSpeed * SrmCalibrationSeconds)
         / (SrmCalibrationSeconds * SrmCalibrationSeconds);
     public static double SrmFlightSeconds(float distance) =>
         (-SrmLaunchSpeed + Math.Sqrt(SrmLaunchSpeed * SrmLaunchSpeed + 2 * SrmAcceleration * distance)) / SrmAcceleration;
@@ -159,7 +173,7 @@ public static partial class CombatRules
     /// <summary>A PPC bolt reaches a target at its maximum range in this time, inside its beam's half second;
     /// that fixes its speed, so nearer targets are struck sooner.</summary>
     public const double PpcMaximumRangeSeconds = .4;
-    public static float PpcSpeed(WeaponSpec weapon) => weapon.Maximum * WeaponRangeScale / (float)PpcMaximumRangeSeconds;
+    public static float PpcSpeed(WeaponSpec weapon) => MaximumRangeMetres(weapon.Maximum) / (float)PpcMaximumRangeSeconds;
     public static double PpcFlightSeconds(float distance, WeaponSpec weapon) => distance / PpcSpeed(weapon);
     /// <summary>A PPC hit also deals half its damage, rounded down, shared at random among the adjacent locations except the head.</summary>
     public static int PpcSplash(int damage) => damage / 2;
@@ -219,8 +233,8 @@ public sealed class CombatLocation
 public sealed class CombatWeapon
 {
     public WeaponSpec Spec { get; }
-    public float MinimumRange => Spec.Minimum * CombatRules.WeaponRangeScale;
-    public float MaximumRange => Spec.Maximum * CombatRules.WeaponRangeScale;
+    public float MinimumRange => CombatRules.MinimumRangeMetres(Spec.Minimum, Spec.Maximum);
+    public float MaximumRange => CombatRules.MaximumRangeMetres(Spec.Maximum);
     /// <summary>Where a mech likes to fight with this weapon: a third of its reach, outside its minimum range.</summary>
     public float PreferredRange => Math.Max(MinimumRange, MaximumRange / 3);
     public bool Enabled { get; set; } = true;

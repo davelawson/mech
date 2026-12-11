@@ -4,7 +4,7 @@ Numerical defaults.
 
 ## Engagement spacing
 
-Combat/readouts multiply imported stock minimum/maximum weapon ranges and preferred engagement distances by three; source data stays stock. Detection doubled and arena/starting spacing expanded with this decision. Current dimensions, movement/camera scales and terrain density are recorded in [Space and time](#space-and-time) and [Natural terrain](terrain.md#natural-terrain).
+Combat/readouts multiply imported stock minimum/maximum weapon ranges and preferred engagement distances by three, then shorten longer-ranged weapons' maximum and minimum ranges by up to 40% ([weapon defaults](weapons.md)); source data stays stock. Detection doubled and arena/starting spacing expanded with this decision. Current dimensions, movement/camera scales and terrain density are recorded in [Space and time](#space-and-time) and [Natural terrain](terrain.md#natural-terrain).
 
 ## Space and time
 
@@ -33,8 +33,8 @@ Combat/readouts multiply imported stock minimum/maximum weapon ranges and prefer
 | Reverse limit | Walking speed, including when Run is selected |
 | One leg lost | Half movement speed |
 | Simulation step | 0.05 seconds, independent of rendering rate |
-| Preferred distance | Damage-weighted average, over usable weapons, of a third of the maximum range but at least the minimum range, clamped to 90–1,350 metres, then rounded to the nearest 100 metres within 200–1,800 (the Maintain Range slider's steps, which also reach down to 0 m) |
-| Distance control | Slider 0–1,800 m in 100 m steps; loadout defaults round/clamp to 200–1,800 m (`PreferredDistanceStep`, `RoundPreferredDistance`) |
+| Preferred distance | Damage-weighted average, over usable weapons, of a third of the maximum range but at least the minimum range, clamped to 90–1,350 metres, then rounded to the nearest 100 metres within 200–1,200 (the Maintain Range slider's steps, which also reach down to 0 m) |
+| Distance control | Slider 0–1,200 m in 100 m steps, the longest weapon reach (the AC/2's 1,296 m) rounded down to a step; loadout defaults round/clamp to 200–1,200 m (`PreferredDistanceStep`, `RoundPreferredDistance`) |
 | Follow spacing | About 90 metres, with normal terrain and occupied-space clearance |
 | Queued orders | 20 waiting per mech; the next starts within 16.5 m of a point, or within 135 m (1.5× Follow spacing) of a followed leader |
 | Position tolerances | 12 metres engagement distance; 6 metres arrival |

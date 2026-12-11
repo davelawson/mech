@@ -18,7 +18,7 @@ Presentation contract.
 
 - **Weapon rows:** on/off, name/location, chance or short reason (Blocked/Out of arc/Too hot/No ammo), shots, reload bar green when ready; tooltip expands the reason. Co-op toggles reach the leader.
 
-- **Maintain Range controls:** checkbox+label+distance over a full-width 0–1800 m slider, 100 m steps, mouse wheel ignored. Slider sets all selected ranges once on release and enables the checkbox; tick only if all maintain range. Mixed distances show Mixed with primary handle; unticked slider stays usable/dim. Start off; default loadout distance rounds/clamps to 200–1800 m. At 0 m close as far as collision allows.
+- **Maintain Range controls:** checkbox+label+distance over a full-width 0–1200 m slider, 100 m steps, mouse wheel ignored. Slider sets all selected ranges once on release and enables the checkbox; tick only if all maintain range. Mixed distances show Mixed with primary handle; unticked slider stays usable/dim. Start off; default loadout distance rounds/clamps to 200–1200 m. At 0 m close as far as collision allows.
 
 ## HUD upgrades
 

@@ -530,7 +530,7 @@ public partial class CombatViewport : Control
         else
         {
             var direction = (to - from).Normalized();
-            var reach = weapon.Maximum * CombatRules.WeaponRangeScale + 300;
+            var reach = CombatRules.MaximumRangeMetres(weapon.Maximum) + 300;
             var beyond = Math.Max(0, reach - from.DistanceTo(to));
             var ground = Simulation!.Terrain.RayDistance(to, direction, beyond);
             effect.Grounded = ground is not null;
@@ -888,7 +888,7 @@ public partial class CombatViewport : Control
         if (effect.Shot.Hit) { round.Flight = (float)effect.Shot.FlightSeconds; return; }
         to += round.Scatter * 3;
         var direction = (to - from).Normalized();
-        var reach = effect.Weapon!.Maximum * CombatRules.WeaponRangeScale + 300;
+        var reach = CombatRules.MaximumRangeMetres(effect.Weapon!.Maximum) + 300;
         var ground = Simulation!.Terrain.RayDistance(to, direction, Math.Max(0, reach - from.DistanceTo(to)));
         round.Grounded = ground is not null;
         round.MissEnd = ground is { } distance ? to + direction * distance : from + direction * reach;
@@ -992,7 +992,7 @@ public partial class CombatViewport : Control
             if (effect.Shot.Hit) continue;
             to += puff.Scatter * 2;
             var direction = (to - from).Normalized();
-            var reach = effect.Weapon!.Maximum * CombatRules.WeaponRangeScale * FlameMissReach;
+            var reach = CombatRules.MaximumRangeMetres(effect.Weapon!.Maximum) * FlameMissReach;
             var ground = Simulation!.Terrain.RayDistance(from, direction, Math.Max(reach, from.DistanceTo(to)));
             puff.Grounded = ground is not null;
             puff.MissEnd = from + direction * (ground ?? Math.Max(reach, from.DistanceTo(to)));
@@ -1509,7 +1509,7 @@ public partial class CombatViewport : Control
         if (effect.TailHalo is null) { Draw(effect.Halo!, effect.Core!, from, from.Lerp(to, growth)); return; }
         // A miss carries on past its aim point: solid to maximum range, then fading out over the tail, unless terrain stops it.
         var direction = (to - from).Normalized();
-        var range = effect.Weapon!.Maximum * CombatRules.WeaponRangeScale;
+        var range = CombatRules.MaximumRangeMetres(effect.Weapon!.Maximum);
         var reach = range * LaserMissReach;
         var ground = Simulation!.Terrain.RayDistance(from, direction, reach);
         var front = reach * growth;

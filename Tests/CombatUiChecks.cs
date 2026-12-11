@@ -760,7 +760,7 @@ public partial class SmokeTests
         Check(row.Length == 3 && row[0] == toggle && row[1] is Label { Text: "Maintain Range" } && row[2] == tactical.DistanceValue
             && slider.GetGlobalRect().Position.Y >= toggle.GetGlobalRect().End.Y - 1 && slider.Size.X > 240,
             $"the row reads checkbox, Maintain Range, distance, over a slider the panel's width: {slider.GetGlobalRect()}");
-        Check(slider.MinValue == 0 && slider.MaxValue == 1800 && slider.Step == 100 && !slider.Scrollable,
+        Check(slider.MinValue == 0 && slider.MaxValue == 1200 && slider.Step == 100 && !slider.Scrollable,
             "the slider covers the preferred-distance rules in 100 m steps and ignores the mouse wheel");
         Check(!tactical.FindChildren("*", "SpinBox", true, false).Any(), "the tactical view has no text entry to steal hotkeys");
         var units = tactical.Selected.Select(sim.Unit).ToArray();

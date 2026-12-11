@@ -141,7 +141,7 @@ public partial class SmokeTests
             (Vector3 From, Vector3 Aim, float Range, float End, float? Ground) MissBeam(CombatShot shot)
             {
                 var path = field.ShotPaths().Single(item => item.Shot == shot);
-                var range = sim.Unit(shot.AttackerId).Spec.Weapons.Single(weapon => weapon.Id == shot.WeaponId).Maximum * CombatRules.WeaponRangeScale;
+                var range = CombatRules.MaximumRangeMetres(sim.Unit(shot.AttackerId).Spec.Weapons.Single(weapon => weapon.Id == shot.WeaponId).Maximum);
                 var aim = (path.To - path.From).Normalized();
                 var ground = sim.Terrain.RayDistance(path.From, aim, range * CombatViewport.LaserMissReach);
                 return (path.From, aim, range, Math.Min(ground ?? float.MaxValue, range * CombatViewport.LaserMissReach), ground);

@@ -201,9 +201,9 @@ internal static partial class TacticsChecks
         var line = Battle(corporal, target); line.Advance(3);
         check(corporal.AiMove == AiMovement.Keep && Math.Abs(corporal.Position.X) < 5, "a Corporal holds its range rather than strafing");
 
-        // A Catapult told to stand off 1,200 m from a Locust, whose longest weapon reaches 810 m, stands still to fire.
+        // A Catapult told to stand off 1,000 m from a Locust, whose longest weapon reaches 702 m, stands still to fire.
         // The Locust runs hot, so the Catapult sees it that far off.
-        var sniper = Enemy("catapult", Vector2.Zero); sniper.PreferredDistance = 1200; var locust = Friend("locust", new(0, -1200)); locust.AddHeat(30);
+        var sniper = Enemy("catapult", Vector2.Zero); sniper.PreferredDistance = 1000; var locust = Friend("locust", new(0, -1000)); locust.AddHeat(30);
         var range = Battle(sniper, locust); range.Advance(3);
         check(sniper.AiMove == AiMovement.Still && sniper.Position.Length() < 5 && sniper.ShotsFired > 0,
             "beyond every visible enemy's reach, a mech stands still to fire");

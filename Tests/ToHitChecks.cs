@@ -35,16 +35,16 @@ internal static partial class CombatChecks
 
         var rifle = HeatGun("rifle", 0, 1) with { Minimum = 3, Maximum = 18 };
         var sim = LrmFixture(gunnery: 4); var f = Friendly(sim); var e = Enemy(sim); var rack = f.Weapons[0];
-        e.Position = new(400, 0); sim.RefreshDetection();
+        e.Position = new(270, 0); sim.RefreshDetection();
         var readout = sim.ReadToHit(f, rack);
-        check(readout.Title == $"Test LRM → {e.Spec.Chassis} · 400 m" && readout.Note is null
-            && Names(readout) == "Gunnery (Veteran) 4, Base aim +3, Range 400 m (to 1890 m) +0, Inside minimum range (540 m) +0.8, Shooter stationary −1"
-            && readout.Result == $"Needs 6.8 = {CombatRules.RollChance(4 + 3 + 3 * 140d / 540 - 1):P0} per missile", $"an LRM inside minimum range lists its penalty: {Text(readout)}");
+        check(readout.Title == $"Test LRM → {e.Spec.Chassis} · 270 m" && readout.Note is null
+            && Names(readout) == "Gunnery (Veteran) 4, Base aim +3, Range 270 m (to 1134 m) +0, Inside minimum range (324 m) +0.5, Shooter stationary −1"
+            && readout.Result == $"Needs 6.5 = {CombatRules.RollChance(4 + 3 + 3 * 54d / 324 - 1):P0} per missile", $"an LRM inside minimum range lists its penalty: {Text(readout)}");
         Agrees(sim, f, e, rack);
         e.Position = new(700, 0); sim.RefreshDetection();
-        check(Names(sim.ReadToHit(f, rack)).EndsWith("Range 700 m (to 1890 m) +0, Shooter stationary −1"), "the range line gives the distance and reach, and minimum range is listed only inside it");
+        check(Names(sim.ReadToHit(f, rack)).EndsWith("Range 700 m (to 1134 m) +0, Shooter stationary −1"), "the range line gives the distance and reach, and minimum range is listed only inside it");
         Agrees(sim, f, e, rack);
-        foreach (var distance in new[] { 540f, 877.5f, 1215, 1890 })
+        foreach (var distance in new[] { 324f, 540, 900, 1134 })
         {
             e.Position = new(distance, 0); sim.RefreshDetection();
             check(CombatRules.RangeModifier(rack, distance) == 0 && CombatRules.MinimumRangeModifier(rack, distance) == 0,
@@ -54,23 +54,23 @@ internal static partial class CombatChecks
             && new[] { WeaponFamily.Ppc, WeaponFamily.Flamer, WeaponFamily.MachineGun, WeaponFamily.Autocannon, WeaponFamily.Srm }
                 .All(family => CombatRules.RangeModifierShare(family) == 1), "lasers take half the range modifier, LRMs none, every other weapon all of it");
         var laserSim = HeatFixture([TestLaser() with { Maximum = 9 }]); var laserShooter = Friendly(laserSim); var laser = laserShooter.Weapons[0];
-        foreach (var (distance, modifier) in new[] { (50f, 0d), (430, 1), (810, 2) })
+        foreach (var (distance, modifier) in new[] { (50f, 0d), (376, 1), (702, 2) })
             check(Math.Abs(CombatRules.RangeModifier(laser, distance) - modifier) < 1e-6, $"a laser's range adds {modifier} at {distance} m, half the usual");
-        Enemy(laserSim).Position = new(430, 0); laserSim.RefreshDetection();
-        check(Names(laserSim.ReadToHit(laserShooter, laser)).Contains("Range 430 m (to 810 m) +1"), "the laser's range line shows its halved modifier");
+        Enemy(laserSim).Position = new(376, 0); laserSim.RefreshDetection();
+        check(Names(laserSim.ReadToHit(laserShooter, laser)).Contains("Range 376 m (to 702 m) +1"), "the laser's range line shows its halved modifier");
         Agrees(laserSim, laserShooter, Enemy(laserSim), laser);
 
         sim = HeatFixture([rifle], gunnery: 5); f = Friendly(sim); e = Enemy(sim); var gun = f.Weapons[0];
-        e.Position = new(400, 0); sim.RefreshDetection();
+        e.Position = new(360, 0); sim.RefreshDetection();
         readout = sim.ReadToHit(f, gun);
-        check(Names(readout) == "Gunnery (Regular) 5, Base aim +3, Range 400 m (to 1620 m) +0.4, Shooter stationary −1"
-            && readout.Result == $"Needs 7.4 = {CombatRules.RollChance(5 + 3 + 4 * 130d / 1350 - 1):P0}",
+        check(Names(readout) == "Gunnery (Regular) 5, Base aim +3, Range 360 m (to 1080 m) +0.8, Shooter stationary −1"
+            && readout.Result == $"Needs 7.8 = {CombatRules.RollChance(5 + 3 + 4 * 180d / 900 - 1):P0}",
             $"a plain shot lists gunnery, base aim, range and standing still, and only missiles are per missile: {Text(readout)}");
         f.Stress = StressLevel.Stressed; f.Moving = true; e.SpeedEvasiveness = 2.2; e.JankEvasiveness = .6; f.AddHeat(CombatRules.HotHeat);
         f.CurrentSpeed = -f.CurrentWalkingSpeed / 2;
         readout = sim.ReadToHit(f, gun);
-        check(Names(readout) == $"Gunnery (Regular) 5, MechWarrior stressed +1, Base aim +3, Range 400 m (to 1620 m) +0.4, Heat (hot) +2, Shooter reversing ({f.GroundKmh} km/h) +1, Evasiveness +2.8"
-            && readout.Result == "Needs 15.2 = cannot hit", $"stress, heat, the shooter's movement and the target's evasiveness have their own lines: {Text(readout)}");
+        check(Names(readout) == $"Gunnery (Regular) 5, MechWarrior stressed +1, Base aim +3, Range 360 m (to 1080 m) +0.8, Heat (hot) +2, Shooter reversing ({f.GroundKmh} km/h) +1, Evasiveness +2.8"
+            && readout.Result == "Needs 15.6 = cannot hit", $"stress, heat, the shooter's movement and the target's evasiveness have their own lines: {Text(readout)}");
         Agrees(sim, f, e, gun);
         f.Airborne = e.Airborne = true; e.JumpFrom = e.Position; e.JumpTo = e.Position + new Vector2(45, 0); e.JumpDuration = 2.25f;
         readout = sim.ReadToHit(f, gun);

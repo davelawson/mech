@@ -42,8 +42,8 @@ internal static partial class CombatChecks
                 && spread.Where(shot => shot.Location == MechLocation.CenterTorso).SelectMany(shot => shot.Splashes).Select(splash => splash.Location).Distinct().Count() > 1,
             "PPC splash shares five 10-point chunks at random among adjacent non-head locations");
         var stock = DraftCatalog.Mech("awesome").Weapons.First(item => item.Kind == WeaponKind.PPC);
-        check(Math.Abs(CombatRules.PpcFlightSeconds(1620, stock) - .4) < 1e-6 && Math.Abs(CombatRules.PpcFlightSeconds(810, stock) - .2) < 1e-6,
-            "a PPC bolt flies at the speed that reaches its 1620 m maximum range in 0.4 seconds");
+        check(Math.Abs(CombatRules.PpcFlightSeconds(1080, stock) - .4) < 1e-6 && Math.Abs(CombatRules.PpcFlightSeconds(540, stock) - .2) < 1e-6,
+            "a PPC bolt flies at the speed that reaches its 1080 m maximum range in 0.4 seconds");
 
         var sim = PpcFixture(); var friendly = Friendly(sim); var enemy = Enemy(sim);
         var weapon = enemy.Weapons[0];
@@ -68,8 +68,8 @@ internal static partial class CombatChecks
                 .Select(group => $"{DraftCatalog.Abbreviation(group.Key)} {group.Sum(splash => splash.Damage)}"))),
             "the discharge entry lists where the splash lands");
         check(sim.History[^1].DebugText.Contains("electro-interference 5s"), "the impact entry reports electro-interference");
-        // Gunnery 4, the base 3, the range from 50 to 2,700 m, and −1 for standing still.
-        var number = 4 + 3 + 4 * (900d - 50) / (2700 - 50) - 1;
+        // Gunnery 4, the base 3, the range from 50 to 1,620 m (30 points reduced by 40%), and −1 for standing still.
+        var number = 4 + 3 + 4 * (900d - 50) / (1620 - 50) - 1;
         var jammed = CombatSimulation.HitChance(enemy, friendly, weapon);
         check(enemy.InterferenceRemaining == CombatRules.InterferenceSeconds && enemy.InterferenceAimModifier == 2 && jammed < clear
                 && Math.Abs(jammed - CombatRules.RollChance(number + 2)) < 1e-6 && Math.Abs(clear - CombatRules.RollChance(number)) < 1e-6,
@@ -86,7 +86,7 @@ internal static partial class CombatChecks
         check(enemy.InterferenceRemaining == CombatRules.InterferenceSeconds && enemy.InterferenceAimModifier == 2,
             "a new PPC hit restarts electro-interference without stacking");
 
-        sim = PpcFixture(gunnery: 9); enemy = Enemy(sim);
+        sim = PpcFixture(gunnery: 8); enemy = Enemy(sim);
         Steps(sim, 10);
         check(!sim.History.Single().Shot.Hit && sim.History.Single().Shot.Splash == 0 && enemy.InterferenceRemaining == 0
                 && enemy.ArmorLost + enemy.StructureLost == 0,

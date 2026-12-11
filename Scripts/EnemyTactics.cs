@@ -478,7 +478,7 @@ public sealed partial class CombatSimulation
     }
     /// <summary>How far a mech's chassis can shoot: the longest weapon range of its stock loadout, which identifying it reveals.</summary>
     private static float StockReach(CombatUnit unit) =>
-        unit.Spec.Weapons.Select(weapon => weapon.Maximum * CombatRules.WeaponRangeScale).DefaultIfEmpty(0).Max();
+        unit.Spec.Weapons.Select(weapon => CombatRules.MaximumRangeMetres(weapon.Maximum)).DefaultIfEmpty(0).Max();
 
     /// <summary>A point ahead along the circle at the preferred distance around the target, on the side the mech is strafing.</summary>
     private Vector2 StrafeGoal(CombatUnit unit, CombatUnit target, CombatUnit[] members, (Vector2 Center, float Radius)? leash)

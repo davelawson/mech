@@ -41,11 +41,11 @@ internal static partial class CombatChecks
                 && WeaponDefinitions.All.Where(item => item.Family == WeaponFamily.Lrm).All(item => item.Cooldown == 10),
             "SRMs fire half again as often as LRMs");
         check(Math.Abs(CombatRules.MissileFlightSeconds(1050) - 2) < 1e-6, "LRMs fly 525 metres per second");
-        check(Math.Abs(CombatRules.SrmFlightSeconds(810) - 810 / 525.0) < 1e-6 && Math.Abs(CombatRules.SrmFlightSeconds(270) - .776) < 1e-3
+        check(Math.Abs(CombatRules.SrmFlightSeconds(702) - 702 / 525.0) < 1e-6 && Math.Abs(CombatRules.SrmFlightSeconds(270) - .739) < 1e-3
                 && CombatRules.SrmFlightSeconds(0) == 0,
-            "SRMs accelerate from launch and still reach their 810 m maximum range in about 1.54 seconds");
-        var srmHalf = CombatRules.SrmFlightSeconds(810) / 2;
-        check(CombatRules.SrmLaunchSpeed * srmHalf + CombatRules.SrmAcceleration * srmHalf * srmHalf / 2 < 810 / 2.0,
+            "SRMs accelerate from launch and still reach their 702 m maximum range in about 1.34 seconds");
+        var srmHalf = CombatRules.SrmFlightSeconds(702) / 2;
+        check(CombatRules.SrmLaunchSpeed * srmHalf + CombatRules.SrmAcceleration * srmHalf * srmHalf / 2 < 702 / 2.0,
             "an SRM covers less than half its range in the first half of its flight");
         check(CombatRules.FiresSalvo(WeaponKind.LRM20) && CombatRules.FiresSalvo(WeaponKind.SRM2) && !CombatRules.FiresSalvo(WeaponKind.AC20),
             "LRM and SRM racks fire missile salvos");
