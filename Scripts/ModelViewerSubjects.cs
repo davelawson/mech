@@ -3,7 +3,7 @@ using Godot;
 
 namespace Mech;
 
-public enum ModelCategory { Mechs, Vehicles, Buildings, TerrainFeatures }
+public enum ModelCategory { Mechs, Vehicles, Dropships, Buildings, TerrainFeatures }
 
 /// <summary>One catalogue line in the model viewer: its category, the group it is listed under, its name and how to build it.</summary>
 public sealed record ModelViewerEntry(ModelCategory Category, string Group, string Name, string Detail, Func<ModelViewerSubject> Build);
@@ -45,8 +45,8 @@ public abstract class ModelViewerSubject
     internal static string Words(string name) =>
         string.Concat(name.Select((letter, i) => i > 0 && char.IsUpper(letter) ? " " + char.ToLowerInvariant(letter) : letter.ToString()));
 
-    /// <summary>Every model the game draws, grouped by category: mechs by weight class, vehicles by motive type, buildings by
-    /// settlement tier, and trees and rock formations as terrain features.</summary>
+    /// <summary>Every model the game draws, grouped by category: mechs by weight class, vehicles by motive type, dropships by hull
+    /// form, buildings by settlement tier, and trees and rock formations as terrain features.</summary>
     public static IReadOnlyList<ModelViewerEntry> Catalogue()
     {
         var entries = new List<ModelViewerEntry>();
@@ -55,6 +55,8 @@ public abstract class ModelViewerSubject
                 $"{spec.Tonnage} t {spec.WeightClass.ToString().ToLowerInvariant()} mech · {spec.Role}", () => new MechSubject(spec)));
         foreach (var vehicle in VehicleSubject.List())
             entries.Add(new(ModelCategory.Vehicles, VehicleSubject.KindName(vehicle.Kind), vehicle.Name, vehicle.Detail, () => new VehicleSubject(vehicle)));
+        foreach (var dropship in DropshipSubject.List())
+            entries.Add(new(ModelCategory.Dropships, dropship.Hull, dropship.Name, dropship.Detail, () => new DropshipSubject(dropship)));
         foreach (var tier in Enum.GetValues<BuildingTier>())
             foreach (var design in BuildingDesigns.All.Where(design => design.Tier == tier).OrderBy(design => design.Name, StringComparer.Ordinal))
                 entries.Add(new(ModelCategory.Buildings, tier.ToString(), design.Name,
@@ -68,6 +70,7 @@ public abstract class ModelViewerSubject
 
     public static string CategoryName(ModelCategory category) => category switch
     {
+        ModelCategory.Dropships => "DropShips",
         ModelCategory.TerrainFeatures => "Terrain Features",
         _ => category.ToString(),
     };
@@ -339,6 +342,56 @@ internal sealed class VehicleSubject : ModelViewerSubject
     private static void Spin(List<(Node3D Node, Transform3D Home)> parts, Vector3 axis, float angle)
     {
         foreach (var (node, rest) in parts) node.Transform = new Transform3D(new Basis(axis, angle) * rest.Basis, rest.Origin);
+    }
+}
+
+/// <summary>A prepared dropship (docs/assets/dropship-preparation.md), landed on its gear, whose bay doors open and close along the
+/// tracks MW5's door animations record.</summary>
+internal sealed class DropshipSubject : ModelViewerSubject
+{
+    internal sealed record Listing(string Id, string Name, string Hull, string Detail);
+    /// <summary>The bay doors stay shut, open over <see cref="DoorSeconds"/>, stay open, then close over the same time.</summary>
+    private const float ShutSeconds = 1.5f, DoorSeconds = 5, OpenSeconds = 3;
+    private const float DoorCycle = ShutSeconds + DoorSeconds + OpenSeconds + DoorSeconds;
+    private readonly DropshipModel _model;
+    private readonly string[] _animations;
+    public override Node3D Root => _model;
+    public override IReadOnlyList<string> Animations => _animations;
+
+    /// <summary>Every dropship in Data/dropship-models.json, with the hull form it lists and the size its manifest records.</summary>
+    internal static IReadOnlyList<Listing> List()
+    {
+        if (DropshipModel.Read("res://Data/dropship-models.json") is not { } data) return [];
+        using (data)
+        {
+            var listings = new List<Listing>();
+            foreach (var dropship in data.RootElement.GetProperty("dropships").EnumerateArray())
+            {
+                var id = dropship.GetProperty("id").GetString()!;
+                using var manifest = DropshipModel.Read($"res://Assets/Models/Dropships/{id}.json");
+                if (manifest is null) continue;
+                var hull = dropship.GetProperty("hull").GetString()!;
+                var size = manifest.RootElement.GetProperty("size_metres");
+                listings.Add(new(id, dropship.GetProperty("name").GetString()!, hull,
+                    $"{hull} DropShip · {size.GetProperty("length").GetSingle():0.0} × {size.GetProperty("width").GetSingle():0.0} × {size.GetProperty("height").GetSingle():0.0} m"));
+            }
+            return [.. listings.OrderBy(item => item.Hull, StringComparer.Ordinal).ThenBy(item => item.Name, StringComparer.Ordinal)];
+        }
+    }
+
+    public DropshipSubject(Listing dropship)
+    {
+        _model = DropshipModel.Create(dropship.Id);
+        _animations = _model.HasDoors ? ["Landed", "Bay doors"] : ["Landed"];
+    }
+
+    public override void Begin(int animation) => _model.SetDoors(0);
+
+    public override void Animate(int animation, float time, float delta)
+    {
+        if (_animations[animation] != "Bay doors") return;
+        var t = time % DoorCycle;
+        _model.SetDoors(Math.Clamp((t - ShutSeconds) / DoorSeconds, 0, 1) - Math.Clamp((t - ShutSeconds - DoorSeconds - OpenSeconds) / DoorSeconds, 0, 1));
     }
 }
 

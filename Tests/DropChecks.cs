@@ -118,4 +118,75 @@ internal static partial class CombatChecks
         var only = ValidSite(solo, 0, 0); solo.Execute(new DropSiteCommand(only), 0); solo.Execute(new DropReadyCommand(true), 0);
         check(solo.Drop is null && solo.Paused && LandedOn(solo, 0, only, solo.FriendlyZone!.Inward), "a single player's drop phase ends when they are ready");
     }
+
+    /// <summary>Each lance's DropShip: its mechs stay inbound aboard it until it drops them, the company is not beaten meanwhile, and each
+    /// mech joins the battle as it touches down. Its drawn flight clears the ground and opens its bomb bays for the drop.</summary>
+    private static void CheckDropships(Action<bool, string> check)
+    {
+        var sim = DropBattle(); sim.EnemyAiEnabled = false;
+        var sites = DropAll(sim);
+        var zone = sim.FriendlyZone!;
+        var runs = sim.Dropships;
+        check(runs.Count == 2 && runs.Select(run => run.Slot).SequenceEqual(sim.Players) && runs.All(run => run.Heading.IsEqualApprox(zone.Inward) && run.Start == 0
+                && run.Units.SequenceEqual(Lance(sim, run.Slot).Select(unit => unit.Id)) && run.Hover.DistanceTo(sites[run.Slot]) <= CombatRules.DropSiteRadius),
+            "the drop phase sends each lance a DropShip, flying in along the zone's inward direction to hover over its site");
+        check(sim.Units.Where(unit => unit.Side == CombatSide.Friendly).All(unit => unit.Inbound && unit.OffField && !unit.Solid && sim.LandsAt(unit) is not null)
+                && LandedOn(sim, 0, sites[0], zone.Inward) && LandedOn(sim, 1, sites[1], zone.Inward),
+            "every company mech stays inbound aboard its DropShip, its landing point already drawn inside its site");
+        var run = runs[0];
+        check(Math.Abs(run.ReleaseAt(0) - CombatRules.DropshipApproachSeconds - CombatRules.DropshipDoorSeconds) < 1e-9
+                && Math.Abs(run.LandsAt(1) - run.ReleaseAt(0) - CombatRules.DropshipReleaseInterval - CombatRules.DropshipFallSeconds) < 1e-9
+                && run.Departs > run.LandsAt(run.Units.Length - 1) - CombatRules.DropshipFallSeconds && run.Gone > run.Departs,
+            "a DropShip opens its bomb bays as it comes to a hover, releases its mechs one after another, then closes them and leaves");
+        var first = sim.Unit(run.Units[0]); var second = sim.Unit(run.Units[1]);
+        check(sim.OrderText(first) == $"Drops in {Math.Ceiling(run.ReleaseAt(0)):0} s", "a mech aboard its DropShip counts down to its drop");
+        sim.Paused = false;
+        while (sim.Elapsed + 1e-6 < run.ReleaseAt(0) + .5) sim.Advance(CombatRules.StepSeconds);
+        check(sim.Outcome == CombatOutcome.Ongoing && sim.WindDownEnds is null && first.Inbound && sim.OrderText(first) == "Dropping"
+                && sim.Contacts(CombatSide.Enemy).Values.All(contact => !contact.Detected),
+            "while its mechs come down the company is neither beaten nor seen, and a released mech reads as dropping");
+        while (sim.Elapsed + 1e-6 < run.LandsAt(0)) sim.Advance(CombatRules.StepSeconds);
+        check(!first.Inbound && first.Active && first.Solid && first.LandedAt == run.LandsAt(0) && first.Order == CombatOrder.Hold
+                && first.Destination == first.Position && second.Inbound,
+            "each mech joins the battle as it touches down at its landing point, holding, while its lancemates are still coming down");
+        while (sim.Elapsed + 1e-6 < runs.Max(item => item.LandsAt(item.Units.Length - 1))) sim.Advance(CombatRules.StepSeconds);
+        check(sim.Units.All(unit => !unit.Inbound) && LandedOn(sim, 0, sites[0], zone.Inward) && sim.LandsAt(first) is null,
+            "once every mech has touched down the whole company stands across its sites");
+
+        // A battle without a drop phase has no DropShips; a lance lands at once.
+        var roster = ForceRoster.Create("Direct", [DraftCatalog.Mech("jenner")], TestPilots.Warriors.Take(1));
+        roster.Assign(roster.Mechs[0].Id, roster.Warriors[0].Id);
+        var direct = CombatSimulation.DeployOnTerrain(roster, [roster.Mechs[0].Id], BattlefieldTerrain.Flat);
+        check(direct.Dropships.Count == 0 && direct.Units.All(unit => !unit.Inbound), "a battle without a drop phase lands its lances at once, without DropShips");
+
+        // The drawn flight: in from beyond the edge, never lower than its clearance over what it passes, bays open only while hovering.
+        var level = new DropshipFlight(run, BattlefieldTerrain.Flat);
+        var start = level.At(run.Start); var hover = level.At(run.Arrives + .1);
+        var entered = Enumerable.Range(0, 200).Select(i => level.At(run.Start + i * .02)).First(pose => pose.Visible);
+        check(start.Position.DistanceTo(run.Hover - run.Heading * CombatRules.DropshipApproachDistance) < 1e-2f && !level.At(run.Gone).Visible
+                && level.At(run.Start + .5).Position.DistanceTo(start.Position) > CombatRules.DropshipApproachSpeed * .5f - 1
+                && entered.Position.DistanceTo(run.Hover) > CombatRules.DropshipBrakingDistance
+                && hover.Visible && hover.Position == run.Hover && Math.Abs(hover.Height - DropshipFlight.Clearance) < 1e-3f && start.Height > hover.Height + 300
+                && level.At(run.Departs + CombatRules.DropshipTurnSeconds).Facing.IsEqualApprox(-run.Heading),
+            "a DropShip glides in fast from high beyond the edge to hover its clearance above the ground, then turns about and leaves");
+        var poses = Enumerable.Range(0, 600).Select(i => level.At(run.Start + (run.Gone - run.Start) * i / 600)).ToArray();
+        check(!start.Visible && poses.All(pose => pose.Visible == Math.Max(Math.Abs(pose.Position.X), Math.Abs(pose.Position.Y))
+                <= CombatRules.ArenaHalfSize - DropshipFlight.HullReach) && poses.Any(pose => pose.Visible) && !poses[^1].Visible,
+            "a DropShip is drawn only while its whole hull is inside the arena");
+        var hill = new BattlefieldTerrain(0, [], [new TerrainHill(run.Hover - run.Heading * 600, 200, 160)]);
+        var flight = new DropshipFlight(run, hill);
+        var clear = Enumerable.Range(0, 60).All(i =>
+        {
+            var pose = flight.At(run.Start + i * CombatRules.DropshipApproachSeconds / 60);
+            return pose.Height >= hill.HeightAt(pose.Position) + DropshipFlight.Clearance - .5f;
+        });
+        var heights = Enumerable.Range(0, 61).Select(i => flight.Height(i * 30)).ToArray();
+        check(clear && heights.Zip(heights.Skip(1)).All(pair => Math.Abs(pair.Second - pair.First) <= DropshipFlight.GlideSlope * 30 + 1e-3f),
+            "its flight clears a hill on the way in by its clearance, climbing and descending no steeper than its glide path");
+        check(flight.At(run.Start).Doors == 0 && flight.At(run.ReleaseAt(0)).Doors == 1 && flight.At(run.DoorsClose).Doors == 1 && flight.At(run.Departs).Doors == 0,
+            "its bomb bay doors are open from its hover until its last mech has dropped");
+        var right = new Vector2(-run.Heading.Y, run.Heading.X);
+        var bays = flight.Bays([run.Hover - right * 50 + run.Heading * 20, run.Hover + right * 60, run.Hover - right * 40 - run.Heading * 30, run.Hover + right * 10 + run.Heading * 70]);
+        check(bays.SequenceEqual([3, 2, 4, 1]), "mechs landing to the left drop from the left bays, those landing further ahead from the front ones");
+    }
 }

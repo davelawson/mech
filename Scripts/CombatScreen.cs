@@ -141,6 +141,8 @@ public partial class CombatScreen : Control
     private double _dropNoticeSeconds;
     private int _dropBounced;
     private bool _dropping;
+    /// <summary>The drop phase is over and none of the player's mechs has touched down yet.</summary>
+    private bool _awaitingLanding;
     public Label SurrenderText { get; private set; } = null!;
     public Button AcceptSurrenderButton { get; private set; } = null!;
     public Button RefuseSurrenderButton { get; private set; } = null!;
@@ -406,8 +408,8 @@ public partial class CombatScreen : Control
     private void RefreshDrop()
     {
         var drop = Simulation?.Drop;
-        // Once every lance has landed, the camera moves to the player's own.
-        if (_dropping && drop is null) { _dropping = false; Battlefield.ResetToSelection(); }
+        // Once the drop phase ends, the camera moves to where the player's own lance will land.
+        if (_dropping && drop is null) { _dropping = false; _awaitingLanding = true; Battlefield.ResetToSelection(OwnUnits); }
         DropBanner.Visible = drop is not null && Modal == CombatModal.None;
         Battlefield.DropPlacing = drop is not null && !drop.Site(Slot).Ready;
         if (drop is null) return;
@@ -426,6 +428,13 @@ public partial class CombatScreen : Control
         var size = DropBanner.GetCombinedMinimumSize();
         Ui.Place(DropBanner, (Size.X - size.X) / 2, BannerTop + (WaitingBanner.Visible ? WaitingBanner.Size.Y + 6 : 0),
             size.X, size.Y);
+    }
+    /// <summary>The player's first mech to touch down from its DropShip is selected, unless they have already selected one.</summary>
+    private void SelectFirstLanded()
+    {
+        if (!_awaitingLanding || Simulation?.Drop is not null || OwnUnits.FirstOrDefault(unit => !unit.OffField) is not { } landed) return;
+        _awaitingLanding = false;
+        if (_selected.Count == 0) SelectUnits([landed.Id], false);
     }
     /// <summary>Chooses the local player's drop site, as a left-click on the battlefield does.</summary>
     public void ChooseDropSite(Vector2 point)
@@ -977,7 +986,7 @@ public partial class CombatScreen : Control
         }
         LayoutUnitCards();
         SelectUnits([OwnUnits.First().Id], false);
-        _dropBounced = simulation.Drop?.Site(Slot).Bounced ?? 0; _dropNoticeSeconds = 0; _dropping = simulation.Drop is not null;
+        _dropBounced = simulation.Drop?.Site(Slot).Bounced ?? 0; _dropNoticeSeconds = 0; _dropping = simulation.Drop is not null; _awaitingLanding = false;
         Battlefield.GrabFocus(); RefreshDetails();
     }
     /// <summary>A unit card: selects its mech, or, when that mech alone is already selected, carries the camera to it.
@@ -1589,6 +1598,7 @@ public partial class CombatScreen : Control
         if (Modal == CombatModal.None) Simulation.Advance(delta);
         if (Simulation.Outcome != CombatOutcome.Ongoing) { ShowResults(); return; }
         if (_selected.Any(id => Simulation.Unit(id).OffField)) RefreshDetails();
+        SelectFirstLanded();
         SoundHeatAlarm(delta);
         _uiElapsed += delta; _flashClock += delta; AdvanceAlerts(delta);
         if (_ejectArmed > 0 && (_ejectArmed -= delta) <= 0) { _ejectArmed = 0; RefreshDetails(); }

@@ -4,15 +4,16 @@ Main menu **Model Viewer** opens a full-window screen for looking at every model
 
 ## Layout
 
-- **Catalogue (left).** A 320-pixel tree of every model, under four gold category headings, each split into muted groups:
+- **Catalogue (left).** A 320-pixel tree of every model, under five gold category headings, each split into muted groups:
   - **Mechs** by weight class, lightest first: one line per catalogue variant (`Atlas AS7-D`), on its prepared chassis model in the stock loadout.
   - **Vehicles** by motive type (Tracked, Wheeled, Hovercraft, VTOL), alphabetical: every variant in `Data/vehicle-models.json` ([preparation](../assets/vehicle-preparation.md)).
+  - **DropShips** by hull form, alphabetical: every DropShip in `Data/dropship-models.json` ([preparation](../assets/dropship-preparation.md)), so far the Leopard under Aerodyne.
   - **Buildings** by settlement tier (Outskirts, Common, Core), alphabetical: the premade designs, drawn as the battlefield draws them in the first biome each appears in.
   - **Terrain Features**: trees, one per tree shape in the colours of the first biome whose forests grow it, and rock formations, one per shape at the middle of its size range on level ground.
 
   Only the first group starts open. Clicking a group's row, its arrow, Enter, or Left/Right opens and closes it; choosing a model's line puts it on the stage. Each line's tooltip repeats its details.
 - **Stage (right).** The model on a dark disc ringed in the friendly outline colour, lit as the hangar preview is. The disc is sized to the model's footprint and the camera, looking from front-right and a little above, fits the model turned any way together with its disc and the room its animations need (a jump's height, a VTOL's flight, a felled tree's length). Mechs keep their hangar team outline.
-- **Details (over the stage, top left).** Name in gold; a muted line of details (mech tonnage, class and role; vehicle motive type and length × width × height; building tier, height and biomes; tree biomes); then *Animation 2 of 5: Walking*, or *No animations*.
+- **Details (over the stage, top left).** Name in gold; a muted line of details (mech tonnage, class and role; vehicle motive type, or DropShip hull form, and length × width × height; building tier, height and biomes; tree biomes); then *Animation 2 of 5: Walking*, or *No animations*.
 - **Hint (under the stage).** *Right-drag to turn the model · Space for the next animation · Escape to go back.* **Back** is under the catalogue.
 
 ## Turning
@@ -30,6 +31,7 @@ Space plays the next animation, after the last returning to the first, even whil
 | Wheeled vehicle | Still, Turret traverse (if it has a moving mount), Driving (wheels rolling) |
 | Hovercraft | Still, Turret traverse (if it has a moving mount), Hovering (riding a little above the ground) |
 | VTOL | Landed, Turret traverse (if it has a moving mount), Flying (rotors spin up, it lifts off 4 m, hovers and sets down) |
+| DropShip | Landed, Bay doors (shut 1.5 s, the side and bomb bay doors open over 5 s along MW5's door animations, stay open 3 s, close over 5 s) |
 | Tree | Standing, Knocked down (topples as on the battlefield, lies a while, stands again) |
 | Building, rock formation | None |
 

@@ -13,7 +13,8 @@ public enum MovementMode { Walk, Run }
 public enum Gait { Stopped, Walking, Running, Reverse }
 public enum FiringMode { FireAtWill, HoldFire }
 public enum CombatOutcome { Ongoing, Victory, Defeat, Draw, Ended }
-/// <summary>Inbound is a reinforcement that has not yet arrived: off the field, out of the fight, and never seen.</summary>
+/// <summary>Inbound is a reinforcement, or a company mech aboard its DropShip, that has not yet arrived: off the field, out of the fight,
+/// and never seen.</summary>
 public enum CombatStatus { Active, Shutdown, Disabled, Destroyed, Extracted, Surrendered, Fled, Inbound }
 public enum ContactLevel { Lost, Identified, Detailed }
 
@@ -261,7 +262,7 @@ public sealed partial class CombatUnit
     public int? Group { get; }
     /// <summary>A Take and Hold enemy's wave: 0 for the garrison, then each reinforcement wave; null otherwise.</summary>
     public int? Wave { get; init; }
-    /// <summary>A reinforcement that has not yet arrived on the battlefield.</summary>
+    /// <summary>A reinforcement, or a company mech aboard its DropShip or coming down from it, that has not yet arrived on the battlefield.</summary>
     public bool Inbound { get; internal set; }
     /// <summary>Where the mech deployed, which a patrol group returns to after a fruitless search.</summary>
     internal Vector2 Post { get; set; }
@@ -843,6 +844,7 @@ public sealed partial class CombatSimulation
     private void Step(float delta)
     {
         Elapsed += CombatRules.StepSeconds; _routeSearches = 0;
+        TouchDown();
         RefreshDetection();
         if (Patrol is not null) UpdatePatrolAwareness();
         if (EnemyAiEnabled)
@@ -1052,7 +1054,8 @@ public sealed partial class CombatSimulation
     private void UpdateOutcome()
     {
         // A side with only unarmed or fleeing mechs left is beaten, but the battle goes on until the enemy's last fleeing mech is gone.
-        var friendly = Units.Any(item => item.Side == CombatSide.Friendly && item.Fighting);
+        // A company still coming down from its DropShips is not beaten.
+        var friendly = CompanyArriving || Units.Any(item => item.Side == CombatSide.Friendly && item.Fighting);
         var enemy = Units.Any(item => item.Side == CombatSide.Enemy && item.Fighting);
         // The first defeat starts an irrevocable wind-down; effects already in flight may still turn it into a draw.
         if (WindDownEnds is null && (!friendly || !enemy && !EnemyLeaving)) WindDownEnds = Elapsed + CombatRules.WindDownSeconds;

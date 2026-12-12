@@ -203,6 +203,9 @@ The area along one arena edge that a side drops into. The players share one; a s
 **Drop site**:
 A 100 m circle inside a drop zone, chosen by a player, across which their lance's mechs land.
 
+**DropShip**:
+The company's transport. When the drop phase ends, each lance's Leopard DropShip flies in, hovers over its drop site and drops its mechs; until a mech touches down it is inbound.
+
 **MechWarrior**:
 A pilot who operates a BattleMech.
 _Avoid_: Mech pilot

@@ -17,11 +17,11 @@ public partial class SmokeTests
 
         int Count(ModelCategory category) => viewer.Entries.Count(entry => entry.Category == category);
         Check(Count(ModelCategory.Mechs) == DraftCatalog.AllMechs.Length && Count(ModelCategory.Vehicles) == 49
-            && Count(ModelCategory.Buildings) == BuildingDesigns.All.Count
+            && Count(ModelCategory.Dropships) == 1 && Count(ModelCategory.Buildings) == BuildingDesigns.All.Count
             && Count(ModelCategory.TerrainFeatures) == Enum.GetValues<BattlefieldTerrainView.TreeModel>().Length + Enum.GetValues<RockShape>().Length,
-            $"the catalogue lists every mech, vehicle, building, tree and rock formation ({string.Join(", ", Enum.GetValues<ModelCategory>().Select(Count))})");
+            $"the catalogue lists every mech, vehicle, dropship, building, tree and rock formation ({string.Join(", ", Enum.GetValues<ModelCategory>().Select(Count))})");
         var headings = viewer.Catalogue.GetRoot().GetChildren().Select(item => item.GetText(0)).ToArray();
-        Check(headings.SequenceEqual(["Mechs", "Vehicles", "Buildings", "Terrain Features"]), $"the catalogue is grouped by category ({string.Join(", ", headings)})");
+        Check(headings.SequenceEqual(["Mechs", "Vehicles", "DropShips", "Buildings", "Terrain Features"]), $"the catalogue is grouped by category ({string.Join(", ", headings)})");
         var mechGroups = viewer.Catalogue.GetRoot().GetChild(0).GetChildren().Select(item => item.GetText(0)).ToArray();
         Check(mechGroups.SequenceEqual(["Light", "Medium", "Heavy", "Assault"]), "mechs are listed by weight class");
         Check(viewer.Selected == viewer.Entries[0] && viewer.Stage.Subject is MechSubject && viewer.NameLabel.Text == viewer.Entries[0].Name,
@@ -87,6 +87,16 @@ public partial class SmokeTests
         var vehicles = viewer.Entries.Where(entry => entry.Category == ModelCategory.Vehicles).Select(entry => entry.Build()).ToArray();
         Check(vehicles.All(vehicle => vehicle.Animations.Count >= 2), "every vehicle has an animation beyond standing still");
         foreach (var vehicle in vehicles) vehicle.Root.Free();
+        // The Leopard's bay doors open from shut and close again over the cycle.
+        var leopard = viewer.Entries.Single(entry => entry.Category == ModelCategory.Dropships).Build();
+        var doors = leopard.Root.FindChildren("*BayDoor*_*", "Node3D", true, false).OfType<Node3D>().ToArray();
+        var shut = doors.Select(door => door.Transform).ToArray();
+        leopard.Begin(1); leopard.Animate(1, 9, 0);
+        var moved = doors.Where((door, i) => !door.Transform.IsEqualApprox(shut[i])).Count();
+        leopard.Animate(1, 0, 0);
+        Check(leopard.Animations.SequenceEqual(["Landed", "Bay doors"]) && moved >= 16 && doors.Select((door, i) => door.Transform.IsEqualApprox(shut[i])).All(same => same),
+            $"the Leopard's side and bomb bay doors open and close ({moved} parts move)");
+        leopard.Root.Free();
         await CaptureModelViewer(viewer);
 
         await PressKey(Key.Escape);
@@ -101,11 +111,12 @@ public partial class SmokeTests
     private async Task CaptureModelViewer(ModelViewerScreen viewer)
     {
         if (!_screenshots || DisplayServer.GetName() == "headless") return;
-        foreach (var name in new[] { "Atlas AS7-D", "Manticore", "Warrior", "Oak", "Mesa" })
+        foreach (var name in new[] { "Atlas AS7-D", "Manticore", "Warrior", "Leopard", "Oak", "Mesa" })
         {
             var index = viewer.Entries.ToList().FindIndex(entry => entry.Name == name);
             if (index < 0) continue;
-            viewer.Show(index); viewer.NextAnimation(); await Delay(.6);
+            // The Leopard's bay doors take 6.5 seconds to open fully.
+            viewer.Show(index); viewer.NextAnimation(); await Delay(name == "Leopard" ? 7 : .6);
             await Capture($"model-viewer-{name.Split(' ')[0].ToLowerInvariant()}");
         }
         var building = viewer.Entries.ToList().FindIndex(entry => entry.Category == ModelCategory.Buildings);

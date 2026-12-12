@@ -328,7 +328,7 @@ public sealed partial class CombatSimulation
                 + (patrol.AllVisited ? "" : $" · {layout.PatrolPoints - patrol.Visited} patrol {(layout.PatrolPoints - patrol.Visited == 1 ? "point" : "points")} unvisited")));
         }
         _burns.RemoveAll(burn => Unit(burn.Discharge.AttackerId).Extracted);
-        if (WindDownEnds is null && !CompanyOnField.Any()) WindDownEnds = Elapsed + CombatRules.WindDownSeconds;
+        if (WindDownEnds is null && !CompanyOnField.Any() && !CompanyArriving) WindDownEnds = Elapsed + CombatRules.WindDownSeconds;
         if (WindDownEnds is { } ends && Elapsed + 1e-6 >= ends)
         {
             var extracted = Units.Any(unit => unit.Side == CombatSide.Friendly && unit.Extracted);

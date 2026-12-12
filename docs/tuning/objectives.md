@@ -13,8 +13,12 @@ Numerical defaults.
 | Enemy lances | The opposition in fours, in order, each at a random valid site in the enemy zone |
 | Default sites | 300 m apart along the zone, centred, 960 m in from the edge (no drop phase, and Force Start's fallback) |
 | Terrain | Lakes, ice, deep water and lava keep out of both zones; the clear band 960 m in from each edge stays connected |
+| DropShip approach | One Leopard per lance, starting 1,400 m short of its hover point at 500 m/s (1,800 km/h), braking evenly to a hover over the last 600 m; 4 s in all |
+| Drop | Bomb bays open over 2.5 s; one mech every 1 s, the first as the bays open; each comes down over 4 s, so the first is down 10.5 s into the battle and a lance of four by 13.5 s |
+| DropShip departure | Bays close over 2.5 s from 1 s after the last release; it turns about over 6 s, then leaves over 14 s |
+| DropShip flight (drawn only) | 40 m above the highest ground, rock or building under its hull; glides in no steeper than 1 in 4; climbs 60 m as it turns to leave; drawn only while its whole hull (55 m from its centre) is inside the arena |
 
-The numbers live in `CombatRules` (`Scripts/Drop.cs`).
+The numbers live in `CombatRules` (`Scripts/Drop.cs`); the drawn flight's in `DropshipFlight` (`Scripts/DropshipFlight.cs`).
 
 ## Control zones
 

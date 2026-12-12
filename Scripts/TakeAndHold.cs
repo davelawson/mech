@@ -206,7 +206,7 @@ public sealed partial class CombatSimulation
             hold.Retaken = true;
             hold.EventList.Add(new(Elapsed, "Objective retaken by the enemy"));
         }
-        var friendly = Units.Any(unit => unit.Side == CombatSide.Friendly && unit.Fighting);
+        var friendly = CompanyArriving || Units.Any(unit => unit.Side == CombatSide.Friendly && unit.Fighting);
         var enemy = Units.Any(unit => unit.Side == CombatSide.Enemy && unit.Fighting);
         if (hold.Taken && !hold.Retaken && WindDownEnds is null && hold.Arrived < hold.Waves)
         {

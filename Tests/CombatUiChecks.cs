@@ -95,6 +95,8 @@ public partial class SmokeTests
         GetWindow().Size = new Vector2I(1440, 900); await Frames();
         await Click(tactical.LaunchButton); await CheckDropUi(tactical);
         var sim = tactical.Simulation!; var field = tactical.Battlefield;
+        // The battle clock ran through the DropShip's drop; it stands still while paused from here.
+        var dropped = sim.Elapsed;
         Check(tactical.Modal == CombatModal.None && sim.Paused && tactical.UnitButtons.Count == 2, "launch creates selected mirrored force and starts paused");
         Check(tactical.Selected.Count == 1 && !sim.Contacts(CombatSide.Friendly).Any(), "first friendly selected and enemy starts hidden");
         var slots = sim.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
@@ -131,7 +133,7 @@ public partial class SmokeTests
         await Capture("terrain-overview");
         var destination = field.GlobalPosition + field.ScreenPoint(new Vector2(0, 480));
         await RightClick(destination);
-        Check(tactical.Visible && !_app.Office.Visible && friendly.Order == CombatOrder.Move && sim.Elapsed == 0, "actual right-click queues Move while paused without campaign back navigation");
+        Check(tactical.Visible && !_app.Office.Visible && friendly.Order == CombatOrder.Move && sim.Elapsed == dropped, "actual right-click queues Move while paused without campaign back navigation");
         await Capture("combat-paused");
         // Actual drag selects both friendly stand-ins.
         var points = sim.Units.Where(item => item.Side == CombatSide.Friendly).Select(item => field.GlobalPosition + field.ScreenPoint(item.Position, 15 * CombatRules.BodyScale)).ToArray();

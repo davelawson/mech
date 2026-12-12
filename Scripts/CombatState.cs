@@ -30,7 +30,8 @@ public sealed record CombatContactState(CombatSide Side, string UnitId, ContactL
 public sealed record CombatState(double Elapsed, CombatOutcome Outcome, double? WindDownEnds, int[] PauseHolds, CombatUnitState[] Units,
     CombatContactState[] Contacts, int HistoryStart, CombatLogEntry[] History, PatrolProgress? Patrol = null, int[]? FastPicks = null,
     string[]? SurrenderOffers = null, CombatEvent[]? Events = null, int EventsStart = 0, CombatHighlight[]? Highlights = null, int HighlightsStart = 0,
-    DropSiteState[]? Drop = null, TakeAndHoldProgress? Hold = null, ControlZoneState[]? Zones = null, FelledTree[]? Felled = null, int FelledStart = 0);
+    DropSiteState[]? Drop = null, TakeAndHoldProgress? Hold = null, ControlZoneState[]? Zones = null, FelledTree[]? Felled = null, int FelledStart = 0,
+    DropshipRun[]? Dropships = null);
 
 public sealed partial class CombatUnit
 {
@@ -123,7 +124,7 @@ public sealed partial class CombatSimulation
                 contact.LastKnownPosition, contact.LastSeenAt, contact.SpottedBy))).ToArray(),
             historyStart, _history.Skip(historyStart).ToArray(), Patrol?.Progress(), [.. _fastPicks.Order()], [.. _surrenderOffers], [.. _events.Skip(eventsStart)], eventsStart,
             [.. _highlights.Skip(highlightsStart)], highlightsStart, Drop?.State(), TakeAndHold?.Progress(), ZoneStates(),
-            [.. _felled.Skip(felledStart)], felledStart);
+            [.. _felled.Skip(felledStart)], felledStart, [.. _dropships]);
     }
 
     /// <summary>A replica takes on the leader's battle: log entries it lacks are added and their shots fired, in order.</summary>
@@ -138,7 +139,7 @@ public sealed partial class CombatSimulation
         if (state.Patrol is { } progress) Patrol!.Apply(progress);
         if (state.Hold is { } hold) TakeAndHold!.Apply(hold);
         ApplyZones(state.Zones);
-        ApplyDrop(state.Drop);
+        ApplyDrop(state.Drop, state.Dropships);
         var clock = Clock;
         Elapsed = state.Elapsed; Outcome = state.Outcome; WindDownEnds = state.WindDownEnds;
         _fastPicks.Clear(); _fastPicks.UnionWith(state.FastPicks ?? []);

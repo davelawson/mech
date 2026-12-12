@@ -102,6 +102,16 @@ internal static class NetworkChecks
             && replica.Units.Where(unit => unit.Side == CombatSide.Friendly).Zip(battle.Units.Where(unit => unit.Side == CombatSide.Friendly))
                 .All(pair => pair.First.Position == pair.Second.Position && !replica.AwaitingDrop(pair.First)),
             "a replica's drop phase ends with the leader's, the battle paused and the lance where the leader landed it");
+        check(replica.Dropships.Count == 1 && replica.Dropships.Zip(battle.Dropships).All(pair => pair.First.Slot == pair.Second.Slot
+                && pair.First.Hover == pair.Second.Hover && pair.First.Heading == pair.Second.Heading && pair.First.Start == pair.Second.Start
+                && pair.First.Units.SequenceEqual(pair.Second.Units))
+                && replica.Units.Where(unit => unit.Side == CombatSide.Friendly).All(unit => unit.Inbound && replica.LandsAt(unit) is not null),
+            "a replica flies the leader's DropShip, its lance inbound aboard it");
+        battle.Paused = false;
+        while (battle.Units.Any(unit => unit.Inbound)) battle.Advance(CombatRules.StepSeconds);
+        replica.Apply(Sent());
+        check(replica.Units.Where(unit => unit.Side == CombatSide.Friendly).All(unit => !unit.Inbound && unit.LandedAt is not null),
+            "a replica's mechs touch down with the leader's");
     }
 
     /// <summary>A replica takes the leader's battle speed and runs its clock at it between states.</summary>

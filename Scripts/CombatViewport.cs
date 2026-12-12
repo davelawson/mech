@@ -436,7 +436,7 @@ public partial class CombatViewport : Control
         _dust.Clear(); _airborne.Clear(); _fallen.Clear(); _audio.Clear();
         foreach (var seat in _seats) { seat.Seat.QueueFree(); foreach (var puff in seat.Puffs) puff.Mesh.QueueFree(); }
         _seats.Clear(); _ejected.Clear(); _surrendered.Clear();
-        _models.Clear(); _pickBounds.Clear(); ClearArcFills();
+        _models.Clear(); _pickBounds.Clear(); ClearArcFills(); ClearDropships();
         LeaveShoulderView();
         Simulation = simulation; Simulation.ShotFired += OnShot; InspectedEnemy = null; _glideTime = -1; Selection = Array.Empty<string>();
         if (_terrainView is not null) { _world.RemoveChild(_terrainView); _terrainView.QueueFree(); }
@@ -458,6 +458,7 @@ public partial class CombatViewport : Control
         }
         UpdateCamera();
         foreach (var unit in simulation.Units) CreateMech(unit);
+        if (simulation.Drop is not null || simulation.Dropships.Count > 0) DropshipModel.Preload(DropshipModel.Leopard);
         CancelDrag(); SyncModels(); QueueRedraw();
     }
     internal void OnShot(CombatShot shot)
@@ -1097,10 +1098,12 @@ public partial class CombatViewport : Control
     {
         if (Simulation is null) return;
         _pickBounds.Clear();
+        SyncDropships();
         foreach (var unit in Simulation.Units)
         {
             var model = _models[unit.Id];
             model.Visible = Shown(unit);
+            if (PlaceCarried(unit, model, animationDelta)) continue;
             // A mech out of the fight loses its outline.
             model.SetSilhouetteEnabled(!unit.Defeated);
             var ground = World(unit.Position, Simulation.Terrain.HeightAt(unit.Position) + unit.Altitude);
@@ -1352,12 +1355,13 @@ public partial class CombatViewport : Control
     /// <summary>The ear is the camera itself in the shoulder view. Overhead it hangs above the ground focus, higher as the view zooms out.</summary>
     private void Listen() => _audio?.Listen(Camera.GlobalBasis,
         ShoulderMech is not null ? Camera.GlobalPosition : _focus + Vector3.Up * Camera.Size * .4f);
-    public void ResetToSelection()
+    /// <param name="subject">The mechs to frame in place of the selection.</param>
+    public void ResetToSelection(IEnumerable<CombatUnit>? subject = null)
     {
         if (Simulation is null) return;
         LeaveShoulderView();
         CancelDrag(); SyncModels(); _glideTime = -1;
-        var group = Simulation.Units.Where(unit => unit.Side == CombatSide.Friendly && Selection.Contains(unit.Id)).ToArray();
+        var group = (subject ?? Simulation.Units.Where(unit => unit.Side == CombatSide.Friendly && Selection.Contains(unit.Id))).ToArray();
         if (group.Length == 0) group = Simulation.Units.Where(unit => unit.Side == CombatSide.Friendly).ToArray();
         if (group.Length == 0) return;
         var middle = new Vector2((group.Min(unit => unit.Position.X) + group.Max(unit => unit.Position.X)) / 2,
@@ -1369,7 +1373,8 @@ public partial class CombatViewport : Control
         foreach (var unit in group)
         {
             var model = _models[unit.Id];
-            if (model.PickBounds() is not { } bounds) continue;
+            // A mech still aboard its DropShip is framed by where it will land.
+            if (unit.Inbound || model.PickBounds() is not { } bounds) continue;
             for (var corner = 0; corner < 8; corner++)
             {
                 var local = bounds.Position + new Vector3((corner & 1) == 0 ? 0 : bounds.Size.X,

@@ -186,7 +186,8 @@ public partial class CombatScreen
             Ui.Place(UnitReadouts[i], split + 6, UnitCardTextHeight, cardWidth - split - 12, UnitDollHeight);
         }
     }
-    private void RefreshCardReadouts(int index, CombatUnit unit) => UnitReadouts[index].Text = unit.Defeated ? unit.Status.ToString()
+    private void RefreshCardReadouts(int index, CombatUnit unit) => UnitReadouts[index].Text = Simulation!.LandsAt(unit) is not null ? Simulation.OrderText(unit)
+        : unit.Defeated ? unit.Status.ToString()
         : string.Join("\n", new[] { Simulation!.OrderText(unit).Replace(" · ", "\n"), Simulation.TargetText(unit).Replace("Priority: ", "◎ "),
             $"Heat {unit.Heat:0} · {Mathf.CeilToInt(unit.ConditionFraction * 100)}%" }.Where(line => line.Length > 0));
 

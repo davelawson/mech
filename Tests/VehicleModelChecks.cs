@@ -54,6 +54,51 @@ public partial class SmokeTests
         finally { RemoveChild(field); field.QueueFree(); }
     }
 
+    /// <summary>Every prepared dropship in Data/dropship-models.json loads with its baked paint, rests on the ground at its recorded size,
+    /// keeps the door parts its manifest animates, and its textures have the mech import settings (docs/assets/dropship-preparation.md).</summary>
+    private void TestDropshipModels()
+    {
+        using var data = JsonDocument.Parse(System.IO.File.ReadAllText(ProjectSettings.GlobalizePath("res://Data/dropship-models.json")));
+        foreach (var id in data.RootElement.GetProperty("dropships").EnumerateArray().Select(d => d.GetProperty("id").GetString()!))
+        {
+            using var manifest = JsonDocument.Parse(System.IO.File.ReadAllText(ProjectSettings.GlobalizePath($"res://Assets/Models/Dropships/{id}.json")));
+            var root = GD.Load<PackedScene>($"res://Assets/Models/Dropships/{id}.glb").Instantiate<Node3D>();
+            AddChild(root);
+            try
+            {
+                var meshes = root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToArray();
+                var points = meshes.SelectMany(mesh => mesh.Mesh.GetFaces().Select(point => mesh.GlobalTransform * point)).ToArray();
+                var low = new Vector3(points.Min(p => p.X), points.Min(p => p.Y), points.Min(p => p.Z));
+                var high = new Vector3(points.Max(p => p.X), points.Max(p => p.Y), points.Max(p => p.Z));
+                var size = manifest.RootElement.GetProperty("size_metres");
+                var expected = new Vector3(size.GetProperty("width").GetSingle(), size.GetProperty("height").GetSingle(),
+                    size.GetProperty("length").GetSingle()) / MechModel.MetresPerModelUnit;
+                var error = ((high - low) - expected).Abs();
+                Check(Math.Abs(low.Y) < .005f && Math.Max(error.X, Math.Max(error.Y, error.Z)) < .01f,
+                    $"{id} rests on the ground at its recorded {expected * MechModel.MetresPerModelUnit} metres, not {(high - low) * MechModel.MetresPerModelUnit} from {low.Y}");
+                var materials = meshes.SelectMany(mesh => Enumerable.Range(0, mesh.Mesh.GetSurfaceCount()).Select(mesh.Mesh.SurfaceGetMaterial)).ToArray();
+                Check(materials.All(material => material is StandardMaterial3D) && materials.OfType<StandardMaterial3D>().Any(paint =>
+                        paint.AlbedoTexture?.ResourcePath.StartsWith("res://Assets/Models/Dropships/Textures/", StringComparison.Ordinal) == true
+                        && paint.NormalEnabled && paint.NormalTexture is not null),
+                    $"{id} uses its baked dropship paint and normal maps");
+                var parts = manifest.RootElement.GetProperty("animations").EnumerateObject().SelectMany(animation => animation.Value.EnumerateObject())
+                    .SelectMany(rig => rig.Value.GetProperty("pivots").EnumerateArray().SelectMany(pivot =>
+                        rig.Value.GetProperty("bones").EnumerateObject().Select(bone => $"{pivot.GetString()}_{bone.Name}"))).ToArray();
+                Check(parts.Length > 0 && parts.All(part => root.FindChild(part, true, false) is Node3D), $"{id} keeps the {parts.Length} door parts it animates");
+            }
+            finally { RemoveChild(root); root.Free(); }
+        }
+        foreach (var file in DirAccess.GetFilesAt("res://Assets/Models/Dropships/Textures").Where(f => f.EndsWith(".png", StringComparison.Ordinal)))
+        {
+            var import = new ConfigFile();
+            Check(import.Load($"res://Assets/Models/Dropships/Textures/{file}.import") == Error.Ok
+                && import.GetValue("params", "compress/mode").AsInt32() == 1
+                && import.GetValue("params", "process/size_limit").AsInt32() == (int)MechTextureSize.X
+                && import.GetValue("params", "compress/normal_map").AsInt32() == (file.EndsWith("_Normal.png", StringComparison.Ordinal) ? 1 : 2),
+                $"dropship texture {file} has the mech texture import settings");
+        }
+    }
+
     private void TestVehicleModels()
     {
         using var data = JsonDocument.Parse(System.IO.File.ReadAllText(ProjectSettings.GlobalizePath("res://Data/vehicle-models.json")));

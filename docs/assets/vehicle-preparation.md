@@ -1,6 +1,6 @@
 # Preparing vehicle models
 
-Offline preparation of MechWarrior 5 combat vehicles (tanks, hovercraft, wheeled vehicles and VTOLs) as runtime models. The [Model Viewer](../ui/model-viewer.md) shows every one; the land vehicles also fight as [combat vehicles](../combat/vehicles.md). Mech preparation is in [Preparing mech assets](mech-preparation.md).
+Offline preparation of MechWarrior 5 combat vehicles (tanks, hovercraft, wheeled vehicles and VTOLs) as runtime models. The [Model Viewer](../ui/model-viewer.md) shows every one; the land vehicles also fight as [combat vehicles](../combat/vehicles.md). Mech preparation is in [Preparing mech assets](mech-preparation.md), DropShips in [Preparing DropShip models](dropship-preparation.md).
 
 ## Source exports
 

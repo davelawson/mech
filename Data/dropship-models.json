@@ -1,0 +1,5 @@
+{
+  "dropships": [
+    {"id": "Leopard", "name": "Leopard", "hull": "Aerodyne", "blueprint": "Leopard"}
+  ]
+}

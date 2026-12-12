@@ -34,6 +34,9 @@ public sealed partial class CombatSimulation
     /// <summary>What a mech is doing, in a few words: its order, how far it has to go and how many orders wait behind it.</summary>
     public string OrderText(CombatUnit unit)
     {
+        // A mech aboard its DropShip counts down to its release, then is dropping until it touches down.
+        if (unit.Inbound && Carrier(unit) is var (run, index))
+            return Elapsed + 1e-6 >= run.ReleaseAt(index) ? "Dropping" : $"Drops in {Math.Ceiling(run.ReleaseAt(index) - Elapsed - 1e-6):0} s";
         if (unit.Defeated) return unit.Status.ToString();
         if (AwaitingDrop(unit)) return "Waiting to drop";
         var order = unit.Airborne ? "Jumping" : unit.Order switch

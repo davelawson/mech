@@ -4,7 +4,7 @@ Offline asset preparation and provenance.
 
 ## Artwork
 
-The retained runtime artwork is `Assets/dropship-office-missions.png`, `Assets/inner-sphere-3025-starscape.jpg`, and the mech illustrations, personnel portraits and hangar background in `Assets/Roster/`. The active GLBs and their required companion textures live in `Assets/Models/`. Unused office/map iterations, Trellis experiments and the standalone Awesome reference were removed on October 26, 2026. [Historical prompts](office-art.md) describe provenance; their intermediate images are no longer retained. Models are rebuilt from external MW5 exports; see [mech models](mech-preparation.md#preparing-models) and [vehicle models](vehicle-preparation.md).
+The retained runtime artwork is `Assets/dropship-office-missions.png`, `Assets/inner-sphere-3025-starscape.jpg`, and the mech illustrations, personnel portraits and hangar background in `Assets/Roster/`. The active GLBs and their required companion textures live in `Assets/Models/`. Unused office/map iterations, Trellis experiments and the standalone Awesome reference were removed on October 26, 2026. [Historical prompts](office-art.md) describe provenance; their intermediate images are no longer retained. Models are rebuilt from external MW5 exports; see [mech models](mech-preparation.md#preparing-models), [vehicle models](vehicle-preparation.md) and [DropShip models](dropship-preparation.md).
 
 ## Faction emblems
 

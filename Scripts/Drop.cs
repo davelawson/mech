@@ -17,6 +17,37 @@ public static partial class CombatRules
     public const float DefaultDropSpacing = 300;
     /// <summary>Enemy lances are drawn from the opposition in this many mechs, in order.</summary>
     public const int EnemyDropLanceSize = ForceRoster.LanceSize;
+    /// <summary>A lance's DropShip starts this far short of its hover point, beyond the company's edge (the zone reaches 1,152 m in),
+    /// flies in at <see cref="DropshipApproachSpeed"/> and brakes evenly to a hover over the last <see cref="DropshipBrakingDistance"/>.</summary>
+    public const float DropshipApproachDistance = 1400;
+    /// <summary>Its approach speed, in metres per second: 1,800 km/h.</summary>
+    public const float DropshipApproachSpeed = 500;
+    public const float DropshipBrakingDistance = 600;
+    /// <summary>Its whole approach: the run at full speed, then braking over twice the time full speed would take: 4 s.</summary>
+    public const double DropshipApproachSeconds = (DropshipApproachDistance + DropshipBrakingDistance) / (double)DropshipApproachSpeed;
+    /// <summary>Its bomb bay doors open, and later close, over this long.</summary>
+    public const double DropshipDoorSeconds = 2.5;
+    /// <summary>It releases one mech this often, the first as soon as the doors are open.</summary>
+    public const double DropshipReleaseInterval = 1;
+    /// <summary>A released mech comes down on its jets to its landing point over this long.</summary>
+    public const double DropshipFallSeconds = 4;
+    /// <summary>With its doors shut it turns about and climbs, then flies back out the way it came.</summary>
+    public const double DropshipTurnSeconds = 6, DropshipLeaveSeconds = 14;
+}
+
+/// <summary>A lance's DropShip. It flies in along its zone's inward direction from beyond the company's edge, hovers over the middle of
+/// where the lance lands, and releases Units[i] in order; each comes down to its landing point and joins the battle as it touches down.</summary>
+public sealed record DropshipRun(int Slot, Vector2 Hover, Vector2 Heading, double Start, string[] Units)
+{
+    /// <summary>When it comes to a hover and opens its bomb bays.</summary>
+    public double Arrives => Start + CombatRules.DropshipApproachSeconds;
+    public double ReleaseAt(int index) => Arrives + CombatRules.DropshipDoorSeconds + index * CombatRules.DropshipReleaseInterval;
+    public double LandsAt(int index) => ReleaseAt(index) + CombatRules.DropshipFallSeconds;
+    /// <summary>The bay doors start closing a release interval after the last mech leaves.</summary>
+    public double DoorsClose => ReleaseAt(Units.Length - 1) + CombatRules.DropshipReleaseInterval;
+    public double Departs => DoorsClose + CombatRules.DropshipDoorSeconds;
+    /// <summary>When it has flown out of the arena.</summary>
+    public double Gone => Departs + CombatRules.DropshipTurnSeconds + CombatRules.DropshipLeaveSeconds;
 }
 
 /// <summary>The part of an arena a side drops into: the whole length of an edge, less the edge padding at both ends, from the
@@ -114,6 +145,20 @@ public sealed partial class CombatSimulation
     /// <summary>No friendly mech is on the field during the drop phase: where each lands inside its site stays unknown until the
     /// phase ends.</summary>
     public bool AwaitingDrop(CombatUnit unit) => Drop is not null && unit.Side == CombatSide.Friendly;
+    /// <summary>Each lance's DropShip, from the end of the drop phase on. A battle without a drop phase has none.</summary>
+    public IReadOnlyList<DropshipRun> Dropships => _dropships;
+    private readonly List<DropshipRun> _dropships = [];
+    /// <summary>Some company mech is still aboard its DropShip or coming down from it: the company is not beaten yet.</summary>
+    private bool CompanyArriving => Units.Any(unit => unit.Side == CombatSide.Friendly && unit.Inbound);
+    /// <summary>The DropShip carrying a company mech and the mech's place in its release order, or null once there is none.</summary>
+    public (DropshipRun Run, int Index)? Carrier(CombatUnit unit)
+    {
+        foreach (var run in _dropships)
+            if (Array.IndexOf(run.Units, unit.Id) is var index and >= 0) return (run, index);
+        return null;
+    }
+    /// <summary>When an inbound company mech touches down, or null for a mech already on the field.</summary>
+    public double? LandsAt(CombatUnit unit) => unit.Inbound && Carrier(unit) is var (run, index) ? run.LandsAt(index) : null;
     /// <summary>Where mechs land at the end of a drop phase, drawn in landing order so a site never lands the same way twice.</summary>
     private Random DropRandom => _dropRandom ??= new Random(unchecked(_seed ^ 0x6A09E667));
     private Random? _dropRandom;
@@ -245,17 +290,45 @@ public sealed partial class CombatSimulation
         FinishDrop();
     }
 
-    /// <summary>Every lance lands across its chosen site, in slot order, and the battle begins.</summary>
+    /// <summary>Where every lance lands across its chosen site is drawn, in slot order, and the battle begins. Each lance stays
+    /// inbound aboard its DropShip until it is dropped there.</summary>
     private void FinishDrop()
     {
         var drop = Drop!;
-        foreach (var slot in Players) Land(LanceUnits(slot), drop.Zone, drop.Site(slot).Site!.Value, slot, DropRandom);
+        foreach (var slot in Players)
+        {
+            var lance = LanceUnits(slot).ToArray();
+            Land(lance, drop.Zone, drop.Site(slot).Site!.Value, slot, DropRandom);
+            var middle = lance.Aggregate(Vector2.Zero, (sum, unit) => sum + unit.Position) / lance.Length;
+            foreach (var unit in lance) unit.Inbound = true;
+            _dropships.Add(new(slot, new(MathF.Round(middle.X), MathF.Round(middle.Y)), drop.Zone.Inward, Elapsed, [.. lance.Select(unit => unit.Id)]));
+        }
         Drop = null; RefreshDetection();
     }
 
-    /// <summary>A replica takes on the leader's drop phase, which ends when the leader's has.</summary>
-    private void ApplyDrop(DropSiteState[]? sites)
+    /// <summary>Each dropped mech joins the battle as it touches down, holding at its landing point.</summary>
+    private void TouchDown()
     {
+        foreach (var run in _dropships)
+            for (var i = 0; i < run.Units.Length; i++)
+            {
+                var unit = Unit(run.Units[i]);
+                if (!unit.Inbound || Elapsed + 1e-6 < run.LandsAt(i)) continue;
+                unit.Inbound = false; unit.LandedAt = run.LandsAt(i); unit.Destination = unit.Position;
+            }
+    }
+
+    /// <summary>Every inbound company mech touches down at once and the DropShips are gone: for checks about what follows a drop.</summary>
+    internal void SkipDropships()
+    {
+        foreach (var unit in Units.Where(unit => unit.Side == CombatSide.Friendly && unit.Inbound)) unit.Inbound = false;
+        _dropships.Clear(); RefreshDetection();
+    }
+
+    /// <summary>A replica takes on the leader's drop phase, which ends when the leader's has, and its DropShips.</summary>
+    private void ApplyDrop(DropSiteState[]? sites, DropshipRun[]? dropships)
+    {
+        _dropships.Clear(); _dropships.AddRange(dropships ?? []);
         if (sites is null) { Drop = null; return; }
         if (Drop is null) throw new ArgumentException("The battle state does not match this battle.", nameof(sites));
         Drop.Apply(sites);

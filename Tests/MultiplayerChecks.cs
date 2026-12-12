@@ -356,6 +356,11 @@ public partial class SmokeTests
         battle.Execute(new DropReadyCommand(true));
         await Exchange(() => battle.Drop is null && tactical.Simulation!.Drop is null && !tactical.DropBanner.Visible,
             "the battle begins for every player once both are ready", host);
+        await Exchange(() => tactical.Simulation!.Dropships.Count == 2 && tactical.Battlefield.DropshipModels.Count() == 2
+                && tactical.Simulation.Units.Where(unit => mine.Contains(unit.Id)).All(unit => unit.Inbound),
+            "every player sees each lance's DropShip, both lances inbound aboard them", host);
+        battle.SkipDropships();
+        await Exchange(() => tactical.Simulation!.Units.All(unit => !unit.Inbound), "the joined player's lance touches down with the leader's", host);
         tactical.TogglePause();
         await Exchange(() => !battle.PauseHolds.Contains(1), "the joined player's pause toggle reaches the leader", host);
         await Frames();

@@ -109,6 +109,7 @@ internal static partial class CombatChecks
         CheckMissionDeployment(check);
         CheckSkillUse(check);
         CheckDropPhase(check);
+        CheckDropships(check);
         var nonoperational = ForceRoster.Restore(saved with { Mechs = [stock with { Locations = stock.Locations.Select(loc => loc.Location == MechLocation.LeftLeg ? loc with { Structure = 0 } : loc).ToArray() }] }, Campaign.StartDate);
         check(CombatSimulation.UnavailableReason(nonoperational, nonoperational.Mechs[0])!.Contains("not operational"), "nonoperational mech explains exclusion");
 

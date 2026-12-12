@@ -5,12 +5,14 @@ namespace Mech.Tests;
 /// <summary>Ends a battle's drop phase for checks about what follows it.</summary>
 internal static class Drops
 {
-    /// <summary>Every lance lands on its default site and the battle begins, as if every player chose it and was ready.</summary>
+    /// <summary>Every lance lands on its default site and the battle begins, as if every player chose it and was ready and the DropShips
+    /// had already dropped them.</summary>
     public static void Land(CombatSimulation sim)
     {
         if (sim is not { Drop: { } drop, Replica: false }) return;
         foreach (var slot in sim.Players) sim.Execute(new DropSiteCommand(drop.DefaultSite(slot)), slot);
         sim.Execute(new ForceDropCommand());
+        sim.SkipDropships();
     }
 }
 
@@ -65,5 +67,39 @@ public partial class SmokeTests
         Check(sim.Drop is null && !tactical.DropBanner.Visible && !tactical.Battlefield.DropPlacing && sim.Paused && tactical.TimeMode == "Pause"
             && sim.Units.Where(unit => unit.Side == CombatSide.Friendly).All(unit => !sim.AwaitingDrop(unit) && unit.Position.DistanceTo(site) <= CombatRules.DropSiteRadius + 1e-3f),
             "Ready ends a single player's drop phase: the lance lands across its site and the battle begins paused");
+        await CheckDropshipUi(tactical);
+    }
+
+    /// <summary>After the drop phase the lance comes in aboard its DropShip: nothing of it can be selected until a mech touches down,
+    /// the cards count down to the drop, and the battlefield draws the DropShip hovering with its bays open as the mechs come down.</summary>
+    private async Task CheckDropshipUi(CombatScreen tactical)
+    {
+        var sim = tactical.Simulation!; var field = tactical.Battlefield;
+        var run = sim.Dropships.Single(); var first = sim.Unit(run.Units[0]);
+        await Frames();
+        Check(sim.Units.Where(unit => unit.Side == CombatSide.Friendly).All(unit => unit.Inbound && !field.Shown(unit)) && tactical.Selected.Count == 0
+            && sim.OrderText(first).StartsWith("Drops in", StringComparison.Ordinal), "the lance waits aboard its DropShip, unselectable, counting down to its drop");
+        await PressKey(Key.Key1);
+        Check(tactical.Selected.Count == 0, "a mech aboard its DropShip cannot be selected");
+        // Run on to the drop itself: the DropShip hovers with its bomb bays open and the first mech is on its way down.
+        sim.EnemyAiEnabled = false; sim.Paused = false;
+        while (sim.Elapsed + 1e-6 < run.ReleaseAt(0) + CombatRules.DropshipFallSeconds / 2) sim.Advance(CombatRules.StepSeconds);
+        sim.Paused = true; await Frames();
+        var ship = field.DropshipModels.Single(); var model = field.ModelOf(first.Id);
+        var ground = sim.Terrain.HeightAt(first.Position);
+        Check(ship.Visible && ship.GlobalPosition.DistanceTo(CombatViewport.World(run.Hover, ship.GlobalPosition.Y)) < 1
+            && ship.GlobalPosition.Y > ground + DropshipFlight.Clearance - 10 && ship.LandingGear?.Visible == false,
+            "the DropShip hovers over the lance's site, high above the ground, its gear retracted");
+        Check(model.Visible && !field.Shown(first) && model.GlobalPosition.Y > ground + 1 && model.GlobalPosition.Y < ship.GlobalPosition.Y,
+            "a released mech is drawn coming down beneath it, still off the field");
+        // A close, low view of the drop from the side, then back to the lance.
+        var middle = CombatViewport.World(run.Hover, ground + 30);
+        field.Camera.Size = 220; field.Camera.Position = middle + new Vector3(-run.Heading.Y, .35f, run.Heading.X) * 800; field.Camera.LookAt(middle);
+        await Frames();
+        await Capture("dropship-drop");
+        field.ResetToSelection(sim.Units.Where(unit => sim.Commands(tactical.Slot, unit)));
+        sim.SkipDropships(); sim.EnemyAiEnabled = true; await Frames();
+        Check(tactical.Selected.SequenceEqual([sim.Units.First(unit => sim.Commands(tactical.Slot, unit)).Id]) && field.Shown(first),
+            "the first of the player's mechs to touch down is selected");
     }
 }
