@@ -406,14 +406,18 @@ public partial class SmokeTests
             .All(label => label.AutowrapMode == TextServer.AutowrapMode.Off), "the joined player's salvage items keep to one line instead of wrapping letter by letter");
         Check(tactical.ReturnButton.Disabled && tactical.ReturnButton.Text == "Waiting for leader"
             && !tactical.FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.Text is "Claim Salvage" or "Take Nothing"),
-            "only the leader claims salvage and leaves the results");
+            "only the leader claims salvage, and the joined player waits for the settlement");
+        await PressKey(Key.Escape);
+        Check(tactical.Visible, "the joined player stays on the results until the settlement arrives");
         host.FinishBattle("Salvage settled by the leader");
         await Exchange(() => tactical.SalvagePool.Count == 0 && tactical.FindChildren("*", "Label", true, false).OfType<Label>()
             .Any(label => label.Text == "Salvage settled by the leader"), "the leader's settlement replaces the salvage list", host);
-        await PressKey(Key.Escape);
-        Check(tactical.Visible, "the joined player stays on the results until the leader leaves them");
+        Check(!tactical.ReturnButton.Disabled && tactical.ReturnButton.Text == "Return to hangar", "the settlement lets the joined player leave the results");
         host.CloseBattle();
-        await Exchange(() => !tactical.Visible && _app.Hangar.Visible, "the joined player returns to the hangar with the leader", host);
+        await Exchange(() => host.Battle is null, "the leader leaves the results", host); await Frames();
+        Check(tactical.Visible && tactical.Modal == CombatModal.Results, "the joined player stays on the results after the leader leaves them");
+        await PressKey(Key.Escape);
+        Check(!tactical.Visible && _app.Hangar.Visible, "the joined player returns to the hangar when they choose");
         campaign.Missions.Abandon(); host.MarkDirty();
         await Click(_app.Hangar.BackButton);
     }

@@ -20,8 +20,6 @@ Wishlist and known issues, not the next-task plan. Review only when game behavio
 
 ### File Menu
 
-- Display wealth, funds, date, and company name for each save
-
 ### Networking
 
 - Sporadic lag from Matt's end.  Can we add logging for events like that in multiplayer.
@@ -139,10 +137,6 @@ Starting mechs should be deducted from a budget
 - VTOLs (the Warrior and Igor models) and the SRM carriers are left out of the vehicle catalog: VTOLs need flight rules and the carriers' SRM-10 launchers aren't modelled. Bring them into the opposition.
 
 ### Salvage Screen
-
-- Make the list reasonable
-
-- I'm getting 0 picks a lot for some reason
 
 - Spacebar shouldn't press buttons
 

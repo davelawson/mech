@@ -24,7 +24,7 @@ Every campaign edit is a command from a player slot. [ADR 0003](../adr/0003-coop
 
 - Only the leader may Quick Launch, requiring an accepted mission, no bill due and every player connected (plus normal launch checks). Pull everyone through the hangar into force selection. Each chooses 1–4 own-lance mechs and Ready locks them until Not Ready; show everyone's readiness. Only the leader controls terrain seed/Back to hangar (closes for all), and launches once the others are ready.
 
-- Hold campaign commands until results close. Only the leader withdraws, chooses salvage and settles; everyone sees the same results/settlement and returns to the hangar when the leader continues (others see Waiting for leader).
+- Hold campaign commands until results close. Only the leader withdraws, chooses salvage and settles; everyone sees the same results/settlement. Others see Waiting for leader until the settlement arrives, then each player returns to the hangar independently; a player still on the results when the leader launches the next mission is pulled into its force selection.
 
 - Autosave on the leader at launch and settlement to the session's resumed/last-saved co-op slot, retaining its name; new sessions create a company-named slot on first autosave.
 

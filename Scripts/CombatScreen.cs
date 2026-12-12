@@ -1442,8 +1442,9 @@ public partial class CombatScreen : Control
             RefreshSalvage(); TakeNothingButton.CallDeferred(Control.MethodName.GrabFocus); RosterUi.TrapFocus(_shade);
             return;
         }
-        ReturnButton = Ui.Button(actions, Leading ? "Return to hangar" : "Waiting for leader"); ReturnButton.Pressed += Exit;
-        ReturnButton.Disabled = !Leading;
+        // A co-op player other than the leader may leave once the settlement arrives, whether or not the leader has.
+        ReturnButton = Ui.Button(actions, CanLeave ? "Return to hangar" : "Waiting for leader"); ReturnButton.Pressed += Exit;
+        ReturnButton.Disabled = !CanLeave;
         ReturnButton.CallDeferred(Control.MethodName.GrabFocus); RosterUi.TrapFocus(_shade);
     }
     private static string Picks(int count) => $"{count} {(count == 1 ? "pick" : "picks")}";
@@ -1505,10 +1506,12 @@ public partial class CombatScreen : Control
     private void Exit()
     {
         // Salvage must be claimed or declined before the results close.
-        if (!Leading || Modal == CombatModal.Results && SalvagePool.Count > 0) return;
+        if (!CanLeave || Modal == CombatModal.Results && SalvagePool.Count > 0) return;
         Close();
     }
-    /// <summary>Leaves the screen; a co-op player other than the leader leaves when the leader does.</summary>
+    /// <summary>The leader may always leave; another co-op player leaves the results once the leader's settlement arrives.</summary>
+    private bool CanLeave => Leading || Modal == CombatModal.Results && _settlement is not null;
+    /// <summary>Leaves the screen; a co-op player other than the leader leaves force selection when the leader does.</summary>
     public void Close() { Battlefield.CancelDrag(); Hide(); Closed?.Invoke(); }
     /// <summary>Shows a player's ping on the battlefield.</summary>
     public void ShowPing(int slot, Vector2 point) => Battlefield.Ping(point, PlayerName(slot), slot == Slot ? Ui.Gold : new Color("7fd4ff"));

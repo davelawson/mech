@@ -24,6 +24,6 @@ The third step of [co-op multiplayer](../adr/0003-cooperative-multiplayer.md); d
 
 - **Pings.** V marks the ground under the cursor for every player with pulsing rings and the player's name, fading after five seconds. Your own pings are gold, other players' blue.
 
-- **Leader controls.** Only the leader withdraws or ends the battle: the other players' **Withdraw** or **End Battle** is disabled. Until the settlement arrives, their results show *Waiting for the leader to settle the mission…*, or, on a won mission with something to salvage, the salvage list, read-only. Their return button reads *Waiting for leader*.
+- **Leader controls.** Only the leader withdraws or ends the battle: the other players' **Withdraw** or **End Battle** is disabled. Until the settlement arrives, their results show *Waiting for the leader to settle the mission…*, or, on a won mission with something to salvage, the salvage list, read-only. Their return button reads *Waiting for leader* until the settlement arrives; then it reads *Return to hangar*, and each player leaves the results in their own time, whether or not the leader has.
 
 - **The whole company** is listed on the results' Outcome tab under *THE COMPANY*, and each lance's table on the Mechs tab names its player.

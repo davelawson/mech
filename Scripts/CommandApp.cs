@@ -1014,7 +1014,9 @@ public partial class CommandApp : Control
     /// <summary>A joined player is pulled from wherever they are into the mission's force selection, by way of the hangar.</summary>
     private void JoinDeployment()
     {
-        if (Client is null || State.Roster is null || State.Missions.Current is not { } mission || Navigation.Contains(CommandScreen.Tactical) && Tactical.Coop) return;
+        // A player still on a finished battle's results leaves them for the next mission.
+        if (Client is null || State.Roster is null || State.Missions.Current is not { } mission
+            || Navigation.Contains(CommandScreen.Tactical) && Tactical.Coop && Tactical.Modal != CombatModal.Results) return;
         if (Navigation.Contains(CommandScreen.Tactical)) Tactical.Close();
         StopAdvancing(); _waitingDialog = false;
         if (Navigation.CurrentScreen != CommandScreen.Hangar)
@@ -1057,7 +1059,7 @@ public partial class CommandApp : Control
 
     private void CloseTactical()
     {
-        // The leader leaving force selection or the results takes every player back to the hangar.
+        // The leader leaving force selection takes every player back to the hangar; leaving the results does not.
         if (Host?.Battle is not null) Host.CloseBattle(); else Host?.CancelDeployment();
         if (Client is not null && Tactical.Coop) { Navigation.Close(CommandScreen.Tactical, Hangar.BackButton); Hangar.Refresh(); UpdateQuickLaunch(); RefreshCompanyDialogs(); return; }
         var settled = _settlement; _settlement = null;
@@ -1263,7 +1265,8 @@ public partial class CommandApp : Control
         };
         Client.BattleStarted += () => { JoinDeployment(); Tactical.Begin(Client.Battle!); Tactical.Orders = Client.Send; RefreshWaiting(); };
         Client.BattleSettled += () => Tactical.ShowSettlement(Client.Settlement!);
-        Client.BattleClosed += () => { if (Navigation.Contains(CommandScreen.Tactical) && Tactical.Coop) Tactical.Close(); };
+        // The leader leaving force selection takes everyone back; each player leaves a battle's results in their own time.
+        Client.BattleClosed += () => { if (Navigation.Contains(CommandScreen.Tactical) && Tactical.Coop && Tactical.Modal != CombatModal.Results) Tactical.Close(); };
         Client.Pinged += Tactical.ShowPing;
         RefreshLobby();
     }
