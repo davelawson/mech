@@ -9,7 +9,8 @@ public enum Cue
     FireSmallLaser, FireLargeLaser, FirePpc, FireFlamer, FireMachineGun, FireAutocannon, FireMissiles,
     LaserHit, BulletHit, ImpactGround, ShellExplosion, MissileExplosion, PpcBurst,
     LocationDestroyed, MechDestroyed, AmmoExplosion, CriticalHit,
-    Footstep, JumpJets, Landing, Knockdown, StandUp, Ejection, Surrender, TreeFall
+    Footstep, JumpJets, Landing, Knockdown, StandUp, Ejection, Surrender, TreeFall,
+    EngineTracked, Tracks, EngineWheeled, Wheels, EngineHover, Rotor
 }
 
 public enum SoundBus { Ui, Sfx, Music }
@@ -24,7 +25,7 @@ internal static class SoundBank
     private static string[] Files(string folder, params string[] names) => names.Select(name => $"{Root}{folder}/{name}").ToArray();
     private static string[] Numbered(string folder, string stem, string format, params int[] numbers) =>
         numbers.Select(number => $"{Root}{folder}/{stem}{number.ToString(format)}.ogg").ToArray();
-    private const string Interface = "kenney-interface", SciFi = "kenney-scifi", Sfx = "cc0-sfx";
+    private const string Interface = "kenney-interface", SciFi = "kenney-scifi", Sfx = "cc0-sfx", Vehicle = "vehicle-sfx";
 
     public static readonly IReadOnlyDictionary<Cue, CueSpec> Cues = new Dictionary<Cue, CueSpec>
     {
@@ -60,6 +61,14 @@ internal static class SoundBank
         [Cue.Surrender] = new(Files(Sfx, "machine_03.ogg"), SoundBus.Sfx, -4, 0, 2),
         // A trunk snapping and crashing down: ground impacts pitched low. Few at once, so a mech ploughing through woods never piles them up.
         [Cue.TreeFall] = new(Files(Sfx, "hit_02.ogg", "hit_03.ogg", "hit_04.ogg"), SoundBus.Sfx, -9, .12f, 3, .12f),
+        // Vehicle loops, made by scripts/audio/synthesize-vehicle-sounds.py. Each vehicle owns its players (SoundPlayer.Loop), which
+        // set their own pitch and level from its speed, so they take no random pitch.
+        [Cue.EngineTracked] = new(Files(Vehicle, "engine-tracked.ogg"), SoundBus.Sfx, -9, 0, 2, .5f),
+        [Cue.Tracks] = new(Files(Vehicle, "tracks.ogg"), SoundBus.Sfx, -10, 0, 2, .5f),
+        [Cue.EngineWheeled] = new(Files(Vehicle, "engine-wheeled.ogg"), SoundBus.Sfx, -10, 0, 2, .5f),
+        [Cue.Wheels] = new(Files(Vehicle, "wheels.ogg"), SoundBus.Sfx, -11, 0, 2, .5f),
+        [Cue.EngineHover] = new(Files(Vehicle, "engine-hover.ogg"), SoundBus.Sfx, -9, 0, 2, .5f),
+        [Cue.Rotor] = new(Files(Vehicle, "rotor.ogg"), SoundBus.Sfx, -6, 0, 2, .5f),
     };
 
     public static readonly IReadOnlyDictionary<MusicContext, string> Music = new Dictionary<MusicContext, string>
@@ -102,6 +111,7 @@ public partial class SoundPlayer : Node
     private readonly Dictionary<Node3D, List<Voice>> _world = [];
     private readonly Dictionary<Cue, double> _lastPlayed = [];
     private readonly Dictionary<string, AudioStream?> _streams = [];
+    private readonly Dictionary<AudioStream, AudioStream> _looped = [];
     private readonly Random _random = new();
     private readonly List<(Cue Cue, double At)> _recent = [];
     private AudioStreamPlayer _musicA = null!, _musicB = null!;
@@ -225,16 +235,40 @@ public partial class SoundPlayer : Node
         return true;
     }
 
-    /// <summary>A positional player the caller owns and loops, such as jump jets that follow a mech; null when the cue has no file.</summary>
+    /// <summary>A positional player the caller owns and loops, such as jump jets or an engine that follow their unit; null when the cue
+    /// has no file.</summary>
     public AudioStreamPlayer3D? Loop(Cue cue, float pitch = 1, float volumeDb = 0)
     {
         if (!Stream(cue, out var spec, out var stream)) return null;
         var player = Positional();
-        player.Bus = SoundBank.BusName(spec.Bus); player.Stream = stream;
+        player.Bus = SoundBank.BusName(spec.Bus); player.Stream = Looped(stream);
         player.PitchScale = Pitch(spec, pitch); player.VolumeDb = spec.VolumeDb + volumeDb;
         player.Finished += () => player.Play();
         Record(cue);
         return player;
+    }
+
+    /// <summary>A flat looping player the caller owns, for a 3D view without a battlefield listener, such as the model viewer's stage.</summary>
+    public AudioStreamPlayer? FlatLoop(Cue cue, float pitch = 1, float volumeDb = 0)
+    {
+        if (!Stream(cue, out var spec, out var stream)) return null;
+        var player = new AudioStreamPlayer { Bus = SoundBank.BusName(spec.Bus), Stream = Looped(stream) };
+        player.PitchScale = Pitch(spec, pitch); player.VolumeDb = spec.VolumeDb + volumeDb;
+        player.Finished += () => player.Play();
+        Record(cue);
+        return player;
+    }
+
+    /// <summary>A copy of an Ogg stream that loops without a gap; the cached original stays one-shot for cues that also play it once.</summary>
+    private AudioStream Looped(AudioStream stream)
+    {
+        if (stream is not AudioStreamOggVorbis { Loop: false } ogg) return stream;
+        if (!_looped.TryGetValue(stream, out var looped))
+        {
+            var copy = (AudioStreamOggVorbis)ogg.Duplicate(); copy.Loop = true;
+            _looped[stream] = looped = copy;
+        }
+        return looped;
     }
 
     /// <summary>Positional players share one falloff: the battlefield reads at about a kilometre, softened beyond.</summary>

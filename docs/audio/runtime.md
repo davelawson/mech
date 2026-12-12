@@ -8,6 +8,8 @@ Audio routing and playback.
 
 - Mechs plant each foot audibly, heavier chassis lower and louder. Jump jets roar for the whole flight and land with a thud. A knockdown crashes when the mech hits the ground, and servos whine as it rises.
 
+- Combat vehicles run their engines while crewed and active: a diesel on tracked vehicles, a lighter engine on wheeled ones and a turbine on hovercraft. Heavier vehicles sound deeper. The engine's pitch and level climb with the vehicle's speed, and tracks clank or tyres rumble louder as it gets moving. A stunned crew, a killed or departed crew, or a wreck falls silent.
+
 - Sounds are positional around the camera's focus and quieter when zoomed out. Undetected enemies make no sound. An alarm repeats every 2 s while any of the player's own active mechs has heat at or above 40 and the battle is running; that mech's card flashes with it. Other players' mechs never sound it.
 
 - Cue files are listed under [Battlefield](#battlefield), playback caps under [Voice limits](#voice-limits), and attribution under [audio sources](../assets/sources.md#sources-and-licences).
@@ -48,8 +50,11 @@ Sounds follow what the player can see. An undetected enemy's shots, steps and je
 | Critical hit / ammunition explosion | `CriticalHit` / `AmmoExplosion` | At the critical location |
 | Foot planted | `Footstep` | Each foot as its swing ends (`MechModel.Footfalls`). Heavier mechs thud lower and louder |
 | Jumping | `JumpJets` | Loops from the mech while airborne; `Landing` on touchdown |
+| Vehicle running | `EngineTracked` + `Tracks`, `EngineWheeled` + `Wheels`, `EngineHover` | Loops from the vehicle while it is seen and `Active` (`CombatAudio.Engine`). Pace is its speed over its undamaged running speed, eased over 0.4 s, frozen while paused. Engine pitch is 0.8–1.25× of 1.15 (10 t) to 0.85 (100 t), rising 5 dB with pace; the rolling loop fades in by 55% pace. Each vehicle has its own ±6% pitch |
 | Knockdown | `Knockdown` | When the fallen mech hits the ground; `StandUp` as it starts to rise |
 | Heat at or above 40 | `HeatWarning` | Flat alarm every 2 s while any of the player's own active mechs is that hot and the battle runs |
+
+Looping players (`SoundPlayer.Loop`, `FlatLoop`) play a looping copy of an Ogg stream, so loops have no gap, while one-shot cues sharing the file still end. The [model viewer](../ui/model-viewer.md#animations) plays vehicle loops flat, including `Rotor` for a flying VTOL.
 
 ## Music
 

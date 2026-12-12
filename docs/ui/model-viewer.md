@@ -33,4 +33,6 @@ Space plays the next animation, after the last returning to the first, even whil
 | Tree | Standing, Knocked down (topples as on the battlefield, lies a while, stands again) |
 | Building, rock formation | None |
 
+Vehicles sound as they animate, flat on the Effects bus ([audio](../audio/runtime.md#battlefield)). Engines idle when the vehicle is still or traversing. A wheeled vehicle's engine revs up while it drives, with its wheels rumbling. A hovercraft's turbine winds up while it hovers. A VTOL is silent landed; in flight its rotor beats faster and louder as it spins up and down. Other models, and leaving the viewer, are silent.
+
 **Turret traverse** swings a tank's turret 150° each way; other mounts swing between the yaw and pitch limits their manifest records, and guns elevate and depress in their own time. A fixed gun mount, such as the Hetzer's, only elevates.

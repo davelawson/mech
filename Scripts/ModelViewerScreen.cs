@@ -172,6 +172,9 @@ public partial class ModelViewerStage : Control
     private Camera3D _camera = null!;
     private MeshInstance3D _floor = null!, _ring = null!;
     private float _time, _springFrom, _springTime = -1;
+    private readonly Dictionary<Cue, AudioStreamPlayer> _sounds = [];
+    /// <summary>The loops sounding for the model, for tests.</summary>
+    public IReadOnlyDictionary<Cue, AudioStreamPlayer> Sounds => _sounds;
     private const float FloorThickness = .4f;
 
     public override void _Ready()
@@ -276,7 +279,7 @@ public partial class ModelViewerStage : Control
 
     public override void _Process(double delta)
     {
-        if (!IsVisibleInTree() || Subject is null) return;
+        if (!IsVisibleInTree() || Subject is null) { Silence(); return; }
         if (_springTime >= 0)
         {
             _springTime = Math.Min(MechPreview.SpringBackSeconds, _springTime + (float)delta);
@@ -286,5 +289,30 @@ public partial class ModelViewerStage : Control
         }
         _time += (float)delta;
         if (Subject.Animations.Count > 0) Subject.Animate(Animation, _time, (float)delta);
+        Sound();
     }
+
+    /// <summary>Plays the loops the model sounds now, flat since the stage has no battlefield listener, and stops the rest.</summary>
+    private void Sound()
+    {
+        var wanted = Subject is { Animations.Count: > 0 } subject ? subject.Sounds(Animation, _time).ToArray() : [];
+        foreach (var cue in _sounds.Keys.Where(cue => wanted.All(item => item.Cue != cue)).ToArray()) { _sounds[cue].QueueFree(); _sounds.Remove(cue); }
+        foreach (var (cue, pitch, volume) in wanted)
+        {
+            if (!_sounds.TryGetValue(cue, out var player))
+            {
+                if (SoundPlayer.For(this)?.FlatLoop(cue) is not { } created) continue;
+                AddChild(created); created.Play(); _sounds[cue] = player = created;
+            }
+            player.PitchScale = Math.Max(.05f, pitch); player.VolumeDb = SoundBank.Cues[cue].VolumeDb + volume;
+        }
+    }
+
+    private void Silence()
+    {
+        foreach (var player in _sounds.Values) player.QueueFree();
+        _sounds.Clear();
+    }
+
+    public override void _ExitTree() => Silence();
 }

@@ -42,7 +42,9 @@ Wishlist and known issues, not the next-task plan. Review only when game behavio
 
 - A control zone capture that stalls and starts again (control falls back to the enemy's end, then the company pushes again) is called *We're claiming an objective.* again. Consider calling each side's capture once per zone.
 
-- Combat vehicles are silent or play mech footsteps. Give tracked, wheeled and hover vehicles their own engine sounds.
+- Vehicle engines keep idling while the battle is paused; consider quieting them.
+
+- Turrets turn silently; consider a servo whine as they traverse, and a sound for a vehicle's crew bailing out.
 
 ## Campaign
 

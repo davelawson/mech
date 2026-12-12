@@ -26,7 +26,7 @@ The retained runtime artwork is `Assets/dropship-office-missions.png`, `Assets/i
 
 ## Sources and licences
 
-Every sound and track except the pilot voices is **CC0** (public domain); crediting is optional, but they are listed here. Files keep their original names under `Assets/Audio/<pack>/`. The pilot voices in `voice/` are made for this project by the [voice tools](voice-tools.md#voice-tools); the models that render them are licensed as shown.
+Every sound and track except the pilot voices and vehicle loops is **CC0** (public domain); crediting is optional, but they are listed here. Files keep their original names under `Assets/Audio/<pack>/`. The pilot voices in `voice/` are made for this project by the [voice tools](voice-tools.md#voice-tools); the models that render them are licensed as shown.
 
 | Folder | Source | Author | Licence |
 | --- | --- | --- | --- |
@@ -36,4 +36,5 @@ Every sound and track except the pilot voices is **CC0** (public domain); credit
 | `music/menu-music.ogg` | [Menu Music](https://opengameart.org/content/menu-music) | mrpoly | CC0 |
 | `music/observing-the-star.ogg` | [Another space background track](https://opengameart.org/content/another-space-background-track) | yd | CC0 |
 | `music/battle-theme-a.mp3` | [Battle Theme A](https://opengameart.org/content/battle-theme-a) | cynicmusic | CC0 |
+| `vehicle-sfx/` | Synthesized by `scripts/audio/synthesize-vehicle-sounds.py` (Python standard library, encoded by ffmpeg/libvorbis): engines, tracks, wheels and rotor as seamless 4 s loops. Rerun it after changing a sound | This project | Made for this project |
 | `voice/` | Rendered by `scripts/voice/generate-assets.py`: [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) cloning [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voices | This project | Models: Chatterbox MIT, Kokoro-82M Apache 2.0 |

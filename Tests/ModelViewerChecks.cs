@@ -45,6 +45,13 @@ public partial class SmokeTests
             && viewer.AnimationLabel.Text == "No animations", "a building shows on the stage and has no animations");
         await PressKey(Key.Space);
         Check(viewer.Stage.Animation == 0 && viewer.Visible, "Space does nothing for a model without animations");
+        // Vehicles sound on the stage; a model without sounds silences it.
+        var tank = viewer.Entries.ToList().FindIndex(entry => entry.Category == ModelCategory.Vehicles && entry.Group == "Tracked");
+        viewer.Show(tank); await Frames();
+        Check(viewer.Stage.Sounds.Keys.SequenceEqual([Cue.EngineTracked]) && viewer.Stage.Sounds[Cue.EngineTracked].Playing,
+            "a tank idles its engine on the stage");
+        viewer.Show(building); await Frames();
+        Check(viewer.Stage.Sounds.Count == 0, "a model without sounds leaves the stage silent");
         viewer.Show(0); await Frames();
 
         // The hangar's right-drag turns the model and eases it back to front-on.

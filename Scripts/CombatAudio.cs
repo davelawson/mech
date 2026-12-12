@@ -12,13 +12,80 @@ internal sealed class CombatAudio(Func<SoundPlayer?> sound, Node3D world)
     private readonly Dictionary<string, AudioStreamPlayer3D> _jets = [];
     private readonly Dictionary<string, int> _footfalls = [];
     private readonly HashSet<string> _rising = [];
+    private readonly Dictionary<string, Drive> _drives = [];
     private AudioListener3D? _listener;
+
+    /// <summary>A vehicle's running sounds: its engine and, on tracks or wheels, the rolling gear, at a pace that eases toward its speed.</summary>
+    private sealed class Drive(Cue engine, AudioStreamPlayer3D engineLoop, Cue? gear, AudioStreamPlayer3D? gearLoop, float pace, float character)
+    {
+        public Cue Engine { get; } = engine;
+        public AudioStreamPlayer3D EngineLoop { get; } = engineLoop;
+        public Cue? Gear { get; } = gear;
+        public AudioStreamPlayer3D? GearLoop { get; } = gearLoop;
+        public float Pace { get; set; } = pace;
+        /// <summary>A small pitch offset of the vehicle's own, so two of a kind never drone in unison.</summary>
+        public float Character { get; } = character;
+        public void Free()
+        {
+            if (GodotObject.IsInstanceValid(EngineLoop)) EngineLoop.QueueFree();
+            if (GearLoop is not null && GodotObject.IsInstanceValid(GearLoop)) GearLoop.QueueFree();
+        }
+    }
+    /// <summary>Engine pitch and gear level follow a change of speed over about this many seconds.</summary>
+    private const float PaceSeconds = .4f;
+    private readonly Random _random = new();
 
     public void Clear()
     {
         _sounded.Clear(); _footfalls.Clear(); _rising.Clear();
         foreach (var jet in _jets.Values) if (GodotObject.IsInstanceValid(jet)) jet.QueueFree();
         _jets.Clear();
+        foreach (var drive in _drives.Values) drive.Free();
+        _drives.Clear();
+    }
+
+    /// <summary>The loops a vehicle runs on: its engine, and the tracks or wheels it rolls on. A hovercraft rides on air.</summary>
+    public static (Cue Engine, Cue? Gear) MotiveCues(VehicleMotive motive) => motive switch
+    {
+        VehicleMotive.Tracked => (Cue.EngineTracked, Cue.Tracks),
+        VehicleMotive.Wheeled => (Cue.EngineWheeled, Cue.Wheels),
+        _ => (Cue.EngineHover, null)
+    };
+
+    /// <summary>The running vehicles' sounds, for tests.</summary>
+    internal IEnumerable<(string UnitId, AudioStreamPlayer3D Engine, AudioStreamPlayer3D? Gear)> Drives =>
+        _drives.Select(pair => (pair.Key, pair.Value.EngineLoop, pair.Value.GearLoop));
+
+    /// <summary>A crewed vehicle's engine runs from it while it can be seen, deeper on a heavier vehicle and climbing in pitch and level
+    /// with its pace (0–1 of its top speed); its tracks or wheels fade in as it gets moving. A stunned, killed or departed crew, or a
+    /// wreck, falls silent.</summary>
+    public void Engine(string unitId, MechModel model, VehicleMotive motive, int tonnage, bool running, float pace, float delta)
+    {
+        var exists = _drives.TryGetValue(unitId, out var drive) && GodotObject.IsInstanceValid(drive!.EngineLoop);
+        if (!running || !model.Visible)
+        {
+            if (drive is not null) { drive.Free(); _drives.Remove(unitId); }
+            return;
+        }
+        if (!exists)
+        {
+            drive?.Free();
+            var (engineCue, gearCue) = MotiveCues(motive);
+            if (sound() is not { } player || player.Loop(engineCue) is not { } engine) return;
+            var gear = gearCue is { } cue ? player.Loop(cue) : null;
+            model.AddChild(engine); engine.Play();
+            if (gear is not null) { model.AddChild(gear); gear.Play(); }
+            _drives[unitId] = drive = new Drive(engineCue, engine, gearCue, gear, pace, 1 + .06f * ((float)_random.NextDouble() * 2 - 1));
+        }
+        drive!.Pace += (Math.Clamp(pace, 0, 1) - drive.Pace) * Math.Min(1, delta / PaceSeconds);
+        var weight = Math.Clamp((tonnage - 10) / 90f, 0, 1);
+        drive.EngineLoop.PitchScale = drive.Character * (1.15f - .3f * weight) * (.8f + .45f * drive.Pace);
+        drive.EngineLoop.VolumeDb = SoundBank.Cues[drive.Engine].VolumeDb - 3 + 4 * weight + 5 * drive.Pace;
+        if (drive.GearLoop is { } loop && drive.Gear is { } rolling)
+        {
+            loop.PitchScale = drive.Character * (.75f + .55f * drive.Pace);
+            loop.VolumeDb = SoundBank.Cues[rolling].VolumeDb + 3 * weight + Mathf.LinearToDb(Math.Clamp(drive.Pace * 1.8f, .001f, 1));
+        }
     }
 
     /// <summary>Places the ear, facing as the camera does.</summary>

@@ -79,6 +79,53 @@ public partial class SmokeTests
         Check(settled.Music == 30 && !settled.Muted, "levels persist outside the campaign");
     }
 
+    private async Task TestVehicleAudio(SoundPlayer sound)
+    {
+        var world = new Node3D { Name = "VehicleSoundWorld" }; AddChild(world);
+        var audio = new CombatAudio(() => sound, world);
+        var tank = VehicleCatalog.All.First(spec => spec.Vehicle!.Motive == VehicleMotive.Tracked);
+        var hover = VehicleCatalog.All.First(spec => spec.Vehicle!.Motive == VehicleMotive.Hover);
+        var tankModel = MechModel.Create(tank, CombatSide.Enemy); world.AddChild(tankModel);
+        var hoverModel = MechModel.Create(hover, CombatSide.Enemy); world.AddChild(hoverModel);
+        try
+        {
+            sound.ClearRecent();
+            audio.Engine("tank", tankModel, VehicleMotive.Tracked, tank.Tonnage, true, 0, 0);
+            audio.Engine("hover", hoverModel, VehicleMotive.Hover, hover.Tonnage, true, 0, 0);
+            var tankDrive = audio.Drives.Single(drive => drive.UnitId == "tank");
+            Check(tankDrive.Engine is { Playing: true } && tankDrive.Gear is { Playing: true } && tankDrive.Engine.GetParent() == tankModel
+                && sound.Count(Cue.EngineTracked) == 1 && sound.Count(Cue.Tracks) == 1, "a running tank sounds its engine and tracks from the tank");
+            Check(audio.Drives.Single(drive => drive.UnitId == "hover") is { Engine.Playing: true, Gear: null } && sound.Count(Cue.EngineHover) == 1,
+                "a hovercraft sounds its turbine and rolls on nothing");
+            Check(tankDrive.Engine.Stream is AudioStreamOggVorbis { Loop: true } && tankDrive.Gear!.Stream is AudioStreamOggVorbis { Loop: true }
+                && sound.Load(SoundBank.Cues[Cue.EngineTracked].Files[0]) is AudioStreamOggVorbis { Loop: false },
+                "vehicle loops play without a gap, and the shared stream stays one-shot");
+            var (idlePitch, idleGear) = (tankDrive.Engine.PitchScale, tankDrive.Gear!.VolumeDb);
+            for (var i = 0; i < 60; i++) audio.Engine("tank", tankModel, VehicleMotive.Tracked, tank.Tonnage, true, 1, 1 / 30f);
+            Check(tankDrive.Engine.PitchScale > idlePitch * 1.3f && tankDrive.Gear!.VolumeDb > idleGear + 30,
+                $"the engine climbs and the tracks clatter up as the tank speeds up ({idlePitch:0.00} → {tankDrive.Engine.PitchScale:0.00}, {idleGear:0} → {tankDrive.Gear!.VolumeDb:0} dB)");
+            tankModel.Visible = false;
+            audio.Engine("tank", tankModel, VehicleMotive.Tracked, tank.Tonnage, true, 1, 1 / 30f);
+            Check(audio.Drives.All(drive => drive.UnitId != "tank"), "an unseen vehicle is silent");
+            audio.Engine("hover", hoverModel, VehicleMotive.Hover, hover.Tonnage, false, 0, 1 / 30f);
+            Check(!audio.Drives.Any(), "a vehicle whose crew is stunned, killed or gone falls silent");
+        }
+        finally { audio.Clear(); world.QueueFree(); await Frames(); }
+
+        // The model viewer: a VTOL is silent landed and its rotors sound once they spin up; a wheeled vehicle's wheels sound while it drives.
+        var vtol = new VehicleSubject(VehicleSubject.List().First(item => item.Kind == "vtol"));
+        var flying = vtol.Animations.ToList().IndexOf("Flying");
+        Check(!vtol.Sounds(0, 5).Any() && !vtol.Sounds(flying, 0).Any() && vtol.Sounds(flying, 5).Single().Cue == Cue.Rotor
+            && vtol.Sounds(flying, .75f).Single().Pitch < vtol.Sounds(flying, 5).Single().Pitch,
+            "a VTOL's rotors sound only in flight, beating faster as they spin up");
+        vtol.Root.Free();
+        var car = new VehicleSubject(VehicleSubject.List().First(item => item.Kind == "wheeled"));
+        Check(car.Sounds(0, 1).Select(item => item.Cue).SequenceEqual([Cue.EngineWheeled])
+            && car.Sounds(car.Animations.ToList().IndexOf("Driving"), 1).Select(item => item.Cue).SequenceEqual([Cue.EngineWheeled, Cue.Wheels]),
+            "a wheeled vehicle idles still and sounds its wheels while driving");
+        car.Root.Free();
+    }
+
     private async Task TestCombatAudio()
     {
         // Footfalls: one per planted foot while walking, none standing still.
@@ -98,6 +145,7 @@ public partial class SmokeTests
         sound.SetMusic(MusicContext.Combat);
         Check(sound.MusicFade > 0, "the playing context does not restart");
         sound.SetMusic(MusicContext.None);
+        await TestVehicleAudio(sound);
         var roster = ForceRoster.Create("Audio checks", [DraftCatalog.Mech("awesome"), DraftCatalog.Mech("atlas")], TestPilots.Warriors.Take(2));
         for (var i = 0; i < 2; i++) roster.Assign(roster.Mechs[i].Id, roster.Warriors[i].Id);
         var field = new CombatViewport { Position = new Vector2(40, 40), Size = new Vector2(900, 650), Sound = sound };

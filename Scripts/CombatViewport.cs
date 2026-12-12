@@ -40,6 +40,7 @@ public partial class CombatViewport : Control
     /// <summary>Plays the battlefield's sounds: the app's player by default, or one a standalone view is given.</summary>
     public SoundPlayer? Sound { get => _sound ??= SoundPlayer.For(this); set => _sound = value; }
     private CombatAudio _audio = null!;
+    internal CombatAudio Audio => _audio;
     private static long SoundKey(ShotEffect effect, int part) => effect.Shot.Sequence * 128 + part;
     private SubViewport _viewport = null!;
     private NativeViewportContainer _surface = null!;
@@ -1135,6 +1136,9 @@ public partial class CombatViewport : Control
             if (unit.Surrendered && _surrendered.Add(unit.Id) && model.Visible) _audio.Play(Cue.Surrender, model.GlobalPosition);
             model.SetJetting(unit.JumpPhase is { } flight ? MechModel.JetStrength(flight) : 0, Simulation.Clock, unit.WorkingJumpJets);
             _audio.Jets(unit.Id, model, unit.JumpPhase is not null);
+            if (unit.Spec.Vehicle is { } vehicle)
+                _audio.Engine(unit.Id, model, vehicle.Motive, unit.Spec.Tonnage, unit.Active,
+                    unit.CurrentSpeed / Math.Max(1, CombatRules.MovementSpeed(unit.Spec, MovementMode.Run)), animationDelta);
             // Dust kicks up where a jump leaves the ground and where it lands.
             if (unit.Airborne != _airborne.Contains(unit.Id))
             {

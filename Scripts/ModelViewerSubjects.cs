@@ -21,6 +21,8 @@ public abstract class ModelViewerSubject
     public virtual void Begin(int animation) { }
     /// <summary>Advances the current animation; <paramref name="time"/> is the seconds since it began.</summary>
     public virtual void Animate(int animation, float time, float delta) { }
+    /// <summary>The loops the model sounds at this moment of an animation, each with its pitch and its level in dB from the cue's own.</summary>
+    public virtual IEnumerable<(Cue Cue, float Pitch, float VolumeDb)> Sounds(int animation, float time) => [];
 
     /// <summary>The bounds of every mesh under <paramref name="root"/>, in its parent's space.</summary>
     public static Aabb Measure(Node3D root)
@@ -160,6 +162,8 @@ internal sealed class VehicleSubject : ModelViewerSubject
     internal sealed record Listing(string Id, string Name, string Kind, string Detail);
     private sealed record Pivot(Node3D Node, Transform3D Rest, float? MinYaw, float? MaxYaw, float MinPitch, float MaxPitch, bool FullTurret);
     private const float FlightHeight = 4, HoverLift = .25f;
+    /// <summary>A flight spins up, lifts off, hovers and sets down again over this many seconds.</summary>
+    private const float FlightCycle = 9;
     private readonly Node3D _root;
     private readonly string _kind;
     private readonly string[] _animations;
@@ -265,12 +269,11 @@ internal sealed class VehicleSubject : ModelViewerSubject
                 break;
             case "Flying":
                 // Spin up on the ground, lift off, hold a hover and set down again.
-                const float Cycle = 9;
-                var t = time % Cycle;
+                var t = time % FlightCycle;
                 var lift = Mathf.SmoothStep(1.5f, 3.5f, t) * (1 - Mathf.SmoothStep(6.5f, 8.5f, t));
                 _root.Position = Vector3.Up * (FlightHeight * lift + .12f * lift * Mathf.Sin(time * 1.9f));
                 _root.Rotation = new(.03f * lift * Mathf.Sin(time * 1.1f), 0, .025f * lift * Mathf.Sin(time * .8f));
-                var speed = 30 * Math.Clamp(Math.Min(t, Cycle - t) / 1.5f, 0, 1);
+                var speed = 30 * RotorSpeed(time);
                 foreach (var (node, rest) in _rotors)
                 {
                     var spin = node.GetMeta("spin", 0f).AsSingle() + speed * delta;
@@ -279,6 +282,37 @@ internal sealed class VehicleSubject : ModelViewerSubject
                     node.Transform = new Transform3D(new Basis(node.Name == "Hull_Propeller" ? Vector3.Back : Vector3.Up, spin) * rest.Basis, rest.Origin);
                 }
                 break;
+        }
+    }
+
+    /// <summary>The rotors' share of full speed through a flight: spinning up over its first 1.5 s and down over its last.</summary>
+    private static float RotorSpeed(float time)
+    {
+        var t = time % FlightCycle;
+        return Math.Clamp(Math.Min(t, FlightCycle - t) / 1.5f, 0, 1);
+    }
+
+    /// <summary>Engines idle at rest and while turrets traverse, and work harder driving or hovering; a VTOL is silent on the ground and its
+    /// rotors beat faster and louder as they spin up.</summary>
+    public override IEnumerable<(Cue Cue, float Pitch, float VolumeDb)> Sounds(int animation, float time)
+    {
+        var name = _animations[animation];
+        switch (_kind)
+        {
+            case "vtol":
+                var spin = name == "Flying" ? RotorSpeed(time) : 0;
+                if (spin > 0) yield return (Cue.Rotor, .45f + .55f * spin, Mathf.LinearToDb(spin));
+                break;
+            case "wheeled":
+                var driving = name == "Driving";
+                yield return (Cue.EngineWheeled, driving ? 1.15f : .85f, driving ? 0 : -3);
+                if (driving) yield return (Cue.Wheels, 1, 0);
+                break;
+            case "hover":
+                var hovering = name == "Hovering";
+                yield return (Cue.EngineHover, hovering ? 1.05f : .75f, hovering ? 0 : -5);
+                break;
+            default: yield return (Cue.EngineTracked, .85f, -2); break;
         }
     }
 
