@@ -25,10 +25,10 @@ public static partial class CombatRules
     public const float DropshipBrakingDistance = 600;
     /// <summary>Its whole approach: the run at full speed, then braking over twice the time full speed would take: 4 s.</summary>
     public const double DropshipApproachSeconds = (DropshipApproachDistance + DropshipBrakingDistance) / (double)DropshipApproachSpeed;
-    /// <summary>Its bomb bay doors open, and later close, over this long.</summary>
+    /// <summary>Its bomb bay doors open over this long as it brakes, so they are open as it comes to a hover, and close as it turns to leave.</summary>
     public const double DropshipDoorSeconds = 2.5;
-    /// <summary>It releases one mech this often, the first as soon as the doors are open.</summary>
-    public const double DropshipReleaseInterval = 1;
+    /// <summary>It hovers this long, releasing its mechs evenly over it, the first as it comes to a stop.</summary>
+    public const double DropshipHoverSeconds = 1;
     /// <summary>A released mech comes down on its jets to its landing point over this long.</summary>
     public const double DropshipFallSeconds = 4;
     /// <summary>With its doors shut it turns about and climbs, then flies back out the way it came.</summary>
@@ -39,13 +39,12 @@ public static partial class CombatRules
 /// where the lance lands, and releases Units[i] in order; each comes down to its landing point and joins the battle as it touches down.</summary>
 public sealed record DropshipRun(int Slot, Vector2 Hover, Vector2 Heading, double Start, string[] Units)
 {
-    /// <summary>When it comes to a hover and opens its bomb bays.</summary>
+    /// <summary>When it comes to a hover, its bomb bays open.</summary>
     public double Arrives => Start + CombatRules.DropshipApproachSeconds;
-    public double ReleaseAt(int index) => Arrives + CombatRules.DropshipDoorSeconds + index * CombatRules.DropshipReleaseInterval;
+    public double ReleaseAt(int index) => Arrives + index * CombatRules.DropshipHoverSeconds / Units.Length;
     public double LandsAt(int index) => ReleaseAt(index) + CombatRules.DropshipFallSeconds;
-    /// <summary>The bay doors start closing a release interval after the last mech leaves.</summary>
-    public double DoorsClose => ReleaseAt(Units.Length - 1) + CombatRules.DropshipReleaseInterval;
-    public double Departs => DoorsClose + CombatRules.DropshipDoorSeconds;
+    /// <summary>When it starts turning about to leave, closing its bays.</summary>
+    public double Departs => Arrives + CombatRules.DropshipHoverSeconds;
     /// <summary>When it has flown out of the arena.</summary>
     public double Gone => Departs + CombatRules.DropshipTurnSeconds + CombatRules.DropshipLeaveSeconds;
 }

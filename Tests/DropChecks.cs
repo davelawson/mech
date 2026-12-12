@@ -134,10 +134,11 @@ internal static partial class CombatChecks
                 && LandedOn(sim, 0, sites[0], zone.Inward) && LandedOn(sim, 1, sites[1], zone.Inward),
             "every company mech stays inbound aboard its DropShip, its landing point already drawn inside its site");
         var run = runs[0];
-        check(Math.Abs(run.ReleaseAt(0) - CombatRules.DropshipApproachSeconds - CombatRules.DropshipDoorSeconds) < 1e-9
-                && Math.Abs(run.LandsAt(1) - run.ReleaseAt(0) - CombatRules.DropshipReleaseInterval - CombatRules.DropshipFallSeconds) < 1e-9
-                && run.Departs > run.LandsAt(run.Units.Length - 1) - CombatRules.DropshipFallSeconds && run.Gone > run.Departs,
-            "a DropShip opens its bomb bays as it comes to a hover, releases its mechs one after another, then closes them and leaves");
+        check(Math.Abs(run.ReleaseAt(0) - CombatRules.DropshipApproachSeconds) < 1e-9
+                && Math.Abs(run.LandsAt(0) - run.ReleaseAt(0) - CombatRules.DropshipFallSeconds) < 1e-9 && run.ReleaseAt(1) > run.ReleaseAt(0)
+                && run.ReleaseAt(run.Units.Length - 1) < run.Departs && Math.Abs(run.Departs - run.Arrives - CombatRules.DropshipHoverSeconds) < 1e-9
+                && run.Gone > run.Departs,
+            "a DropShip releases its mechs one after another over a hover of a second, then leaves");
         var first = sim.Unit(run.Units[0]); var second = sim.Unit(run.Units[1]);
         check(sim.OrderText(first) == $"Drops in {Math.Ceiling(run.ReleaseAt(0)):0} s", "a mech aboard its DropShip counts down to its drop");
         sim.Paused = false;
@@ -169,6 +170,10 @@ internal static partial class CombatChecks
                 && hover.Visible && hover.Position == run.Hover && Math.Abs(hover.Height - DropshipFlight.Clearance) < 1e-3f && start.Height > hover.Height + 300
                 && level.At(run.Departs + CombatRules.DropshipTurnSeconds).Facing.IsEqualApprox(-run.Heading),
             "a DropShip glides in fast from high beyond the edge to hover its clearance above the ground, then turns about and leaves");
+        var cruising = level.At(run.Start + .5); var braked = level.At(run.Arrives - .3); var leaving = level.At(run.Gone - 1);
+        check(cruising is { Drive: 1, Lift: 0 } && braked.Drive == 0 && braked.Lift == 1 && hover is { Drive: 0, Lift: 1 }
+                && level.At(run.Departs + 1) is { Drive: 0, Lift: 1 } && leaving is { Drive: 1, Lift: 0 },
+            "it flies in and out on its drive thrusters, and slows and hovers on its lift thrusters");
         var poses = Enumerable.Range(0, 600).Select(i => level.At(run.Start + (run.Gone - run.Start) * i / 600)).ToArray();
         check(!start.Visible && poses.All(pose => pose.Visible == Math.Max(Math.Abs(pose.Position.X), Math.Abs(pose.Position.Y))
                 <= CombatRules.ArenaHalfSize - DropshipFlight.HullReach) && poses.Any(pose => pose.Visible) && !poses[^1].Visible,
@@ -183,8 +188,10 @@ internal static partial class CombatChecks
         var heights = Enumerable.Range(0, 61).Select(i => flight.Height(i * 30)).ToArray();
         check(clear && heights.Zip(heights.Skip(1)).All(pair => Math.Abs(pair.Second - pair.First) <= DropshipFlight.GlideSlope * 30 + 1e-3f),
             "its flight clears a hill on the way in by its clearance, climbing and descending no steeper than its glide path");
-        check(flight.At(run.Start).Doors == 0 && flight.At(run.ReleaseAt(0)).Doors == 1 && flight.At(run.DoorsClose).Doors == 1 && flight.At(run.Departs).Doors == 0,
-            "its bomb bay doors are open from its hover until its last mech has dropped");
+        check(flight.At(run.Start).Doors == 0 && flight.At(run.Arrives - CombatRules.DropshipDoorSeconds / 2).Doors is > 0 and < 1
+                && flight.At(run.ReleaseAt(0)).Doors == 1 && flight.At(run.Departs).Doors == 1
+                && flight.At(run.Departs + CombatRules.DropshipDoorSeconds / 2).Doors is > 0 and < 1 && flight.At(run.Departs + CombatRules.DropshipDoorSeconds).Doors == 0,
+            "its bomb bay doors open as it brakes, stay open while it hovers and close as it turns away");
         var right = new Vector2(-run.Heading.Y, run.Heading.X);
         var bays = flight.Bays([run.Hover - right * 50 + run.Heading * 20, run.Hover + right * 60, run.Hover - right * 40 - run.Heading * 30, run.Hover + right * 10 + run.Heading * 70]);
         check(bays.SequenceEqual([3, 2, 4, 1]), "mechs landing to the left drop from the left bays, those landing further ahead from the front ones");

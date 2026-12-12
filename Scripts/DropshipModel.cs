@@ -3,10 +3,16 @@ using Godot;
 
 namespace Mech;
 
-/// <summary>A prepared DropShip (see docs/assets/dropship-preparation.md) in metres, its bay doors posed by how far open they are. The
-/// battlefield flies it in at the start of a battle; the Model Viewer shows it standing.</summary>
+/// <summary>A prepared DropShip (see docs/assets/dropship-preparation.md) in metres, its bay doors posed by how far open they are and its
+/// thrusters firing as hard as it flies. The battlefield flies it in at the start of a battle; the Model Viewer shows it standing.</summary>
 public sealed partial class DropshipModel : Node3D
 {
+    /// <summary>Lift thrusters fire down to hold it up as it slows and hovers; drive thrusters fire back to fly it along.</summary>
+    public enum ThrusterRole { Lift, Drive }
+    private sealed record Thruster(ThrusterRole Role, float Radius, RocketExhaust Exhaust);
+    /// <summary>A thruster's plume at full thrust is this many nozzle radii long.</summary>
+    private const float LiftPlumeRadii = 12, DrivePlumeRadii = 14;
+    private readonly List<Thruster> _thrusters = [];
     /// <summary>The DropShip every lance drops from.</summary>
     public const string Leopard = "Leopard";
     private sealed record Track(Node3D Node, Transform3D Rest, Vector3[] Positions, Quaternion[] Rotations);
@@ -49,7 +55,51 @@ public sealed partial class DropshipModel : Node3D
                         tracks.Add(new(node, node.Transform, [.. keys.Select(k => new Vector3(k[0], k[1], k[2]))],
                             [.. keys.Select(k => new Quaternion(k[3], k[4], k[5], k[6]).Normalized())]));
                     }
+        model.PlaceThrusters(id);
         return model;
+    }
+
+    /// <summary>Mounts an exhaust on each thruster Data/dropship-models.json lists for the DropShip, at its nozzle in metres in the
+    /// model's space: lift thrusters fire down, drive thrusters back (+Z, as the model faces -Z).</summary>
+    private void PlaceThrusters(string id)
+    {
+        using var data = Read("res://Data/dropship-models.json");
+        if (data is null) return;
+        var entry = data.RootElement.GetProperty("dropships").EnumerateArray().FirstOrDefault(item => item.GetProperty("id").GetString() == id);
+        if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty("thrusters", out var groups)) return;
+        foreach (var group in groups.EnumerateArray())
+        {
+            var role = group.GetProperty("role").GetString() == "drive" ? ThrusterRole.Drive : ThrusterRole.Lift;
+            var radius = group.GetProperty("radius").GetSingle();
+            foreach (var at in group.GetProperty("at").EnumerateArray())
+            {
+                var exhaust = new RocketExhaust
+                {
+                    Name = $"{role}Thruster{_thrusters.Count + 1}", Position = new(at[0].GetSingle(), at[1].GetSingle(), at[2].GetSingle()),
+                    Rotation = role == ThrusterRole.Drive ? new(-Mathf.Pi / 2, 0, 0) : Vector3.Zero
+                };
+                AddChild(exhaust); _thrusters.Add(new(role, radius, exhaust));
+            }
+        }
+    }
+
+    /// <summary>The exhausts of every thruster in <paramref name="role"/>.</summary>
+    public IEnumerable<RocketExhaust> Thrusters(ThrusterRole role) => _thrusters.Where(item => item.Role == role).Select(item => item.Exhaust);
+
+    /// <summary>Fires the drive and lift thrusters at 0 (out) to 1 (full). The clock drives the flicker, so it freezes on pause.</summary>
+    public void SetThrust(float drive, float lift, double clock)
+    {
+        var time = (float)clock;
+        for (var i = 0; i < _thrusters.Count; i++)
+        {
+            var (role, radius, exhaust) = _thrusters[i];
+            var strength = Math.Clamp(role == ThrusterRole.Drive ? drive : lift, 0, 1);
+            exhaust.Visible = strength > 0;
+            if (strength <= 0) continue;
+            var flicker = RocketExhaust.Flicker(time, i);
+            exhaust.Pose(radius * (.85f + .15f * strength) * (1 + .4f * (flicker - 1)),
+                radius * (role == ThrusterRole.Drive ? DrivePlumeRadii : LiftPlumeRadii) * strength * flicker, strength, time, i);
+        }
     }
 
     /// <summary>Poses the doors whose pivot names start with <paramref name="prefix"/> (every door for an empty prefix), 0 shut to 1 open.</summary>

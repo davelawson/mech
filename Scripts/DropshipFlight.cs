@@ -21,9 +21,9 @@ public sealed class DropshipFlight
     private readonly float[] _floors;
     public DropshipRun Run { get; }
 
-    /// <summary>Where it is, how high its base flies, which way its nose points, how far its bomb bay doors are open, and whether it is
-    /// drawn: only while its run lasts and its whole hull is inside the arena.</summary>
-    public readonly record struct Pose(Vector2 Position, float Height, Vector2 Facing, float Doors, bool Visible);
+    /// <summary>Where it is, how high its base flies, which way its nose points, how far its bomb bay doors are open, whether it is
+    /// drawn (only while its run lasts and its whole hull is inside the arena), and how hard its drive and lift thrusters fire, 0 to 1.</summary>
+    public readonly record struct Pose(Vector2 Position, float Height, Vector2 Facing, float Doors, bool Visible, float Drive = 0, float Lift = 0);
 
     public DropshipFlight(DropshipRun run, BattlefieldTerrain terrain)
     {
@@ -64,29 +64,37 @@ public sealed class DropshipFlight
     private Pose Flying(double clock)
     {
         var run = Run; var heading = run.Heading;
-        var doors = (float)(Math.Clamp((clock - run.Arrives) / CombatRules.DropshipDoorSeconds, 0, 1)
-            - Math.Clamp((clock - run.DoorsClose) / CombatRules.DropshipDoorSeconds, 0, 1));
+        // Opening as it brakes, open over the hover, closing as it turns.
+        var doors = (float)(Math.Clamp((clock - run.Arrives) / CombatRules.DropshipDoorSeconds + 1, 0, 1)
+            - Math.Clamp((clock - run.Departs) / CombatRules.DropshipDoorSeconds, 0, 1));
         if (clock < run.Arrives)
         {
             // Full speed, then braking evenly to a stop over the hover point.
             var flown = (float)(clock - run.Start) * CombatRules.DropshipApproachSpeed;
             // Braking takes twice as long as the braking distance at full speed would.
             var braking = (float)(run.Arrives - clock) * CombatRules.DropshipApproachSpeed / (2 * CombatRules.DropshipBrakingDistance);
-            var back = flown < CombatRules.DropshipApproachDistance - CombatRules.DropshipBrakingDistance ? CombatRules.DropshipApproachDistance - flown
-                : CombatRules.DropshipBrakingDistance * braking * braking;
-            return new(run.Hover - heading * back, Height(back), heading, doors, true);
+            if (flown < CombatRules.DropshipApproachDistance - CombatRules.DropshipBrakingDistance)
+            {
+                var cruising = CombatRules.DropshipApproachDistance - flown;
+                return new(run.Hover - heading * cruising, Height(cruising), heading, doors, true, 1, 0);
+            }
+            // The drive cuts as it starts braking and the lift builds until it holds it up at the hover.
+            var slowed = 1 - braking;
+            var back = CombatRules.DropshipBrakingDistance * braking * braking;
+            return new(run.Hover - heading * back, Height(back), heading, doors, true, 1 - Mathf.SmoothStep(0, .2f, slowed), Mathf.SmoothStep(0, .7f, slowed));
         }
-        if (clock < run.Departs) return new(run.Hover, Height(0), heading, doors, true);
+        if (clock < run.Departs) return new(run.Hover, Height(0), heading, doors, true, 0, 1);
         var turned = (float)((clock - run.Departs) / CombatRules.DropshipTurnSeconds);
         if (turned < 1)
         {
             var eased = Mathf.SmoothStep(0, 1, turned);
-            return new(run.Hover, Height(0) + DepartureClimb * eased, heading.Rotated(Mathf.Pi * eased), 0, true);
+            return new(run.Hover, Height(0) + DepartureClimb * eased, heading.Rotated(Mathf.Pi * eased), doors, true, 0, 1);
         }
         // Speeding up evenly back along the way it came, until it is well beyond the start of its run.
         var leaving = (float)((clock - run.Departs - CombatRules.DropshipTurnSeconds) / CombatRules.DropshipLeaveSeconds);
         var away = (CombatRules.DropshipApproachDistance + 600) * leaving * leaving;
-        return new(run.Hover - heading * away, Height(away) + DepartureClimb, -heading, 0, true);
+        // The drive lights to fly it out and the lift dies away as it gathers speed.
+        return new(run.Hover - heading * away, Height(away) + DepartureClimb, -heading, 0, true, Mathf.SmoothStep(0, .08f, leaving), 1 - Mathf.SmoothStep(0, .3f, leaving));
     }
 
     /// <summary>The bomb bay each mech drops from, by its place in the release order: those landing to the left of the DropShip's

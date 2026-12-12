@@ -2,8 +2,9 @@ using Godot;
 
 namespace Mech;
 
-/// <summary>Each lance's DropShip flying in, hovering with its bomb bays open while its mechs drop, and leaving; and the mechs aboard
-/// it, standing in their bays and coming down on their jets. All of it follows the battle clock, so every co-op replica sees the same.</summary>
+/// <summary>Each lance's DropShip flying in on its drive thrusters, hovering on its lift thrusters with its bomb bays open while its mechs
+/// drop, and leaving; and the mechs aboard it, standing in their bays and coming down on their jets. All of it follows the battle clock, so
+/// every co-op replica sees the same.</summary>
 public partial class CombatViewport
 {
     private sealed record DropshipView(DropshipFlight Flight, DropshipModel Model, int[] Bays);
@@ -44,6 +45,7 @@ public partial class CombatViewport
             if (!pose.Visible) continue;
             view.Model.Transform = ShipTransform(pose);
             view.Model.SetDoors(pose.Doors, "BombBayDoor");
+            view.Model.SetThrust(pose.Drive, pose.Lift, Simulation.Clock);
         }
     }
 

@@ -81,15 +81,31 @@ public partial class SmokeTests
             && sim.OrderText(first).StartsWith("Drops in", StringComparison.Ordinal), "the lance waits aboard its DropShip, unselectable, counting down to its drop");
         await PressKey(Key.Key1);
         Check(tactical.Selected.Count == 0, "a mech aboard its DropShip cannot be selected");
-        // Run on to the drop itself: the DropShip hovers with its bomb bays open and the first mech is on its way down.
+        // Just short of braking it streaks in on its drive thrusters.
         sim.EnemyAiEnabled = false; sim.Paused = false;
+        var braking = run.Arrives - 2 * CombatRules.DropshipBrakingDistance / CombatRules.DropshipApproachSpeed;
+        while (sim.Elapsed + 1e-6 < braking - .2) sim.Advance(CombatRules.StepSeconds);
+        sim.Paused = true; await Frames();
+        var ship = field.DropshipModels.Single();
+        Check(ship.Visible && ship.Thrusters(DropshipModel.ThrusterRole.Drive).All(jet => jet.Visible)
+            && ship.Thrusters(DropshipModel.ThrusterRole.Lift).All(jet => !jet.Visible), "the DropShip streaks in on its drive thrusters");
+        var nose = ship.GlobalPosition;
+        field.Camera.Size = 160; field.Camera.Position = nose + new Vector3(-run.Heading.Y - run.Heading.X, .5f, run.Heading.X - run.Heading.Y) * 600;
+        field.Camera.LookAt(nose);
+        await Frames();
+        await Capture("dropship-approach");
+        // Run on to the drop itself: the first mech is halfway down and its DropShip is turning about above the site.
+        sim.Paused = false;
         while (sim.Elapsed + 1e-6 < run.ReleaseAt(0) + CombatRules.DropshipFallSeconds / 2) sim.Advance(CombatRules.StepSeconds);
         sim.Paused = true; await Frames();
-        var ship = field.DropshipModels.Single(); var model = field.ModelOf(first.Id);
+        var model = field.ModelOf(first.Id);
         var ground = sim.Terrain.HeightAt(first.Position);
         Check(ship.Visible && ship.GlobalPosition.DistanceTo(CombatViewport.World(run.Hover, ship.GlobalPosition.Y)) < 1
             && ship.GlobalPosition.Y > ground + DropshipFlight.Clearance - 10 && ship.LandingGear?.Visible == false,
-            "the DropShip hovers over the lance's site, high above the ground, its gear retracted");
+            "the DropShip stays over the lance's site while it drops its mechs, high above the ground, its gear retracted");
+        Check(ship.Thrusters(DropshipModel.ThrusterRole.Lift).Count() == 20 && ship.Thrusters(DropshipModel.ThrusterRole.Lift).All(jet => jet.Visible)
+            && ship.Thrusters(DropshipModel.ThrusterRole.Drive).Count() == 6 && ship.Thrusters(DropshipModel.ThrusterRole.Drive).All(jet => !jet.Visible),
+            "the hovering DropShip holds itself up on its lift thrusters, its drive thrusters out");
         Check(model.Visible && !field.Shown(first) && model.GlobalPosition.Y > ground + 1 && model.GlobalPosition.Y < ship.GlobalPosition.Y,
             "a released mech is drawn coming down beneath it, still off the field");
         // A close, low view of the drop from the side, then back to the lance.
