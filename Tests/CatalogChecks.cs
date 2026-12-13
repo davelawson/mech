@@ -306,6 +306,7 @@ internal static class CatalogChecks
             foreach (var saved in expected["Roster"]!["Mechs"]!.AsArray()) saved!["Repair"] = null;
             // Saves from before salaries and hiring have none billed and no hiring lists.
             expected["BilledSalaries"] = 0; expected["Recruitment"] = null;
+            expected["Roster"]!["Officers"] = new JsonArray(); expected["BilledStaff"] = null;
             // Saves from before mech sales have no mech markets, and number the next mech after the highest id in use.
             expected["MechMarkets"] = null;
             expected["Roster"]!["NextMech"] = expected["Roster"]!["Mechs"]!.AsArray().Max(mech => int.Parse(mech!["Id"]!.GetValue<string>()["mech-".Length..])) + 1;

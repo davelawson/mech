@@ -310,6 +310,7 @@ public sealed partial class CombatUnit
     public int Kills { get; internal set; }
     /// <summary>The pilot's banked skill gain checks as the battle began; none outside missions.</summary>
     public SkillProgress Progress { get; init; } = SkillProgress.None;
+    internal SystemsSkills Systems { get; init; }
     /// <summary>How the pilot used their skills this battle, for the skill gain checks after it.</summary>
     public SkillUse Use { get; internal set; } = SkillUse.None;
     /// <summary>Where the unit stood when movement was last counted toward Piloting use.</summary>
@@ -412,7 +413,13 @@ public sealed partial class CombatUnit
     internal int AbsorbedArmor { get; set; }
     internal int AbsorbedStructure { get; set; }
 
-    public void ApplyDamage(MechLocation location, int damage, Vector2? attackFrom = null)
+    public void ApplyDamage(MechLocation location, int damage, Vector2? attackFrom = null) =>
+        ResolveDamage(location, damage, attackFrom, internalHit: false);
+
+    /// <summary>An explosion bypasses armour only in its original location. Excess damage follows the same rules as any other hit.</summary>
+    internal void ApplyInternalDamage(MechLocation location, int damage) => ResolveDamage(location, damage, null, internalHit: true);
+
+    private void ResolveDamage(MechLocation location, int damage, Vector2? attackFrom, bool internalHit)
     {
         if (damage < 0) throw new ArgumentOutOfRangeException(nameof(damage));
         if (Spec.IsVehicle) { ApplyVehicleDamage(location, damage); return; }
@@ -422,13 +429,15 @@ public sealed partial class CombatUnit
             if (part.Structure > 0)
             {
                 var rear = attackFrom is { } from && CombatRules.IsTorso(location) && RearHitFrom(from);
-                var armor = Math.Min(damage, rear ? part.RearArmor : part.Armor);
+                var armor = internalHit ? 0 : Math.Min(damage, rear ? part.RearArmor : part.Armor);
                 if (rear) part.RearArmor -= armor; else part.Armor -= armor;
                 damage -= armor;
                 var structure = Math.Min(damage, part.Structure); part.Structure -= structure; damage -= structure;
                 AbsorbedArmor += armor; AbsorbedStructure += structure;
                 if (part.Structure == 0)
                 {
+                    // Isolate only the hit that broke the limb. Later hits on the missing limb still transfer.
+                    if (Systems.DamageIsolation && location is MechLocation.LeftArm or MechLocation.RightArm or MechLocation.LeftLeg or MechLocation.RightLeg) return;
                     if (location == MechLocation.CenterTorso) AutoEject();
                     if (location == MechLocation.LeftTorso) DestroyAttachedArm(MechLocation.LeftArm);
                     if (location == MechLocation.RightTorso) DestroyAttachedArm(MechLocation.RightArm);
@@ -445,6 +454,7 @@ public sealed partial class CombatUnit
             };
             if (next is null) break;
             location = next.Value;
+            internalHit = false;
         }
     }
     /// <summary>A destroyed center torso throws the pilot clear before any overkill reaches the head.</summary>
@@ -603,7 +613,9 @@ public sealed partial class CombatSimulation
         var force = DeployedForce(roster, selected);
         var combatSeed = seed ?? Random.Shared.Next();
         var enemies = opponent == SimulationOpponent.Randomized ? DraftOpposition(force, new Random(combatSeed)) : null;
-        var friendly = force.Select(source => Deployed(source, roster.Pilot(source)!.Spec, pristine: opponent == SimulationOpponent.Mirror)).ToArray();
+        var systems = SystemsSkills.From(roster);
+        var friendly = force.Select(source => Deployed(source, roster.Pilot(source)!.Spec, pristine: opponent == SimulationOpponent.Mirror)
+            with { Systems = systems }).ToArray();
         var enemy = force.Select((source, i) => enemies is null ? Deployed(source, roster.Pilot(source)!.Spec, pristine: true)
             : Deployed(enemies[i].Mech, enemies[i].Pilot, pristine: true)).ToArray();
         if (terrain is not null) return Deploy(friendly, enemy, combatSeed, terrain, terrainEdge, dropPhase);
@@ -622,7 +634,9 @@ public sealed partial class CombatSimulation
         int? seed = null, int? terrainSeed = null, Biome? biome = null, bool dropPhase = false, BattlefieldTerrain? terrain = null)
     {
         var force = DeployedForce(roster, selected);
-        var friendly = force.Select(source => Deployed(source, roster.Pilot(source)!.Spec, pristine: false) with { Progress = roster.Pilot(source)!.Progress }).ToArray();
+        var systems = SystemsSkills.From(roster);
+        var friendly = force.Select(source => Deployed(source, roster.Pilot(source)!.Spec, pristine: false)
+            with { Progress = roster.Pilot(source)!.Progress, Systems = systems }).ToArray();
         var enemy = offer.Opposition.Select((item, i) => Stock(UnitCatalog.Spec(item.MechId), MissionTuning.EnemyPilot(item, i + 1))
             with { Group = item.Group, Wave = item.Wave }).ToArray();
         var world = biome ?? StarChart.Instance[offer.SystemId].Biome ?? Biome.Valley;
@@ -655,7 +669,7 @@ public sealed partial class CombatSimulation
     /// <summary>Progress is the pilot's banked skill gain checks, carried only into missions, where skills can grow.</summary>
     private sealed record DeployedMech(string Id, MechSpec Spec, WarriorSpec Pilot, IEnumerable<LocationCondition> Locations,
         IEnumerable<EquipmentCondition> Equipment, IEnumerable<AmmoCondition> Ammo, int? Lance = null, int? Group = null, SkillProgress? Progress = null,
-        int? Wave = null);
+        int? Wave = null, SystemsSkills Systems = default);
 
     private static DeployedMech Deployed(OwnedMech source, WarriorSpec pilot, bool pristine) => pristine
         ? Stock(source.Spec, pilot) with { Id = source.Id, Lance = source.Lance }
@@ -682,7 +696,7 @@ public sealed partial class CombatSimulation
         simulation.SettleVehicles(simulation.Units);
         return simulation;
         static CombatUnit Unit(DeployedMech mech, string id, CombatSide side) =>
-            new(id, mech.Spec, mech.Pilot, side, mech.Locations, mech.Equipment, mech.Ammo, Vector2.Zero, mech.Lance) { Progress = mech.Progress ?? SkillProgress.None };
+            new(id, mech.Spec, mech.Pilot, side, mech.Locations, mech.Equipment, mech.Ammo, Vector2.Zero, mech.Lance) { Progress = mech.Progress ?? SkillProgress.None, Systems = mech.Systems };
     }
 
     /// <summary>The battlefield facts of a fought mission. Only victory succeeds; defeat, a draw or withdrawing fails.</summary>

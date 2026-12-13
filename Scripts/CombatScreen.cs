@@ -1786,8 +1786,9 @@ public partial class CombatScreen : Control
         $"Heat {unit.Heat:0.0} · {unit.HeatBand}{(unit.Side == CombatSide.Friendly ? $" · Heat limit {unit.HeatLimit}" : "")}\n"
         + (unit.HeatSpeedMultiplier < .995f ? $"Speed −{(1 - unit.HeatSpeedMultiplier) * 100:0}% · To hit {CombatRules.ModifierText(unit.HeatAimModifier)}\n" : "")
         + $"Cooling {unit.CoolingRate:0.00} heat/s · {unit.EffectiveHeatSinks}/{unit.Spec.HeatSinks} {DefinitionText.HeatSinks(unit.Spec.HeatSinkType)} sinks"
+        + (unit.Systems.Thermodynamics ? $" · Thermodynamics +{(unit.SinkMultiplier - 1) * 100:0}%" : "")
         + (unit.Climate is { } climate ? $" × {climate.EfficiencyText}"
             + $"\nAmbient {climate.Ambient:0} · {(unit.AmbientHeatRate >= 0 ? "+" : "−")}{Math.Abs(unit.AmbientHeatRate):0.00} heat/s" : "")
-        + (unit.Shutdown && !unit.Defeated ? $"\nAutomatic restart below {CombatRules.WarmHeat:0} heat" : "");
+        + (unit.Shutdown && !unit.Defeated ? $"\nAutomatic restart below {unit.RestartHeat:0} heat" : "");
 
 }

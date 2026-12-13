@@ -104,11 +104,93 @@ internal static class CampaignChecks
         TestMechMarkets(check);
         TestMechSales(check);
         TestRecruitment(check);
+        TestOfficers(check);
     }
 
     /// <summary>A populous system where the DropShip orbits, so its hiring list has three slots.</summary>
     private static Campaign InOrbitAt(Campaign campaign, string systemId) => Campaign.Restore(campaign.Snapshot() with
         { Travel = new(systemId, null, null, 0, 0) });
+
+    private static void TestOfficers(Action<bool, string> check)
+    {
+        var system = StarChart.Instance.Systems.First(item => PilotTuning.Slots(item) == 3);
+        var campaign = InOrbitAt(NewCompany(82), system.Id);
+        campaign.ViewRecruits();
+        var candidates = campaign.OrbitOfficers.ToArray();
+        var roster = campaign.Roster!;
+        check(candidates.Length == 3 && candidates.Select(item => item.Post).Distinct().Count() == 3 && candidates.All(Officer.Valid)
+            && candidates.All(item => roster.Warriors.All(pilot => pilot.Spec.Portrait != item.Portrait)), "officer listings have distinct posts and use available portraits");
+        var officer = candidates[0];
+        var pool = Officer.Pool(officer.Post);
+        var random = new Random(3025);
+        foreach (var post in Enum.GetValues<OfficerPost>())
+        {
+            var specialty = post switch { OfficerPost.Negotiator => "Contract", OfficerPost.Quartermaster => "Logistics", _ => post.ToString() };
+            var ranks = new[] { $"{specialty} Specialist 3rd Class", $"{specialty} Specialist 2nd Class", $"{specialty} Specialist 1st Class",
+                $"Senior {specialty} Specialist", $"Master {specialty} Specialist" };
+            long[] salaries = [12_000, 46_000, 84_000, 126_000, 172_000];
+            var generated = Enumerable.Range(0, 100).Select(_ => Officer.Generate(random, new PilotsInUse(), post)).ToArray();
+            check(generated.All(Officer.Valid) && generated.Select(item => item.Expertise.Length).Distinct().Order().SequenceEqual([1, 2, 3, 4, 5]),
+                $"{post} candidates span all five grades with distinct skills from their own pool");
+            check(generated.All(item => item.Rank == ranks[item.Expertise.Length - 1] && item.Salary == salaries[item.Expertise.Length - 1]),
+                $"{post} specialist titles and salaries follow skill count");
+        }
+        var cost = campaign.HireCost(officer);
+        var cash = campaign.Cash; var payroll = roster.Salaries; var pilots = roster.ReadyWarriors;
+        var poor = Campaign.Restore(campaign.Snapshot() with { Cash = cost.Total - 1 });
+        Throws(() => poor.RecruitOfficer(officer.Id), check, "cannot hire an unaffordable officer");
+        check(poor.Cash == cost.Total - 1 && poor.OrbitOfficers.Count == 3, "failed officer hire changes nothing");
+        campaign.Execute(new RecruitOfficerCommand(officer.Id));
+        campaign.ViewRecruits();
+        check(campaign.Cash == cash - 2 * officer.Salary && roster.Officers.Single().Id == officer.Id
+            && roster.ReadyWarriors == pilots && campaign.OrbitOfficers.SequenceEqual(candidates.Skip(1))
+            && campaign.ProjectedBill == Campaign.QuarterlyCharge + payroll + officer.Salary, "officers have separate posts, listings and quarterly pay");
+        Throws(() => campaign.RecruitOfficer(officer.Id), check, "a stale hire cannot charge the company twice");
+        Throws(() => roster.Assign(roster.Mechs[0].Id, officer.Id), check, "officers cannot pilot mechs");
+        var save = campaign.Snapshot();
+        var replacement = officer with { Id = "another-officer", Name = "Another Officer" };
+        Campaign WithListing(Officer candidate) => Campaign.Restore(save with
+            { Recruitment = new([new(system.Id, save.Date, save.Date, [], [candidate])]) });
+        Throws(() => WithListing(officer), check, "an incumbent cannot also be for hire");
+        Throws(() => WithListing(replacement with { Expertise = [] }), check, "a specialist needs at least one skill");
+        Throws(() => WithListing(replacement with { Post = OfficerPost.Quartermaster, Expertise = Officer.Pool(OfficerPost.Quartermaster) }),
+            check, "a specialist cannot have six skills");
+        Throws(() => WithListing(replacement with { Expertise = [pool[0], pool[0]] }), check, "duplicate expertise rejected");
+        Throws(() => WithListing(replacement with { Expertise = [pool[0], "Unknown"] }), check, "unknown expertise rejected");
+        Throws(() => Campaign.Restore(save with { Roster = save.Roster! with { Officers = [officer, replacement] } }), check, "duplicate posts rejected");
+        var systems = Officer.Pool(OfficerPost.Systems);
+        check(systems.Length == 5 && systems.ToHashSet().SetEquals(["Thermodynamics", "Cold Start", "Sensor Fusion", "Jump Braking", "Damage Isolation"]),
+            "only the five implemented skills are in the Systems hiring pool");
+        var oldSystems = replacement with { Post = OfficerPost.Systems, Expertise = ["Damage Isolation", "Silent Running", "Thermodynamics", "Reactive Armour"] };
+        var migrated = WithListing(oldSystems).OrbitOfficers.Single();
+        var incumbent = Campaign.Restore(save with { Roster = save.Roster! with { Officers = [oldSystems] } }).Roster!.Officers.Single();
+        check(Officer.Valid(migrated) && migrated.Salary == oldSystems.Salary && migrated.Expertise[0] == "Damage Isolation"
+            && migrated.Expertise[2] == "Thermodynamics" && migrated.Expertise.SequenceEqual(incumbent.Expertise),
+            "retired Systems skills are replaced consistently for candidates and employees, preserving active skills and pay");
+        Throws(() => WithListing(oldSystems with { Expertise = ["Silent Running", "Unknown"] }), check, "migration rejects unknown skills");
+        Throws(() => WithListing(oldSystems with { Expertise = ["Silent Running", "Silent Running"] }), check, "migration rejects duplicate skills");
+        var other = WithListing(replacement);
+        check(other.HireProblem(replacement)?.Contains(officer.Name) == true, "an occupied post identifies the incumbent");
+        Throws(() => other.RecruitOfficer(replacement.Id), check, "dismissal must precede replacement");
+        other.Execute(new DismissOfficerCommand(officer.Id));
+        check(other.Cash == save.Cash && other.Roster!.Salaries == payroll && other.OrbitOfficers.Single() == replacement, "dismissal vacates the post without refund");
+        other.RecruitOfficer(replacement.Id);
+        Throws(() => other.DismissOfficer(officer.Id), check, "a stale dismissal cannot remove the replacement");
+        check(other.Roster!.Incumbent(officer.Post) == replacement, "the replacement holds the post");
+        var legacy = Campaign.Restore(save with { Roster = save.Roster! with { Officers = null },
+            Recruitment = new([save.Recruitment!.Lists.Single() with { Officers = null }]) });
+        legacy.ViewRecruits();
+        check(legacy.Roster!.Officers.Count == 0 && legacy.OrbitOfficers.Count == 3 && legacy.OrbitRecruits.SequenceEqual(campaign.OrbitRecruits),
+            "an old save gains officer listings without rerolling pilots");
+        AdvanceTo(campaign, campaign.NextQuarter);
+        var due = campaign.PaymentDue;
+        campaign.DismissOfficer(officer.Id);
+        var pending = Campaign.Restore(campaign.Snapshot());
+        check(pending.PaymentDue == due && pending.BilledSalaries == payroll + officer.Salary && pending.BilledStaff?.Officers == 1
+            && pending.Roster!.Officers.Count == 0, "a pending bill retains the officers employed at the quarter boundary");
+        pending.PayNow();
+        check(pending.BilledStaff is null && pending.ProjectedBill == Campaign.QuarterlyCharge + payroll, "dismissal removes pay from the next bill");
+    }
 
     private static void TestRecruitment(Action<bool, string> check)
     {
@@ -182,8 +264,12 @@ internal static class CampaignChecks
         Throws(() => hiring.Recruit(recruit.Id), check, "a MechWarrior cannot be hired twice");
         var moving = NewCompany(); var start = moving.Travel.OrbitSystemId;
         moving.ViewRecruits();
+        var localOfficer = moving.OrbitOfficers.First();
         moving.PlotJourney(StarChart.Instance.Systems.First(item => item.Id != start && StarChart.Instance.Distance(start, item.Id) is > 12 and <= 30).Id); moving.Embark(); moving.AdvanceOneDay();
         check(!moving.Travel.InOrbit && moving.OrbitRecruits.Count == 0 && moving.HireProblem(TestPilots.Warrior("pell-avery")) is not null, "no one can be hired in transit");
+
+        check(moving.OrbitOfficers.Count == 0, "no officer listings in transit");
+        Throws(() => moving.RecruitOfficer(localOfficer.Id), check, "an officer cannot be recruited after departure");
 
         // Dismissal: gone for good, unassigned, no refund.
         var restored = Campaign.Restore(hiring.Snapshot());
@@ -789,12 +875,18 @@ internal static class CampaignChecks
             var campaign = NewCompany();
             campaign.AdvanceOneDay();
             check(!store.Exists, "advancing never autosaves");
+            var officer = campaign.OrbitOfficers.First();
+            campaign.RecruitOfficer(officer.Id);
             campaign.Schedule(new("repair", new DateOnly(3025, 5, 1), CampaignEventKind.RepairCompletion, "Repair complete"));
             campaign = Campaign.Restore(campaign.Snapshot() with { Date = new DateOnly(3025, 3, 31) });
             campaign.AdvanceOneDay();
             store.Save(campaign);
             var loaded = new CampaignStore(path).Load();
             check(loaded.Date == campaign.Date && loaded.Cash == campaign.Cash && loaded.PaymentPending, "disk round trip restores pending payment");
+            var restoredOfficer = loaded.Roster!.Officers.Single();
+            check(restoredOfficer.Id == officer.Id && restoredOfficer.Expertise.SequenceEqual(officer.Expertise)
+                && loaded.OrbitOfficers.Select(item => item.Id).SequenceEqual(campaign.OrbitOfficers.Select(item => item.Id)),
+                "officers and local listings survive a disk round trip");
             loaded.DeferPayment();
             store.Save(loaded);
             var deferred = new CampaignStore(path).Load();

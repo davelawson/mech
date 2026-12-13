@@ -276,7 +276,7 @@ public sealed record WarriorSnapshot(WarriorSpec Spec, WarriorHealth Health, Dat
 /// <summary>Lances is the company's lance count; saves from before lances have none. NextMech numbers the next mech to join, so a
 /// sold mech's id is never reused; saves from before mech sales have none and number on from the highest id in use.</summary>
 public sealed record RosterSnapshot(string ForceName, MechSnapshot[] Mechs, WarriorSnapshot[] Warriors, StorageEntry[]? Storage = null, int? Lances = null,
-    int? NextMech = null);
+    int? NextMech = null, Officer[]? Officers = null);
 
 public sealed class OwnedMech
 {
@@ -490,6 +490,8 @@ public sealed class ForceRoster
     private readonly List<OwnedMech> _mechs;
     public IReadOnlyList<RosterWarrior> Warriors => _warriors.AsReadOnly();
     private readonly List<RosterWarrior> _warriors;
+    private readonly List<Officer> _officers;
+    public IReadOnlyList<Officer> Officers => _officers.AsReadOnly();
     /// <summary>Spare equipment, stocked once when the company forms (or when an older save first loads).</summary>
     public IReadOnlyList<StorageEntry> Storage => _storage.AsReadOnly();
     private readonly List<StorageEntry> _storage;
@@ -498,8 +500,9 @@ public sealed class ForceRoster
     /// <summary>One lance per player slot, fixed when the company forms.</summary>
     public int LanceCount { get; }
     private ForceRoster(string name, IEnumerable<OwnedMech> mechs, IEnumerable<RosterWarrior> warriors, IEnumerable<StorageEntry>? storage = null, int lances = 1,
-        int? nextMech = null)
+        int? nextMech = null, IEnumerable<Officer>? officers = null)
     {
+        _officers = [.. officers ?? []];
         ForceName = name; _mechs = mechs.ToList(); Mechs = _mechs.AsReadOnly(); _warriors = warriors.ToList();
         _storage = (storage ?? StorageCatalog.Stock(Mechs.Select(item => item.Definition))).ToList();
         LanceCount = lances;
@@ -572,8 +575,19 @@ public sealed class ForceRoster
         if (chosen.Gender != warrior.Spec.Gender) throw new ArgumentException("That voice does not suit this MechWarrior.");
         warrior.SetVoice(chosen.Id);
     }
-    /// <summary>The company's quarterly salaries: every living MechWarrior, injured or not.</summary>
-    public long Salaries => Warriors.Where(item => item.Health != WarriorHealth.Dead).Sum(item => item.Spec.Salary);
+    public Officer? Incumbent(OfficerPost post) => _officers.SingleOrDefault(item => item.Post == post);
+    internal void Appoint(Officer officer)
+    {
+        if (Incumbent(officer.Post) is not null) throw new InvalidOperationException("That post is occupied.");
+        _officers.Add(officer);
+    }
+    internal void DismissOfficer(string id)
+    {
+        if (_officers.RemoveAll(item => item.Id == id) == 0) throw new InvalidOperationException("That officer is no longer in the company.");
+    }
+
+    /// <summary>Quarterly pay for living MechWarriors and the officers in post.</summary>
+    public long Salaries => Warriors.Where(item => item.Health != WarriorHealth.Dead).Sum(item => item.Spec.Salary) + _officers.Sum(item => item.Salary);
     public int SalariedWarriors => Warriors.Count(item => item.Health != WarriorHealth.Dead);
     public OwnedMech? Assignment(string warriorId) => Mechs.SingleOrDefault(item => item.WarriorId == warriorId);
     public RosterWarrior? Pilot(OwnedMech mech) => Warriors.SingleOrDefault(item => item.Id == mech.WarriorId);
@@ -592,7 +606,7 @@ public sealed class ForceRoster
     /// <summary>A detached copy with these mechs' loadouts replaced, for a simulated deployment of pending hangar changes.</summary>
     public ForceRoster WithLoadouts(IReadOnlyDictionary<string, LoadoutPlan> plans) =>
         new(ForceName, Mechs.Select(mech => plans.TryGetValue(mech.Id, out var plan) ? mech.WithLoadout(plan) : new OwnedMech(mech.Snapshot(), mech.Definition)),
-            Warriors.Select(warrior => new RosterWarrior(warrior.Snapshot())), _storage, LanceCount, _nextMech);
+            Warriors.Select(warrior => new RosterWarrior(warrior.Snapshot())), _storage, LanceCount, _nextMech, Officers);
     /// <summary>Commits a mech's loadout: items taken out join storage, except destroyed ones, which are scrapped, and newly
     /// installed items leave it. Bought items join storage first, so they install like spares. A loadout more than 20% over tonnage, or one
     /// needing spares storage lacks, is refused.</summary>
@@ -669,7 +683,7 @@ public sealed class ForceRoster
         return healed;
     }
     public RosterSnapshot Snapshot() => new(ForceName, Mechs.Select(item => item.Snapshot()).ToArray(), Warriors.Select(item => item.Snapshot()).ToArray(), Storage.ToArray(), LanceCount,
-        _nextMech);
+        _nextMech, [.. Officers]);
     /// <summary>Multiplies saved armor and structure, leaving malformed entries for Restore to reject.</summary>
     internal static RosterSnapshot Rescale(RosterSnapshot save, int factor)
     {
@@ -704,6 +718,12 @@ public sealed class ForceRoster
                 || warrior.LastLance is < 0 or >= MaxLances)
                 throw new ArgumentException("Invalid MechWarrior state.");
         }
+        var posts = new HashSet<OfficerPost>();
+        var officerIds = new HashSet<string>(StringComparer.Ordinal);
+        var officers = (save.Officers ?? []).Select(Officer.Restore).ToArray();
+        foreach (var officer in officers)
+            if (!posts.Add(officer.Post) || !officerIds.Add(officer.Id) || warriorIds.Contains(officer.Id))
+                throw new ArgumentException("Invalid company officers.");
         var mechIds = new HashSet<string>(StringComparer.Ordinal); var assigned = new HashSet<string>(StringComparer.Ordinal);
         var mechs = new List<MechSnapshot>();
         foreach (var saved in save.Mechs)
@@ -758,7 +778,7 @@ public sealed class ForceRoster
         // MechWarriors from saves made before service histories start theirs on the day the save loads.
         return new(save.ForceName, mechs.Select(item => new OwnedMech(item)),
             save.Warriors.Select(item => new RosterWarrior(item.History is null ? item with { History = [], RecordsSince = date } : item)), save.Storage, lances,
-            save.NextMech);
+            save.NextMech, officers);
     }
     /// <summary>A saved refit's plan must be a loadout the mech can change to.</summary>
     private static bool ValidRefit(MechSnapshot mech, LoadoutPlan plan)

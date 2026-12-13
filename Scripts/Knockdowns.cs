@@ -4,17 +4,18 @@ namespace Mech;
 
 /// <summary>One Piloting check, as a shot's log reports it: the window's counted damage, the target number, the 2d6 roll and
 /// whether the mech fell. <see cref="Modifiers"/> lists the leg and gyro additions to the target number.</summary>
-public sealed record CombatPilotingCheck(int Damage, int Target, int Roll, bool Fell, int DamagePenalty = 0, string Modifiers = "")
+public sealed record CombatPilotingCheck(int Damage, int Target, int Roll, bool Fell, int DamagePenalty = 0, string Modifiers = "", bool JumpBraked = false)
 {
     public string Text => $"Piloting check · {Target}+ ("
         + string.Join(", ", new[] { $"dmg +{DamagePenalty}" }.Concat(Modifiers.Length > 0 ? [Modifiers] : Array.Empty<string>()))
-        + $") · rolled {Roll} · {(Fell ? "KNOCKED DOWN" : "keeps footing")}";
+        + $") · rolled {Roll} · " + (JumpBraked ? $"Jump Braking (+{CombatRules.JumpBrakingHeat} heat)" : Fell ? "KNOCKED DOWN" : "keeps footing");
 }
 
 public static partial class CombatRules
 {
     /// <summary>Damage counted within this many seconds can knock a mech down.</summary>
     public const double KnockdownWindowSeconds = 2;
+    public const int JumpBrakingHeat = 3;
     /// <summary>A check is made once counted damage exceeds 20% of tonnage, in tenths of a stock point.</summary>
     public static int KnockdownThreshold(int tonnage) => 2 * tonnage;
     /// <summary>Each further 10% of tonnage adds 1 to the target number.</summary>
@@ -73,6 +74,15 @@ public sealed partial class CombatUnit
         : Defeated ? " · Prone" : FormattableString.Invariant($" · Prone · stands in {Math.Ceiling(StandUpRemaining):0}s")
             + (Shutdown ? " after restart" : "");
 
+    internal bool TryJumpBraking()
+    {
+        if (!Systems.JumpBraking || JumpUnavailableReason is not null) return false;
+        JumpRecharge = CombatRules.JumpRechargeSeconds;
+        _knockdownDamage.Clear();
+        AddHeat(CombatRules.JumpBrakingHeat);
+        return true;
+    }
+
     internal void FallProne(double now)
     {
         KnockdownPending = false; Prone = true; FellAt = now; StoodAt = null; _knockdownDamage.Clear();
@@ -106,9 +116,11 @@ public sealed partial class CombatSimulation
         var (modifier, text) = target.PilotingModifiers;
         var number = target.Piloting + penalty + modifier;
         var roll = PilotingRollOverride?.Invoke() ?? _pilotingRandom.Next(1, 7) + _pilotingRandom.Next(1, 7);
-        var fell = roll < number;
-        target.Use = target.Use with { PilotingChecks = target.Use.PilotingChecks + 1, FootingKept = target.Use.FootingKept + (fell ? 0 : 1) };
+        var failed = roll < number;
+        var braked = failed && target.TryJumpBraking();
+        var fell = failed && !braked;
+        target.Use = target.Use with { PilotingChecks = target.Use.PilotingChecks + 1, FootingKept = target.Use.FootingKept + (failed ? 0 : 1) };
         if (fell) { if (target.Airborne) target.KnockdownPending = true; else target.FallProne(Elapsed); }
-        return new(total, number, roll, fell, penalty, text);
+        return new(total, number, roll, fell, penalty, text, braked);
     }
 }

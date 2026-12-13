@@ -20,11 +20,13 @@ All units begin at zero heat with a heat limit of 20. Heat is continuous, never 
 | 40 | 56% | +2 |
 | 50 | 38% | +3 |
 
-Clamp heat penalties at their heat-60 values; only airborne mechs operate there. Cool/Warm≥20/Hot≥40 are display bands. Speed limits change without retuning acceleration/braking/turn rates. Shutdown latches until <20 (airborne latches on landing), stops travel/turn/fire/spotting but retains solidity, targetability, survival, orders/Follow/settings and editability. Flamer hits stack and may prolong cooling.
+Clamp heat penalties at their heat-60 values; only airborne mechs operate there. Cool/Warm≥20/Hot≥40 are display bands. Speed limits change without retuning acceleration/braking/turn rates. Shutdown latches until <20, or <30 with Cold Start (airborne latches on landing), stops travel/turn/fire/spotting but retains solidity, targetability, survival, orders/Follow/settings and editability. Flamer hits stack and may prolong cooling.
 
 Heat limit is integer 0–60 (`DefaultHeatLimit` 20, `MaxHeatLimit` 60). `HeatOrderedCandidates` orders valid, ready, enabled, hittable, economy-permitted weapons by expected range-adjusted damage/chance per heat; zero-heat first, ties by expected damage then mount order, rear included. Fire zero-heat weapons regardless of limit unless shut down; others require running heat ≤limit, then add their heat before the next check. A depleted shared bin withholds without adding heat. Held weapons stay ready. Roll in check order, using exchange-start heat for aim, applying heat after all discharges. Friendly held status Too Hot!, enemy Ready. AI adjusts limits under [tactics](tactics.md#enemy-tactics).
 
 Stock totals include internal sinks. Explicit components publish `HeatSinkCount` independent of slots (legacy single groups equal slot count). Lost/destroyed components remove contribution once, including dependent arms; damaged output halves/floors (double→single). Unlisted engine remainder survives with mech; Mauler's 11 doubles shed 2.2 heat/s. Engine damage adds [critical heat](damage.md#critical-hits).
+
+**Thermodynamics.** Multiply sink output by 1.10 at zero heat, rising linearly to 1.20 at 40 heat and staying there above 40.
 
 **Climate.** Every second, heat moves toward the biome's ambient temperature by (ambient − heat) ÷ 10 per 10-second heat clock, that is 0.01 × (ambient − heat) per second. Cooling efficiency multiplies sink output only. Hand-built test terrain has no climate: no exchange and 100% efficiency.
 

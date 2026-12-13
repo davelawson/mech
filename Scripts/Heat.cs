@@ -3,6 +3,8 @@ namespace Mech;
 public static partial class CombatRules
 {
     public const double WarmHeat = 20, HotHeat = 40, ShutdownHeat = 60;
+    public const double ColdStartHeat = 30;
+    public static double ThermodynamicsMultiplier(double heat) => 1.1 + .1 * Math.Clamp(heat / HotHeat, 0, 1);
     /// <summary>Heat spoils aim from <see cref="WarmHeat"/> and slows a mech from this; both worsen evenly up to shutdown heat.</summary>
     public const double SlowingHeat = 16;
     public const double MaxHeatAimModifier = 4, MaxHeatSlowdown = .8;
@@ -55,8 +57,10 @@ public sealed partial class CombatUnit
     /// <summary>The battlefield's climate; tests on hand-built terrain have none and exchange no ambient heat.</summary>
     internal BiomeSpec? Climate { get; set; }
     public double CoolingEfficiency => Climate?.CoolingEfficiency ?? 1;
-    /// <summary>Heat-sink cooling per second, after the climate's cooling efficiency.</summary>
-    public double CoolingRate => EffectiveCooling * CoolingEfficiency / CombatRules.HeatClockSeconds;
+    public double RestartHeat => Systems.ColdStart ? CombatRules.ColdStartHeat : CombatRules.WarmHeat;
+    public double SinkMultiplier => Systems.Thermodynamics ? CombatRules.ThermodynamicsMultiplier(Heat) : 1;
+    /// <summary>Heat-sink cooling per second, after climate and company bonuses.</summary>
+    public double CoolingRate => EffectiveCooling * CoolingEfficiency * SinkMultiplier / CombatRules.HeatClockSeconds;
     /// <summary>Heat per heat clock the working sinks remove before climate: a damaged sink item cools at half its rate, rounded down.</summary>
     public int EffectiveCooling => EffectiveHeatSinks * Spec.CoolingPerSink - Spec.Components
         .Where(component => component.Kind == ComponentKind.HeatSink && Intact(component.Location)
@@ -82,7 +86,7 @@ public sealed partial class CombatUnit
     internal void CheckShutdown()
     {
         if (Heat >= CombatRules.ShutdownHeat && !Airborne) Shutdown = true;
-        else if (Heat < CombatRules.WarmHeat) Shutdown = false;
+        else if (Heat < RestartHeat) Shutdown = false;
         if (Shutdown)
         {
             Moving = false; CurrentSpeed = AngularVelocity = 0;

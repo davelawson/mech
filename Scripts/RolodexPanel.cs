@@ -2,12 +2,14 @@ using Godot;
 
 namespace Mech;
 
-/// <summary>The personnel files: the company's MechWarriors, those lost in memoriam, and those for hire where the DropShip orbits.</summary>
+/// <summary>The personnel files: the company's MechWarriors, specialists, memorial records and local candidates.</summary>
 public partial class RolodexPanel : Control
 {
     public event Action? Closed;
     public event Action<string>? RecruitRequested;
     public event Action<string>? DismissRequested;
+    public event Action<string>? RecruitOfficerRequested;
+    public event Action<string>? DismissOfficerRequested;
     /// <summary>Apply was pressed on a voice change: the MechWarrior's id and the chosen voice's.</summary>
     public event Action<string, string>? VoiceRequested;
     public Label CardName { get; private set; } = null!;
@@ -17,7 +19,7 @@ public partial class RolodexPanel : Control
     /// <summary>Recruit on a card for hire, Dismiss on an active one; hidden on memorial cards.</summary>
     public Button ActionButton { get; private set; } = null!;
     public OptionButton Section { get; private set; } = null!;
-    public const int ActiveSection = 0, MemorialSection = 1, HireSection = 2;
+    public const int ActiveSection = 0, MemorialSection = 1, HireSection = 2, OfficerSection = 3, OfficerHireSection = 4;
     private Campaign _campaign = null!;
     private int _slot;
     private ForceRoster Roster => _campaign.Roster!;
@@ -26,6 +28,9 @@ public partial class RolodexPanel : Control
     private VBoxContainer _card = null!;
     private TextureRect _portrait = null!;
     private Label _record = null!;
+    private VBoxContainer _expertise = null!;
+    private Officer? _displayedSpecialist;
+    private Label _hireProblem = null!;
     /// <summary>An active MechWarrior's skills with their progress bars; hidden on other cards, whose record lists the skills.</summary>
     public SkillBars Skills { get; private set; } = null!;
     private Label _position = null!;
@@ -48,10 +53,12 @@ public partial class RolodexPanel : Control
     /// <summary>Whose voices the list holds, so it is refilled only when a card needs others.</summary>
     private WarriorGender? _listed;
     private int _selected;
-    private sealed record Entry(WarriorSpec Spec, RosterWarrior? Warrior);
+    private abstract record Entry(string Id);
+    private sealed record PilotEntry(WarriorSpec Spec, RosterWarrior? Warrior) : Entry(Spec.Id);
+    private sealed record OfficerEntry(Officer Officer) : Entry(Officer.Id);
     private Entry[] _visible = [];
-    /// <summary>The MechWarrior shown on the card, if any.</summary>
-    public string? SelectedId => _visible.Length == 0 ? null : _visible[Math.Clamp(_selected, 0, _visible.Length - 1)].Spec.Id;
+    private Entry? Selected => _visible.Length == 0 ? null : _visible[Math.Clamp(_selected, 0, _visible.Length - 1)];
+    public string? SelectedId => Selected?.Id;
 
     public override void _Ready()
     {
@@ -64,7 +71,8 @@ public partial class RolodexPanel : Control
         BackButton = Ui.Sound(Ui.Button(top, "Back to office"), Cue.UiCancel); BackButton.Pressed += RequestBack; BackButton.CustomMinimumSize = new Vector2(135, 38);
         var content = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; content.AddThemeConstantOverride("separation", 24); body.AddChild(content);
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(180, 0) }; content.AddChild(left);
-        Section = new OptionButton(); Section.AddItem("Active personnel"); Section.AddItem("In memoriam"); Section.AddItem("For hire"); left.AddChild(Section);
+        Section = new OptionButton(); Section.AddItem("Active pilots"); Section.AddItem("In memoriam"); Section.AddItem("Pilots for hire");
+        Section.AddItem("Specialists"); Section.AddItem("Specialists for hire"); left.AddChild(Section);
         Section.ItemSelected += _ => { _selected = 0; RebuildIndex(); ShowCard(); };
         _index = RosterUi.Scroll(left);
         _card = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; _card.AddThemeConstantOverride("separation", 12); content.AddChild(_card);
@@ -85,9 +93,11 @@ public partial class RolodexPanel : Control
         VoicePlayButton = Ui.Silent(Ui.Button(choose, "Play")); VoicePlayButton.Pressed += PlayVoice;
         VoiceApplyButton = Ui.Sound(Ui.Button(keep, "Apply"), Cue.UiConfirm); VoiceApplyButton.Pressed += ApplyVoice;
         VoiceResetButton = Ui.Sound(Ui.Button(keep, "Reset"), Cue.UiCancel);
-        VoiceResetButton.Pressed += () => { if (SelectedId is not null) { _voice = _visible[_selected].Spec.Voice; ShowVoice(); } };
+        VoiceResetButton.Pressed += () => { if (Selected is PilotEntry pilot) { _voice = pilot.Spec.Voice; ShowVoice(); } };
         foreach (var button in new[] { VoicePlayButton, VoiceApplyButton, VoiceResetButton }) button.CustomMinimumSize = new Vector2(64, 34);
         _record = RosterUi.Text(details, "", 16);
+        _expertise = new VBoxContainer(); details.AddChild(_expertise);
+        _hireProblem = RosterUi.Text(details, "", 15);
         var actions = new HBoxContainer(); details.AddChild(actions);
         ActionButton = Ui.Button(actions, "Recruit"); ActionButton.CustomMinimumSize = new Vector2(190, 38);
         ActionButton.Pressed += Act;
@@ -106,13 +116,13 @@ public partial class RolodexPanel : Control
         _campaign = campaign; _slot = slot; _selected = 0; Section.Select(ActiveSection); Show(); RebuildIndex(); ShowCard(); Layout();
         RosterUi.TrapFocus(this); Section.CallDeferred(Control.MethodName.GrabFocus);
     }
-    /// <summary>Shows a changed campaign, keeping the section and, where it is still listed, the MechWarrior on the card.</summary>
+    /// <summary>Shows a changed campaign, keeping the section and, where it is still listed, the person on the card.</summary>
     public void Refresh(Campaign campaign)
     {
         if (!Visible || campaign.Roster is null) return;
         var shown = SelectedId; _campaign = campaign;
         RebuildIndex();
-        var index = Array.FindIndex(_visible, item => item.Spec.Id == shown);
+        var index = Array.FindIndex(_visible, item => item.Id == shown);
         if (index >= 0) _selected = index;
         ShowCard();
     }
@@ -120,15 +130,27 @@ public partial class RolodexPanel : Control
 
     private void RebuildIndex()
     {
-        _visible = Section.Selected == HireSection ? [.. _campaign.OrbitRecruits.Select(spec => new Entry(spec, null))]
-            : [.. Roster.Warriors.Where(item => (item.Health == WarriorHealth.Dead) == (Section.Selected == MemorialSection)).Select(item => new Entry(item.Spec, item))];
+        _visible = Section.Selected switch
+        {
+            OfficerSection => [.. Roster.Officers.OrderBy(item => item.Post).Select(item => new OfficerEntry(item))],
+            OfficerHireSection => [.. _campaign.OrbitOfficers.Select(item => new OfficerEntry(item))],
+            HireSection => [.. _campaign.OrbitRecruits.Select(spec => new PilotEntry(spec, null))],
+            _ => [.. Roster.Warriors.Where(item => (item.Health == WarriorHealth.Dead) == (Section.Selected == MemorialSection))
+                .Select(item => new PilotEntry(item.Spec, item))]
+        };
         RosterUi.Clear(_index);
         for (var i = 0; i < _visible.Length; i++)
         {
-            var index = i; var entry = _visible[i];
-            var button = Ui.Button(_index, $"“{entry.Spec.Callsign}”\n{entry.Spec.Name}"); button.CustomMinimumSize = new Vector2(0, 58);
+            var index = i;
+            var (text, tooltip) = _visible[i] switch
+            {
+                OfficerEntry(var officer) => ($"{officer.Title}\n{officer.Name}", $"{officer.Rank} · {RosterUi.Money(officer.Salary)} a quarter"),
+                PilotEntry(var spec, var warrior) => ($"“{spec.Callsign}”\n{spec.Name}", warrior?.Status ?? $"For hire · {RosterUi.Money(spec.Salary)} a quarter"),
+                _ => throw new InvalidOperationException()
+            };
+            var button = Ui.Button(_index, text); button.CustomMinimumSize = new Vector2(0, 58);
             button.Pressed += () => { _selected = index; ShowCard(); };
-            button.TooltipText = entry.Warrior?.Status ?? $"For hire · {RosterUi.Money(entry.Spec.Salary)} a quarter";
+            button.TooltipText = tooltip;
         }
         RosterUi.TrapFocus(this);
     }
@@ -140,20 +162,32 @@ public partial class RolodexPanel : Control
     private void ShowCard()
     {
         PreviousButton.Disabled = NextButton.Disabled = _visible.Length < 2;
+        _expertise.Visible = Selected is OfficerEntry;
+        _hireProblem.Hide();
         if (_visible.Length == 0)
         {
             ActionButton.Hide(); Skills.Hide(); _portrait.Texture = null; _voice = _voiceFor = null; ShowVoice(); _position.Text = "0 / 0"; ShowHistory(null);
             (CardName.Text, _record.Text) = Section.Selected switch
             {
+                OfficerSection => ("No specialists appointed", "Select Specialists for hire to view local candidates. Each post can be held by one specialist."),
+                OfficerHireSection => !_campaign.Travel.InOrbit ? ("No specialists in transit", "Specialists can only be hired in orbit.")
+                    : ("No specialists for hire here", "Check back another day or visit a populated system."),
                 MemorialSection => ("No memorial records", "No MechWarriors have been lost."),
                 HireSection => !_campaign.Travel.InOrbit ? ("No recruits in transit", "MechWarriors can only be hired where the DropShip is in orbit.")
                     : ("No MechWarriors for hire here", "No one is looking for work in this system today. Listings change from day to day."),
-                _ => ("No active personnel", "All personnel records are in the memorial section."),
+                _ => ("No active pilots", "Select Pilots for hire to view local candidates."),
             };
             RosterUi.TrapFocus(this); return;
         }
         _selected = Math.Clamp(_selected, 0, _visible.Length - 1);
-        var entry = _visible[_selected]; var spec = entry.Spec;
+        _position.Text = $"{_selected + 1} / {_visible.Length}";
+        if (_visible[_selected] is OfficerEntry(var officer))
+        {
+            ShowOfficer(officer);
+            RosterUi.TrapFocus(this);
+            return;
+        }
+        var entry = (PilotEntry)_visible[_selected]; var spec = entry.Spec;
         _portrait.Texture = RosterUi.Portrait(spec); CardName.Text = $"“{spec.Callsign}”\n{spec.Name}";
         var salary = $"Salary: {RosterUi.Money(spec.Salary)} a quarter";
         ShowHistory(entry.Warrior);
@@ -164,11 +198,7 @@ public partial class RolodexPanel : Control
         {
             Skills.Hide();
             _record.Text = $"FOR HIRE · {spec.Experience}\n{salary}\n\n{RosterUi.SkillLines(spec)}";
-            var cost = _campaign.HireCost(spec); var problem = _campaign.HireProblem(spec);
-            ActionButton.Text = $"Recruit · {RosterUi.Money(cost.Total)}"; ActionButton.Disabled = problem is not null;
-            ActionButton.TooltipText = (problem is null ? "" : problem + "\n\n") + $"Hiring pays {RosterUi.Money(cost.Prorated)} for the {cost.DaysLeft} days left this quarter"
-                + $" and a signing bonus of {RosterUi.Money(cost.SigningBonus)}, one quarter's salary.\nSalary: {RosterUi.Money(cost.Salary)} a quarter, from the next quarterly bill.";
-            ActionButton.Show();
+            ShowHire(_campaign.HireCost(spec), _campaign.HireProblem(spec));
         }
         else
         {
@@ -184,9 +214,48 @@ public partial class RolodexPanel : Control
             ActionButton.TooltipText = foreign ? "This MechWarrior pilots a BattleMech in another player's lance."
                 : "Dismiss this MechWarrior for good. There is no refund, and they will not be available for hire again.";
         }
-        _position.Text = $"{_selected + 1} / {_visible.Length}";
         RosterUi.TrapFocus(this);
     }
+
+    private void ShowHire(HireCost cost, string? problem)
+    {
+        ActionButton.Text = $"Recruit · {RosterUi.Money(cost.Total)}"; ActionButton.Disabled = problem is not null;
+        ActionButton.TooltipText = (problem is null ? "" : problem + "\n\n") + $"Hiring pays {RosterUi.Money(cost.Prorated)} for the {cost.DaysLeft} days left this quarter"
+            + $" and a signing bonus of {RosterUi.Money(cost.SigningBonus)}, one quarter's salary.\nSalary: {RosterUi.Money(cost.Salary)} a quarter, from the next quarterly bill.";
+        ActionButton.Show();
+    }
+
+    private void ShowOfficer(Officer officer)
+    {
+        Skills.Hide(); ShowHistory(null);
+        _voice = _voiceFor = null; ShowVoice();
+        _portrait.Texture = Ui.LoadTexture($"res://Assets/Roster/{officer.Portrait}.png") ?? RosterUi.PlaceholderPortrait;
+        CardName.Text = $"{officer.Name}\n{officer.Rank}";
+        var hiring = Section.Selected == OfficerHireSection;
+        _record.Text = $"{(hiring ? "FOR HIRE" : "IN POST")} · {officer.Title}\n{RosterUi.Money(officer.Salary)} a quarter";
+        // Preserve the hovered row when a campaign update refreshes the same card.
+        if (_displayedSpecialist != officer)
+        {
+            _displayedSpecialist = officer;
+            RosterUi.Clear(_expertise);
+            Ui.Label(_expertise, "Expertise  ·  Hover for details", 14, Ui.Muted);
+            var active = officer.Post == OfficerPost.Systems;
+            foreach (var skill in officer.Expertise) _expertise.AddChild(new SpecialistSkillLabel(skill, active));
+            if (!active) RosterUi.Text(_expertise, "Expertise effects are not yet active.", 14, Ui.Muted);
+        }
+        if (hiring)
+        {
+            var problem = _campaign.HireProblem(officer);
+            if (problem is not null) { _hireProblem.Text = problem; _hireProblem.Show(); }
+            ShowHire(_campaign.HireCost(officer), problem);
+        }
+        else
+        {
+            ActionButton.Show(); ActionButton.Disabled = false; ActionButton.Text = "Dismiss";
+            ActionButton.TooltipText = "Permanently dismiss this specialist and vacate the post. There is no salary refund.";
+        }
+    }
+
     /// <summary>Fills the History tab for a member of the company, newest first; with no one, or a MechWarrior for hire, only the
     /// Record tab is offered.</summary>
     private void ShowHistory(RosterWarrior? warrior)
@@ -207,7 +276,7 @@ public partial class RolodexPanel : Control
     /// one not in another player's lance) can be given another.</summary>
     private void ShowVoice()
     {
-        var entry = _visible.Length == 0 ? null : _visible[Math.Clamp(_selected, 0, _visible.Length - 1)];
+        var entry = Selected as PilotEntry;
         var chosen = PilotVoices.Find(_voice);
         _voiceBox.Visible = entry is not null;
         if (entry is null) return;
@@ -240,7 +309,12 @@ public partial class RolodexPanel : Control
     private void Act()
     {
         if (ActionButton.Disabled || SelectedId is not { } id) return;
-        if (_visible[_selected].Warrior is null) RecruitRequested?.Invoke(id); else DismissRequested?.Invoke(id);
+        if (Selected is OfficerEntry)
+        {
+            if (Section.Selected == OfficerHireSection) RecruitOfficerRequested?.Invoke(id); else DismissOfficerRequested?.Invoke(id);
+        }
+        else if (Selected is PilotEntry { Warrior: null }) RecruitRequested?.Invoke(id);
+        else DismissRequested?.Invoke(id);
     }
     private void Layout()
     {

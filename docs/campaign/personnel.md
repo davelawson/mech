@@ -13,9 +13,31 @@ No draft rerolls. Any MechWarrior may pilot any owned mech; assignments persist.
 
 **Hiring lists.** Every populated system has a hiring list, whether or not it has an equipment market. Its slots follow population: none for an uninhabited world, 1 below 100 million people, 2 below a billion and 3 from a billion up. Each empty slot fills two-thirds of the time when it rolls, with a newly [generated](#generated-mechwarriors) MechWarrior. A list is made on the first visit, and its empty slots roll on each arrival and once a day while the DropShip stays in orbit, never while it is away. Each listed MechWarrior has a 5% chance a day to leave, worked out for the days away too. A MechWarrior who leaves a list is gone for good. Lists are saved with the campaign.
 
-**For hire.** The rolodex's *For hire* section lists the MechWarriors for hire where the DropShip is in orbit. In transit it reads *No recruits in transit*, and an empty list *No MechWarriors for hire here*. A card shows *FOR HIRE*, rank, the salary and the skills, and **Recruit · 63,000 C-bills**. The price is the rest of this quarter's salary, prorated by the days left and rounded up to 1,000 C-bills, plus a signing bonus of one quarter's salary. The tooltip breaks it down. Recruit is disabled, its tooltip saying why, when the company cannot afford it. It stays available while a quarterly payment is due or deferred. Recruiting pays at once; the MechWarrior joins healthy and unassigned, can be given a mech in the hangar immediately, and is on the next quarterly bill as normal. The company has no roster limit.
+**For hire.** The rolodex's *Pilots for hire* section lists the MechWarriors for hire where the DropShip is in orbit. In transit it reads *No recruits in transit*, and an empty list *No MechWarriors for hire here*. A card shows *FOR HIRE*, rank, the salary and the skills, and **Recruit · 63,000 C-bills**. The price is the rest of this quarter's salary, prorated by the days left and rounded up to 1,000 C-bills, plus a signing bonus of one quarter's salary. The tooltip breaks it down. Recruit is disabled, its tooltip saying why, when the company cannot afford it. It stays available while a quarterly payment is due or deferred. Recruiting pays at once; the MechWarrior joins healthy and unassigned, can be given a mech in the hangar immediately, and is on the next quarterly bill as normal. The company has no roster limit.
 
-**Dismissal.** Active personnel cards offer **Dismiss**, memorial cards neither button. Dismiss asks first (*Dismiss MechWarrior?*), then unassigns the MechWarrior and removes them from the company entirely: they are not kept in memoriam and are gone from the game. Injured MechWarriors can be dismissed; the deceased cannot. In co-op, a MechWarrior piloting a mech in another player's lance cannot be dismissed (the button says why).
+**Dismissal.** Active pilot cards offer **Dismiss**, memorial cards neither button. Dismiss asks first (*Dismiss MechWarrior?*), then unassigns the MechWarrior and removes them from the company entirely: they are not kept in memoriam and are gone from the game. Injured MechWarriors can be dismissed; the deceased cannot. In co-op, a MechWarrior piloting a mech in another player's lance cannot be dismissed (the button says why).
+
+## Company officers
+
+A new company starts with seven vacant posts. Weapons, Maintenance, Systems, Medical and Training each have one officer, alongside the Negotiator and Quartermaster. Each post can have only one occupant. Officers never pilot a mech or count toward deployment readiness.
+
+Populated systems offer one to three officers in orbit, using the same population brackets as MechWarriors but separate slots. The local candidates cover different posts. Each has a 5% daily chance of leaving, including days away. Vacancies fill on arrival or the next day in orbit. Hiring does not refill the slot that day. Officers draw their names and portraits from the shared personnel pool.
+
+Each candidate draws one to five distinct [expertises for their post](../../officers.md). All five skill counts are equally likely. The count determines the specialist grade and quarterly pay. The [Systems Officer](../../officers.md#systems-officer) draws only from the five implemented skills. Other posts display their skills but have no gameplay effects yet.
+
+At launch, every company mech in every lance receives the current Systems specialist's skills. This includes practice and co-op. Opponents receive none, even in a mirror match. A personnel change applies to the next deployment.
+
+The table shows the Medical post. The other specialties are Weapons, Maintenance, Systems, Training, Contract (Negotiator) and Logistics (Quartermaster).
+
+| Specialist grade | Skills | Quarterly salary in C-bills |
+| --- | --- | --- |
+| Medical Specialist 3rd Class | 1 | 12,000 |
+| Medical Specialist 2nd Class | 2 | 46,000 |
+| Medical Specialist 1st Class | 3 | 84,000 |
+| Senior Medical Specialist | 4 | 126,000 |
+| Master Medical Specialist | 5 | 172,000 |
+
+Hiring uses the same prorated pay and signing bonus as MechWarriors. An officer joins the next quarterly payroll. To replace an officer, dismiss the incumbent first. Dismissal is permanent and gives no refund. Changes after a bill comes due leave that bill intact.
 
 ## Generated MechWarriors
 

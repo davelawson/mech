@@ -1135,6 +1135,74 @@ public partial class SmokeTests : Node
             "a memorial card's voice can be played but not changed");
         await Capture("rolodex-memorial"); await PressKey(Key.Escape);
         await TestHiringUi();
+        await TestOfficerUi();
+    }
+
+    private async Task TestOfficerUi()
+    {
+        var state = _app.State; var roster = state.Roster!; var panel = _app.Rolodex;
+        async Task Section(int index)
+        {
+            panel.Section.Select(index); panel.Section.EmitSignal(OptionButton.SignalName.ItemSelected, (long)index); await Frames();
+        }
+        SpecialistSkillLabel[] Rows() => panel.FindChildren("*", nameof(Label), true, false)
+            .OfType<SpecialistSkillLabel>().Where(row => row.IsVisibleInTree()).ToArray();
+        bool ShowsSkills(Officer item) => Rows().Select(row => row.TooltipText).SequenceEqual(item.Expertise.Select(SpecialistSkillLabel.Description))
+            && Rows().Zip(item.Expertise).All(pair => pair.First.Text.Contains(pair.Second));
+        foreach (var skill in Enum.GetValues<OfficerPost>().SelectMany(post => Officer.Pool(post)))
+            Check(SpecialistSkillLabel.Description(skill).Count(c => c == '.') is 2 or 3, $"detailed specialist tooltip for {skill}");
+        await Click(_app.Office.RolodexButton);
+        Check(panel.Section.GetItemText(RolodexPanel.OfficerSection) == "Specialists"
+            && panel.Section.GetItemText(RolodexPanel.OfficerHireSection) == "Specialists for hire", "both specialist sections are named");
+        await Section(RolodexPanel.OfficerSection);
+        Check(!panel.ActionButton.Visible && panel.SelectedId is null, "vacant officer roster has no actions");
+        await Section(RolodexPanel.OfficerHireSection);
+        var officer = state.OrbitOfficers.Single(item => item.Id == panel.SelectedId);
+        // Show the longest active card without changing the campaign or depending on a random listing.
+        var specialist = officer with { Post = OfficerPost.Systems, Expertise = Officer.Pool(OfficerPost.Systems) };
+        var preview = Campaign.Restore(state.Snapshot() with
+            { Recruitment = new([new(state.Travel.OrbitSystemId, state.Date, state.Date, [], [specialist])]) });
+        panel.Refresh(preview); await Frames();
+        Check(panel.CardName.Text.Contains("Master Systems Specialist") && ShowsSkills(specialist)
+            && Rows().Any(row => row.Text.Contains("Restart below 30")), "Systems cards explain all five active skills");
+        await Capture("rolodex-systems-specialist");
+        var braking = Rows().Single(row => row.Text.Contains(SystemsSkills.Braking));
+        await Frames(); // Allow wrapped rows to finish sizing before aiming the pointer.
+        var at = braking.GetGlobalRect().GetCenter();
+        if (DisplayServer.GetName() != "headless") GetViewport().WarpMouse(at);
+        MouseMotion(at - Vector2.One, Vector2.Zero); await Frames(); MouseMotion(at, Vector2.One);
+        bool TooltipVisible() => GetTree().Root.FindChildren("*", nameof(Label), true, false).OfType<Label>()
+            .Any(label => label.IsVisibleInTree() && label.Text == braking.TooltipText);
+        for (var i = 0; i < 15 && !TooltipVisible(); i++) await Delay(.1);
+        await Capture("rolodex-systems-tooltip");
+        Check(TooltipVisible() && braking.TooltipText.Contains($"{CombatRules.JumpRechargeSeconds}-second recharge"),
+            $"hovering Jump Braking explains its recharge at {at} over {GetViewport().GuiGetHoveredControl()?.GetType().Name}");
+        MouseMotion(panel.CardName.GetGlobalRect().GetCenter(), Vector2.One); await Frames();
+        panel.Refresh(state); await Frames();
+        var cost = state.HireCost(officer); var cash = state.Cash;
+        Check(panel.CardName.Text == $"{officer.Name}\n{officer.Rank}"
+            && !panel.VoicePicker.IsVisibleInTree() && !panel.Skills.Visible && panel.Tabs.IsTabHidden(RolodexPanel.HistoryTab)
+            && panel.ActionButton.Text == $"Recruit · {RosterUi.Money(cost.Total)}"
+            && ShowsSkills(officer) && panel.FindChildren("*", nameof(Label), true, false).OfType<Label>()
+                .Any(label => label.Text.Contains(officer.Title) && label.Text.Contains(RosterUi.Money(officer.Salary))), "officer cards show rank, post, expertise and pay without pilot controls");
+        await Capture("rolodex-officer-hire");
+        await Click(panel.ActionButton);
+        Check(state.Cash == cash - cost.Total && roster.Incumbent(officer.Post) == officer && panel.SelectedId != officer.Id, "hire officer from local listings");
+        await PressKey(Key.Escape); _app.ShowFinances(); await Frames();
+        Check(_app.Dialog.Body.Contains($"1 officer: {RosterUi.Money(roster.Salaries)}"), "finances include the officer");
+        await Click(DialogButton("Close")); await Click(_app.Office.RolodexButton);
+        await Section(RolodexPanel.OfficerSection);
+        Check(panel.SelectedId == officer.Id && panel.CardName.Text.Contains(officer.Rank) && ShowsSkills(officer)
+            && panel.ActionButton.Text == "Dismiss", "appointed specialist keeps their rank and skill tooltips");
+        await Click(panel.ActionButton);
+        Check(_app.Dialog.Heading == "Dismiss specialist?" && _app.Dialog.Body.Contains(officer.Name) && _app.Dialog.Body.Contains(officer.Rank), "officer dismissal confirms name and rank");
+        await Click(DialogButton("Cancel"));
+        Check(roster.Officers.Count == 1, "cancel keeps the officer");
+        await Click(panel.ActionButton); await Click(DialogButton("Dismiss"));
+        Check(roster.Officers.Count == 0 && state.Cash == cash - cost.Total && !panel.ActionButton.Visible && Rows().Length == 0, "dismissal removes the officer without refund");
+        await Section(RolodexPanel.ActiveSection);
+        Check(panel.VoicePicker.IsVisibleInTree() && panel.Skills.Visible && Rows().Length == 0, "pilot controls return on changing sections");
+        await PressKey(Key.Escape);
     }
 
     /// <summary>The voice controls on an active personnel card: choosing a voice plays it, Reset drops it and Apply keeps it.</summary>

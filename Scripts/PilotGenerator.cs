@@ -66,6 +66,10 @@ public sealed class PilotsInUse
     {
         _ids.Add(warrior.Id); _portraits.Add(warrior.Portrait); _names.Add(warrior.Name); _callsigns.Add(warrior.Callsign);
     }
+    public void Add(Officer officer)
+    {
+        _ids.Add(officer.Id); _portraits.Add(officer.Portrait); _names.Add(officer.Name);
+    }
     public bool HasId(string id) => _ids.Contains(id);
     public bool HasPortrait(string id) => _portraits.Contains(id);
     public bool HasName(string name) => _names.Contains(name);
@@ -85,6 +89,21 @@ public static class PilotGenerator
     public static WarriorSpec Generate(Random random, PilotsInUse inUse, WarriorExperience? pool = null, PilotData? data = null)
     {
         data ??= PilotData.Instance;
+        var (name, portrait, gender) = Identity(random, inUse, data);
+        var callsigns = data.Callsigns.Where(item => !inUse.HasCallsign(item)).ToArray();
+        var callsign = Pick(random, callsigns.Length > 0 ? callsigns : [.. data.Callsigns]);
+        string id;
+        do id = $"pilot-{random.NextInt64():x16}"; while (inUse.HasId(id));
+        var (start, cap) = pool is { } rank ? WarriorSkills.Bracket(rank) : (PilotTuning.StartingPoints, PilotTuning.PointCap);
+        var skills = BuySkills(random, RollPoints(random, Math.Max(start, PilotTuning.StartingPoints), cap));
+        var voice = PilotVoices.Pick(random, gender);
+        var warrior = new WarriorSpec(id, name, callsign, portrait, gender, voice.Id, skills[0], skills[1], skills[2], skills[3]);
+        inUse.Add(warrior);
+        return warrior;
+    }
+
+    internal static (string Name, string Portrait, WarriorGender Gender) Identity(Random random, PilotsInUse inUse, PilotData data)
+    {
         var free = data.Portraits.Where(item => !inUse.HasPortrait(item.Id)).ToArray();
         var portrait = Pick(random, free.Length > 0 ? free : [.. data.Portraits]);
         var gender = portrait.Gender switch
@@ -99,16 +118,7 @@ public static class PilotGenerator
             name = $"{Pick(random, firstNames)} {Pick(random, data.Surnames)}";
             if (!inUse.HasName(name)) break;
         }
-        var callsigns = data.Callsigns.Where(item => !inUse.HasCallsign(item)).ToArray();
-        var callsign = Pick(random, callsigns.Length > 0 ? callsigns : [.. data.Callsigns]);
-        string id;
-        do id = $"pilot-{random.NextInt64():x16}"; while (inUse.HasId(id));
-        var (start, cap) = pool is { } rank ? WarriorSkills.Bracket(rank) : (PilotTuning.StartingPoints, PilotTuning.PointCap);
-        var skills = BuySkills(random, RollPoints(random, Math.Max(start, PilotTuning.StartingPoints), cap));
-        var voice = PilotVoices.Pick(random, gender);
-        var warrior = new WarriorSpec(id, name, callsign, portrait.Id, gender, voice.Id, skills[0], skills[1], skills[2], skills[3]);
-        inUse.Add(warrior);
-        return warrior;
+        return (name, portrait.Id, gender);
     }
 
     /// <summary>Starts at <paramref name="start"/> and adds a point at <see cref="PilotTuning.ExtraPointChance"/> each roll, until a roll

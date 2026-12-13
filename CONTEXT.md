@@ -33,7 +33,13 @@ A formation of three lances, used as a rough scale for the game rather than a st
 The BattleMechs owned by the mercenary force, distinct from those committed to a particular mission.
 
 **MechWarrior roster**:
-The mercenary force’s personnel, including healthy warriors, injured warriors, and deceased warriors retained in memoriam.
+The mercenary force’s healthy and injured MechWarriors and those retained in memoriam.
+
+**Company officer**:
+A non-combat specialist occupying one of the company’s seven posts. Each post holds one officer.
+
+**Specialist grade**:
+A company officer's professional rank, determined by the number of skills in their specialty.
 
 **Pilot assignment**:
 The persistent pairing of one living MechWarrior with one owned BattleMech, independent of deployment.
@@ -60,13 +66,13 @@ The least a BattleMech sells for, however damaged: 10% of its mech value. A wrec
 A star system's rating from Primitive to Star League, setting which mech systems its market can stock.
 
 **Hiring list**:
-A populated system’s up to three generated MechWarriors available for recruitment in orbit.
+A populated system’s local candidates for recruitment in orbit, with separate slots for MechWarriors and officers.
 
 **Signing bonus**:
-One quarter's salary, paid on hiring a MechWarrior on top of the rest of the current quarter's salary.
+One quarter's salary, paid on hiring a MechWarrior or officer on top of the rest of the current quarter's salary.
 
 **Dismissal**:
-A MechWarrior leaving the company for good: not kept in memoriam and gone from the game.
+A MechWarrior or officer leaving the company permanently, without a memorial record.
 
 **Starting scenario**:
 The company’s beginning: Just starting out (two lights, Corporal and PFC pilots) or Established (full draft).

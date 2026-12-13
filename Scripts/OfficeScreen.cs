@@ -113,7 +113,7 @@ public partial class OfficeScreen : Control
         HangarButton.Pressed += () => EmitSignal(SignalName.HangarRequested);
         JacketButton = AddHotspot("Jacket", JacketShape); JacketButton.TooltipText = "Jacket · Main menu";
         JacketButton.Pressed += () => EmitSignal(SignalName.MenuRequested);
-        _hint = Ui.Label(this, "Phone: missions · Rolodex: MechWarriors · Porthole: hangar · Calendar: upcoming events · Snooze: next day · Safe: finances · Cabinet: save / load · Jacket: main menu", 12, Ui.Muted);
+        _hint = Ui.Label(this, "Phone: missions · Rolodex: personnel · Porthole: hangar · Calendar: upcoming events · Snooze: next day · Safe: finances · Cabinet: save / load · Jacket: main menu", 12, Ui.Muted);
         _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         Resized += Layout;
         SetArtwork(ArtworkPath);
@@ -169,7 +169,7 @@ public partial class OfficeScreen : Control
         Hotspot.TooltipText = $"{campaign.Travel.LocationText}\nOpen star map";
         var count = campaign.Roster?.ReadyWarriors ?? 0;
         ReadyCount.Text = count.ToString();
-        RolodexButton.TooltipText = $"Rolodex · {count} healthy MechWarriors ready for deployment";
+        RolodexButton.TooltipText = $"Rolodex · {count} healthy MechWarriors ready for deployment\nSpecialist posts filled: {campaign.Roster?.Officers.Count ?? 0} / {Enum.GetValues<OfficerPost>().Length}";
         RolodexButton.Disabled = HangarButton.Disabled = PhoneButton.Disabled = campaign.RequiresDraft;
         var phoneFlashing = !campaign.RequiresDraft && campaign.Missions.HasUnseenOffers;
         if (PhoneFlashing != phoneFlashing)

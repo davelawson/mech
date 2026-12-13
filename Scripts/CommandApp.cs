@@ -175,6 +175,8 @@ public partial class CommandApp : Control
         Rolodex.Closed += CloseWarriors;
         Rolodex.RecruitRequested += id => { Execute(new RecruitWarriorCommand(id)); AfterPersonnelChange(); };
         Rolodex.DismissRequested += ConfirmDismissal;
+        Rolodex.RecruitOfficerRequested += id => { Execute(new RecruitOfficerCommand(id)); AfterPersonnelChange(); };
+        Rolodex.DismissOfficerRequested += ConfirmOfficerDismissal;
         Rolodex.VoiceRequested += (id, voice) => { Execute(new SetWarriorVoiceCommand(id, voice)); AfterPersonnelChange(); };
         Office.MissionsRequested += ShowMissions;
         Missions.Closed += ShowOffice;
@@ -555,8 +557,10 @@ public partial class CommandApp : Control
     /// <summary>"Salaries · 5 pilots: 210,000 C-bills": billed in advance, for the quarter the bill opens.</summary>
     private string SalaryLine()
     {
-        var count = State.Roster?.SalariedWarriors ?? 0;
-        return $"Salaries · {count} pilot{(count == 1 ? "" : "s")}: {Money(State.PaymentPending ? State.BilledSalaries : State.Roster?.Salaries ?? 0)}";
+        var (pilots, officers) = State.BilledStaff ?? State.Staff;
+        var staff = $"{pilots} pilot{(pilots == 1 ? "" : "s")}";
+        if (officers > 0) staff += $", {officers} officer{(officers == 1 ? "" : "s")}";
+        return $"Salaries · {staff}: {Money(State.PaymentPending ? State.BilledSalaries : State.Roster?.Salaries ?? 0)}";
     }
 
     public void ShowFinances()
@@ -944,6 +948,15 @@ public partial class CommandApp : Control
         Confirm("Dismiss MechWarrior?", $"{warrior.Spec.DisplayName} will leave the company for good{(mech is null ? "" : $" and their {mech.Spec.DisplayName} will have no pilot")}."
             + "\n\nThere is no refund of salary already paid, and they will never be available for hire again.",
             () => { CloseDialog(); Execute(new DismissWarriorCommand(warriorId)); AfterPersonnelChange(); }, CloseDialog, "Dismiss");
+    }
+
+    private void ConfirmOfficerDismissal(string id)
+    {
+        var officer = State.Roster?.Officers.SingleOrDefault(item => item.Id == id);
+        if (officer is null) return;
+        Confirm("Dismiss specialist?", $"{officer.Name} ({officer.Rank}) will leave the company permanently. The {officer.Title} post will be vacant."
+            + "\n\nThere is no refund of salary already paid.",
+            () => { CloseDialog(); Execute(new DismissOfficerCommand(id)); AfterPersonnelChange(); }, CloseDialog, "Dismiss");
     }
 
     private void AfterPersonnelChange()

@@ -154,28 +154,6 @@ public sealed partial class CombatUnit
     private string Name(string id) => Spec.Weapons.FirstOrDefault(item => item.Id == id)?.Name
         ?? Spec.Ammo.FirstOrDefault(item => item.Id == id)?.Name ?? Spec.Components.Single(item => item.Id == id).Name;
 
-    /// <summary>An ammunition explosion: damage goes straight into the location's internal structure, and what is left carries on
-    /// along the usual transfer path.</summary>
-    internal void ApplyInternalDamage(MechLocation location, int damage)
-    {
-        var part = Locations[location];
-        var structure = Math.Min(damage, part.Structure); part.Structure -= structure; damage -= structure;
-        AbsorbedStructure += structure;
-        if (part.Structure == 0)
-        {
-            if (location == MechLocation.CenterTorso) AutoEject();
-            if (location == MechLocation.LeftTorso) DestroyAttachedArm(MechLocation.LeftArm);
-            if (location == MechLocation.RightTorso) DestroyAttachedArm(MechLocation.RightArm);
-        }
-        var next = location switch
-        {
-            MechLocation.LeftArm => MechLocation.LeftTorso, MechLocation.RightArm => MechLocation.RightTorso,
-            MechLocation.LeftTorso or MechLocation.RightTorso or MechLocation.LeftLeg or MechLocation.RightLeg => MechLocation.CenterTorso,
-            MechLocation.CenterTorso => MechLocation.Head, _ => (MechLocation?)null
-        };
-        if (damage > 0 && next is { } inward) ApplyDamage(inward, damage);
-    }
-
     /// <summary>Equipment as the mission report carries it home: anything in a lost location counts as destroyed, and damaged
     /// items keep their hits.</summary>
     internal EquipmentCondition[] ReportedEquipment() => _equipment.Select(item =>

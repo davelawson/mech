@@ -28,7 +28,8 @@ The rules are in [combat design](../combat/damage.md#knockdowns); the values liv
 
 | Value | Default |
 | --- | --- |
-| Window | 2 seconds, rolling; a check keeps the total, a fall clears it |
+| Window | 2 seconds, rolling; a check keeps the total, a fall or Jump Braking clears it |
+| Jump Braking | 3 heat and the usual 10-second jump recharge |
 | Check | every counted hit leaving the window above 20% of tonnage (2 × tonnage in tenths) |
 | Damage penalty | +1 per further 10% of tonnage, rounded down |
 | Gyro, per level | +3 |

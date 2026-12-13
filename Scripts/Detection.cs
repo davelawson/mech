@@ -90,8 +90,10 @@ public sealed partial class CombatSimulation
                     if (!observation.Seen && Elapsed - observation.Since + 1e-6 >= CombatRules.DetectionDelay(observer, target)) observation.Seen = true;
                     _observing[key] = observation;
                     if (!observation.Seen) continue;
+                    // Only observers that have independently completed their detection delay contribute.
+                    var fused = spotter is not null && observer.Systems.SensorFusion;
                     if (spotter is null || distance < spotter.Position.DistanceSquaredTo(target.Position)) spotter = observer;
-                    if (distance <= radius * radius * .25f) level = ContactLevel.Detailed;
+                    if (fused || distance <= radius * radius * .25f) level = ContactLevel.Detailed;
                     else if (level == ContactLevel.Lost) level = ContactLevel.Identified;
                 }
                 if (!_contacts[side].TryGetValue(target.Id, out var contact))

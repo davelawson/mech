@@ -37,7 +37,7 @@ public sealed record HireCost(long Salary, long Prorated, int DaysLeft, int Quar
 }
 
 /// <summary>A saved hiring list: who it lists, the day its departures were last worked out, and the day its empty slots last rolled.</summary>
-public sealed record RecruitListSnapshot(string SystemId, DateOnly Refreshed, DateOnly Rolled, WarriorSpec[] Warriors);
+public sealed record RecruitListSnapshot(string SystemId, DateOnly Refreshed, DateOnly Rolled, WarriorSpec[] Warriors, Officer[]? Officers = null);
 public sealed record RecruitmentSnapshot(RecruitListSnapshot[] Lists);
 
 /// <summary>Every system's hiring list, as last seen. A list is made on the first visit, and its empty slots roll on each arrival and
@@ -45,12 +45,14 @@ public sealed record RecruitmentSnapshot(RecruitListSnapshot[] Lists);
 /// <see cref="PilotTuning.DailyDeparture"/> a day, worked out for the days away too, and are gone for good.</summary>
 public sealed class Recruitment
 {
-    private sealed class RecruitList(string systemId, DateOnly refreshed, DateOnly rolled, IEnumerable<WarriorSpec> warriors)
+    private sealed class RecruitList(string systemId, DateOnly refreshed, DateOnly rolled, IEnumerable<WarriorSpec> warriors, Officer[]? officers = null)
     {
         public string SystemId { get; } = systemId;
         public DateOnly Refreshed { get; set; } = refreshed;
         public DateOnly Rolled { get; set; } = rolled;
         public List<WarriorSpec> Warriors { get; } = [.. warriors];
+        // Null on a first visit or a legacy save. An empty list means all candidates have gone.
+        public List<Officer>? Officers { get; set; } = officers?.ToList();
     }
     private readonly Dictionary<string, RecruitList> _lists = new(StringComparer.Ordinal);
 
@@ -58,6 +60,8 @@ public sealed class Recruitment
     public IReadOnlyList<WarriorSpec> Listed(string systemId) => _lists.TryGetValue(systemId, out var list) ? [.. list.Warriors] : [];
     /// <summary>Every MechWarrior on any list.</summary>
     public IEnumerable<WarriorSpec> AllListed => _lists.Values.SelectMany(list => list.Warriors);
+    public IReadOnlyList<Officer> ListedOfficers(string systemId) =>
+        _lists.TryGetValue(systemId, out var list) && list.Officers is { } officers ? officers.AsReadOnly() : [];
     public bool Visited(string systemId) => _lists.ContainsKey(systemId);
 
     /// <summary>Brings every list's departures up to <paramref name="date"/>, then rolls the empty slots of the orbited system's list,
@@ -67,23 +71,37 @@ public sealed class Recruitment
         var slots = PilotTuning.Slots(system);
         if (slots == 0) return;
         foreach (var list in _lists.Values) Settle(list, date, random);
-        if (_lists.TryGetValue(system.Id, out var orbit) && orbit.Rolled >= date) return;
-        if (orbit is null) _lists[system.Id] = orbit = new(system.Id, date, date, []);
-        orbit.Rolled = date;
-        var roll = random(system.Id, date, 1);
+        if (!_lists.TryGetValue(system.Id, out var orbit)) _lists[system.Id] = orbit = new(system.Id, date, default, []);
+        if (orbit.Rolled >= date && orbit.Officers is not null) return;
         var inUse = new PilotsInUse(roster.Warriors.Select(item => item.Spec).Concat(AllListed));
-        for (var slot = orbit.Warriors.Count; slot < slots; slot++)
-            if (roll.NextDouble() < PilotTuning.SlotFillChance) orbit.Warriors.Add(PilotGenerator.Generate(roll, inUse));
+        foreach (var officer in roster.Officers.Concat(_lists.Values.SelectMany(list => list.Officers ?? []))) inUse.Add(officer);
+        if (orbit.Rolled < date)
+        {
+            orbit.Rolled = date;
+            var roll = random(system.Id, date, 1);
+            for (var slot = orbit.Warriors.Count; slot < slots; slot++)
+                if (roll.NextDouble() < PilotTuning.SlotFillChance) orbit.Warriors.Add(PilotGenerator.Generate(roll, inUse));
+        }
+
+        // Officers have their own slots and random stream. Offer different posts in the same system.
+        var candidates = orbit.Officers ??= [];
+        if (candidates.Count >= slots) return;
+        var hiring = random(system.Id, date, 2);
+        var posts = Enum.GetValues<OfficerPost>().Except(candidates.Select(item => item.Post)).ToArray();
+        hiring.Shuffle(posts);
+        foreach (var post in posts.Take(slots - candidates.Count)) candidates.Add(Officer.Generate(hiring, inUse, post));
     }
 
     /// <summary>Each day since the list was last seen, each listed MechWarrior may leave.</summary>
     private static void Settle(RecruitList list, DateOnly date, Func<string, DateOnly, int, Random> random)
     {
-        for (var day = list.Refreshed.AddDays(1); day <= date && list.Warriors.Count > 0; day = day.AddDays(1))
+        for (var day = list.Refreshed.AddDays(1); day <= date && (list.Warriors.Count > 0 || list.Officers?.Count > 0); day = day.AddDays(1))
         {
             var roll = random(list.SystemId, day, 0);
             foreach (var warrior in list.Warriors.ToArray())
                 if (roll.NextDouble() < PilotTuning.DailyDeparture) list.Warriors.Remove(warrior);
+            var departures = random(list.SystemId, day, 3);
+            list.Officers?.RemoveAll(_ => departures.NextDouble() < PilotTuning.DailyDeparture);
         }
         if (list.Refreshed < date) list.Refreshed = date;
     }
@@ -96,6 +114,10 @@ public sealed class Recruitment
         list!.Warriors.Remove(warrior);
         return warrior;
     }
+    internal void HireOfficer(string systemId, Officer officer)
+    {
+        if (_lists[systemId].Officers?.Remove(officer) != true) throw new InvalidOperationException("That officer is not for hire here.");
+    }
     /// <summary>Replaces a system's list with these MechWarriors, rolled today, as a test fixture.</summary>
     internal void Place(string systemId, DateOnly date, IEnumerable<WarriorSpec> warriors)
     {
@@ -105,21 +127,25 @@ public sealed class Recruitment
     }
 
     internal RecruitmentSnapshot? Snapshot() => _lists.Count == 0 ? null : new(
-        [.. _lists.Values.OrderBy(item => item.SystemId, StringComparer.Ordinal).Select(item => new RecruitListSnapshot(item.SystemId, item.Refreshed, item.Rolled, [.. item.Warriors]))]);
+        [.. _lists.Values.OrderBy(item => item.SystemId, StringComparer.Ordinal).Select(item => new RecruitListSnapshot(item.SystemId, item.Refreshed, item.Rolled, [.. item.Warriors], item.Officers?.ToArray()))]);
 
     internal static Recruitment Restore(RecruitmentSnapshot? save, StarChart chart, DateOnly date, ForceRoster? roster)
     {
         var recruitment = new Recruitment();
         if (save is null) return recruitment;
         if (save.Lists is null) throw new ArgumentException("Invalid hiring lists.");
-        bool Hired(string id) => roster?.Warriors.Any(item => item.Id == id) == true;
+        bool Hired(string id) => roster?.Warriors.Any(item => item.Id == id) == true || roster?.Officers.Any(item => item.Id == id) == true;
         var listed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var list in save.Lists)
         {
+            var candidates = list?.Officers?.Select(Officer.Restore).ToArray();
             if (list?.SystemId is null || !chart.Contains(list.SystemId) || list.Refreshed > date || list.Rolled > list.Refreshed || list.Warriors is null
                 || list.Warriors.Length > PilotTuning.Slots(chart[list.SystemId]) || PilotTuning.Slots(chart[list.SystemId]) == 0
                 || list.Warriors.Any(warrior => !PilotGenerator.Valid(warrior) || Hired(warrior.Id) || !listed.Add(warrior.Id))
-                || !recruitment._lists.TryAdd(list.SystemId, new(list.SystemId, list.Refreshed, list.Rolled, list.Warriors)))
+                || candidates is { } officers && (officers.Length > PilotTuning.Slots(chart[list.SystemId])
+                    || officers.Any(item => Hired(item.Id) || !listed.Add(item.Id))
+                    || officers.Select(item => item.Post).Distinct().Count() != officers.Length)
+                || !recruitment._lists.TryAdd(list.SystemId, new(list.SystemId, list.Refreshed, list.Rolled, list.Warriors, candidates)))
                 throw new ArgumentException("Invalid hiring lists.");
         }
         return recruitment;

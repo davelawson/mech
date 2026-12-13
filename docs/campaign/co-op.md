@@ -6,7 +6,7 @@ Behavior owner for this topic. Related: [Draft/lobby UI](../ui/draft-lobby.md).
 
 A company has one fixed lance per player slot (one in solo); each holds up to four mechs. Others are reserves. Only the player's own lance appears in force selection; reserves never deploy.
 
-Every campaign edit is a command from a player slot. [ADR 0003](../adr/0003-cooperative-multiplayer.md#roles-and-ownership) defines leader powers and ownership. Any player recruits; dismissal requires an unassigned warrior or control of their mech. Transfers require control of both mechs, and a player may add only to their own lance.
+Every campaign edit is a command from a player slot. [ADR 0003](../adr/0003-cooperative-multiplayer.md#roles-and-ownership) defines leader powers and ownership. Any player can hire or dismiss a company officer and recruit a MechWarrior. Dismissing a MechWarrior requires an unassigned warrior or control of their mech. Transfers require control of both mechs, and a player may add only to their own lance.
 
 ## Co-op sessions
 

@@ -22,6 +22,8 @@ A standing, cold mech in the open is seen at ⅔ of its range; the extremes are 
 
 **Detection delay.** An observer identifies a target only after keeping it within its radius, with clear sight, for one second per level by which the target's effective Sensors beats its own (lower is better), both including stress; none otherwise. A wreck (destroyed or disabled) has no Sensors skill at all and is never delayed. Each observer times each target separately, even while its side already holds the contact, so another observer takes over without a gap. Leaving range or sight restarts that observer's delay; once passed, it stays passed while observation lasts, even if stress later lengthens it. When the side loses all detection, the full delay applies again. Detailed status needs no separate delay. The spotter of a first contact is the nearest observer whose delay has passed.
 
+**Sensor Fusion** grants Detailed contact while at least two active company mechs independently identify the target, including their own detection delays. The ordinary range rule resumes immediately when fewer than two see it. Shared contacts never count as extra observers.
+
 Identified exposes chassis model and physical clues (lost limbs, wrecks, movement); Detailed exposes live armor/rear armor/structure and effective equipment state, including lost bins/locations, but never ammo depletion. Leaving Detailed hides live condition immediately; losing all detection leaves a stationary last-known marker. Shared identification permits in-range shots with the shooter's own sight (or legal indirect fire). Post-battle reports remain fully detailed. Piloting sets knockdown target numbers and stand-up duration.
 
 ## Torso twisting

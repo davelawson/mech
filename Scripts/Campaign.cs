@@ -24,11 +24,12 @@ public sealed record MissionSettlement(MissionOffer Mission, MissionOutcome Outc
     public WarriorExperience[] Hostages { get; init; } = [];
     public long Ransom { get; init; }
 }
+public sealed record PayrollCounts(int Pilots, int Officers);
 public sealed record CampaignSnapshot(int Version, DateOnly Date, long Cash, long PaymentDue,
     long DeferredDebt, DateOnly NextQuarter, bool Bankrupt, CampaignEvent[] Events, RosterSnapshot? Roster = null, MissionSnapshot? Missions = null,
     TravelSnapshot? Travel = null, int AccruedTransitDays = 0, int BilledTransitDays = 0, ReputationSnapshot? Reputation = null,
     string[]? PlayerNames = null, MarketSnapshot[]? Markets = null, ulong? MarketSeed = null, long BilledSalaries = 0,
-    RecruitmentSnapshot? Recruitment = null, MechMarketSnapshot[]? MechMarkets = null);
+    RecruitmentSnapshot? Recruitment = null, MechMarketSnapshot[]? MechMarkets = null, PayrollCounts? BilledStaff = null);
 
 /// <summary>Campaign time and obligations, independent of the scene tree and animation.</summary>
 public sealed class Campaign
@@ -44,7 +45,9 @@ public sealed class Campaign
     public long BilledTransitCost => BilledTransitDays * TransitDailyCharge;
     /// <summary>Salaries on the bill now due; they pay for the quarter it opens.</summary>
     public long BilledSalaries { get; private set; }
-    /// <summary>The next quarterly bill as things stand: salaries are billed in advance, for every MechWarrior alive on the due date.</summary>
+    public PayrollCounts? BilledStaff { get; private set; }
+    public PayrollCounts Staff => new(Roster?.SalariedWarriors ?? 0, Roster?.Officers.Count ?? 0);
+    /// <summary>The next quarterly bill includes every living pilot and appointed officer.</summary>
     public long ProjectedBill => QuarterlyCharge + DeferredDebt + AccruedTransitCost + (Roster?.Salaries ?? 0);
     private readonly List<CampaignEvent> _events = [];
 
@@ -266,6 +269,7 @@ public sealed class Campaign
             BilledTransitDays = AccruedTransitDays;
             AccruedTransitDays = 0;
             BilledSalaries = Roster?.Salaries ?? 0;
+            BilledStaff = Staff;
             PaymentDue = QuarterlyCharge + DeferredDebt + BilledTransitCost + BilledSalaries;
             NextQuarter = NextQuarter.AddMonths(3);
             Bankrupt = DeferredDebt > 0 && Cash < PaymentDue;
@@ -281,7 +285,7 @@ public sealed class Campaign
         Cash -= PaymentDue;
         PaymentDue = 0;
         BilledTransitDays = 0;
-        BilledSalaries = 0;
+        BilledSalaries = 0; BilledStaff = null;
         DeferredDebt = 0;
         return TakeDueEvents();
     }
@@ -438,11 +442,12 @@ public sealed class Campaign
 
     /// <summary>What hiring a MechWarrior costs today: the rest of the quarter's salary, prorated by days and rounded up to
     /// <see cref="PilotTuning.HireRounding"/>, and a signing bonus of a full quarter's salary.</summary>
-    public HireCost HireCost(WarriorSpec warrior)
+    public HireCost HireCost(WarriorSpec warrior) => HireCost(warrior.Salary);
+    public HireCost HireCost(Officer officer) => HireCost(officer.Salary);
+    private HireCost HireCost(long salary)
     {
         var quarterStart = NextQuarter.AddMonths(-3);
         var days = NextQuarter.DayNumber - quarterStart.DayNumber; var left = NextQuarter.DayNumber - Date.DayNumber;
-        var salary = warrior.Salary;
         var prorated = (salary * left + days * PilotTuning.HireRounding - 1) / (days * PilotTuning.HireRounding) * PilotTuning.HireRounding;
         return new(salary, prorated, left, days);
     }
@@ -464,6 +469,25 @@ public sealed class Campaign
     }
     /// <summary>Dismisses a MechWarrior for good: no refund, and they are gone from the game.</summary>
     public void Dismiss(string warriorId) => RequireRoster().Dismiss(warriorId);
+
+    public IReadOnlyList<Officer> OrbitOfficers => Travel.InOrbit ? Recruits.ListedOfficers(Travel.OrbitSystemId) : [];
+    public string? HireProblem(Officer officer) =>
+        Roster is null ? "No company has been established."
+        : !Travel.InOrbit ? "Officers can only be hired in orbit."
+        : OrbitOfficers.All(item => item.Id != officer.Id) ? "That officer is not for hire here."
+        : Roster.Incumbent(officer.Post) is { } current ? $"Dismiss {current.Name} before hiring another {officer.Title}."
+        : HireCost(officer).Total > Cash ? $"The company cannot afford {HireCost(officer).Total.ToString("N0", CultureInfo.InvariantCulture)} C-bills." : null;
+
+    public void RecruitOfficer(string id)
+    {
+        var candidate = OrbitOfficers.SingleOrDefault(item => item.Id == id) ?? throw new InvalidOperationException("That officer is not for hire here.");
+        if (HireProblem(candidate) is { } problem) throw new InvalidOperationException(problem);
+        Recruits.HireOfficer(Travel.OrbitSystemId, candidate);
+        RequireRoster().Appoint(candidate);
+        Cash -= HireCost(candidate).Total;
+    }
+
+    public void DismissOfficer(string id) => RequireRoster().DismissOfficer(id);
 
     /// <summary>Repair orders working in a bay: at most <see cref="RepairTuning.Bays"/>.</summary>
     public int ActiveRepairs => Roster?.Mechs.Count(item => item.UnderRepair) ?? 0;
@@ -670,7 +694,7 @@ public sealed class Campaign
         DeferredDebt = PaymentDue;
         PaymentDue = 0;
         BilledTransitDays = 0;
-        BilledSalaries = 0;
+        BilledSalaries = 0; BilledStaff = null;
         return TakeDueEvents();
     }
 
@@ -685,7 +709,7 @@ public sealed class Campaign
     public CampaignSnapshot Snapshot() => new(SaveVersion, Date, Cash, PaymentDue, DeferredDebt, NextQuarter, Bankrupt, _events.ToArray(), Roster?.Snapshot(), Missions.Snapshot(), Travel.Snapshot(), AccruedTransitDays, BilledTransitDays, Reputation.Snapshot(), PlayerNames?.ToArray(),
         _markets.Count == 0 ? null : [.. _markets.Values.OrderBy(item => item.SystemId, StringComparer.Ordinal).Select(item => item.Snapshot())], MarketSeed,
         BilledSalaries, Recruits.Snapshot(),
-        _mechMarkets.Count == 0 ? null : [.. _mechMarkets.Values.OrderBy(item => item.SystemId, StringComparer.Ordinal).Select(item => item.Snapshot())]);
+        _mechMarkets.Count == 0 ? null : [.. _mechMarkets.Values.OrderBy(item => item.SystemId, StringComparer.Ordinal).Select(item => item.Snapshot())], BilledStaff);
 
     public static Campaign Restore(CampaignSnapshot save)
     {
@@ -695,6 +719,7 @@ public sealed class Campaign
         if (save.Version is < 1 or > SaveVersion || date < StartDate || date.Year >= 9999 || save.Cash < 0
             || save.DeferredDebt < 0
             || save.DeferredDebt != 0 && save.DeferredDebt < QuarterlyCharge
+            || save.BilledStaff is { } staff && (save.PaymentDue == 0 || staff.Pilots < 0 || staff.Officers < 0 || staff.Officers > Enum.GetValues<OfficerPost>().Length)
             || save.BilledSalaries < 0 || save.PaymentDue == 0 && save.BilledSalaries != 0
             || save.AccruedTransitDays < 0 || save.AccruedTransitDays > date.DayNumber - quarterStart.DayNumber
             || save.BilledTransitDays is < 0 or > 92
@@ -713,7 +738,7 @@ public sealed class Campaign
         {
             Date = date, Cash = save.Cash, PaymentDue = save.PaymentDue,
             DeferredDebt = save.DeferredDebt, NextQuarter = save.NextQuarter, Bankrupt = save.Bankrupt,
-            AccruedTransitDays = save.AccruedTransitDays, BilledTransitDays = save.BilledTransitDays, BilledSalaries = save.BilledSalaries
+            AccruedTransitDays = save.AccruedTransitDays, BilledTransitDays = save.BilledTransitDays, BilledSalaries = save.BilledSalaries, BilledStaff = save.BilledStaff
         };
         if (save.Version >= 4) campaign.Travel = Mech.Travel.Restore(save.Travel!, StarChart.Instance);
         // Saves before version 5 counted whole stock points of armor and structure.

@@ -21,7 +21,7 @@ Further damage to a destroyed location transfers according to these paths:
 | Left or right torso | Center torso |
 | Center torso | Head |
 
-Excess damage from the blow that destroys a location transfers immediately. Transferred damage uses the original incoming attack bearing against torso facing to select front or rear armor whenever it reaches a torso, before reducing internal structure. Continue along the path if the receiving location is already destroyed. A leg transfers directly to the center torso, without passing through a side torso.
+Excess damage from the blow that destroys a location transfers immediately. **Damage Isolation** discards that excess when an arm or leg is destroyed, including by an ammunition explosion. Later hits to the missing limb still transfer. Transferred damage uses the original incoming attack bearing against torso facing to select front or rear armor whenever it reaches a torso, before reducing internal structure. Continue along the path if the receiving location is already destroyed. A leg transfers directly to the center torso, without passing through a side torso.
 
 ## Location loss and defeat
 
@@ -96,4 +96,6 @@ Heavy damage in a short time can knock a mech off its feet. The same rules apply
 
 - +5 per lost leg
 
-**Prone.** A mech that fails falls prone. It cannot fire, twist its torso, turn, move or jump; it still spots, stays solid and can be targeted as a stationary mech. Its orders, follows, weapon toggles and heat limit are kept. It stands up by itself after as many seconds as its MechWarrior's Piloting; that time does not run while the mech is shut down, and a disabled mech never stands. A mech that fails in the air finishes its jump and lands prone. Falling does no damage.
+**Jump Braking.** After a failed check, a grounded mech able to jump automatically fires its jets to stay upright, clearing the rolling damage total. This costs [heat and a normal recharge](../tuning/damage.md#knockdowns) and can cause shutdown. The combat log reports the save. The failed check earns no successful Piloting credit. Airborne, shut-down and recharging mechs cannot brake.
+
+**Prone.** A mech that fails without braking falls prone. It cannot fire, twist its torso, turn, move or jump; it still spots, stays solid and can be targeted as a stationary mech. Its orders, follows, weapon toggles and heat limit are kept. It stands up by itself after as many seconds as its MechWarrior's Piloting; that time does not run while the mech is shut down, and a disabled mech never stands. A mech that fails in the air finishes its jump and lands prone. Falling does no damage.

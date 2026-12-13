@@ -258,7 +258,7 @@ public partial class HangarScreen : Control
         AssignButton = Ui.Button(actions, "Assign warrior"); AssignButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         AssignButton.Pressed += () => { if (PilotPicker.Selected >= 0 && PilotPicker.Selected < _pilotIds.Count) AssignmentRequested?.Invoke(SelectedMech.Id, _pilotIds[PilotPicker.Selected]); };
         UnassignButton = Ui.Button(actions, "Unassign"); UnassignButton.Pressed += () => AssignmentRequested?.Invoke(SelectedMech.Id, null);
-        WarriorsButton = Ui.Button(summary, "View MechWarriors"); WarriorsButton.Pressed += () => WarriorDetailsRequested?.Invoke();
+        WarriorsButton = Ui.Button(summary, "View personnel"); WarriorsButton.Pressed += () => WarriorDetailsRequested?.Invoke();
         var lanceRow = new HBoxContainer(); lanceRow.AddThemeConstantOverride("separation", 6); summary.AddChild(lanceRow);
         LanceText = RosterUi.Text(lanceRow, "", 13); LanceText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         LanceButton = Ui.Button(lanceRow, "");
@@ -758,8 +758,14 @@ public partial class HangarScreen : Control
         ArmorBar.Set(armor, spec.ArmorTotal, spec.Locations.Sum(EquipmentRules.ArmorLimit), "Armor");
         StructureBar.Set(structure, spec.StructureTotal, spec.StructureTotal, "Structure");
         var (generated, sunk) = CoolingRates(mech);
+        var coolingNote = "";
+        if (!Browsing && SystemsSkills.From(_roster).Thermodynamics)
+        {
+            coolingNote = $"\nThermodynamics · {Rate(sunk * CombatRules.ThermodynamicsMultiplier(CombatRules.HotHeat))}/s at {CombatRules.HotHeat}+ heat";
+            sunk *= CombatRules.ThermodynamicsMultiplier(0);
+        }
         CoolingBar.SetRatio(sunk / generated, CoolingText(sunk / generated),
-            $"Heat generated {Rate(generated)}/s\nHeat sunk {Rate(sunk)}/s\nEvery weapon firing as soon as it is ready, while running");
+            $"Heat generated {Rate(generated)}/s\nHeat sunk {Rate(sunk)}/s{coolingNote}\nEvery weapon firing as soon as it is ready, while running");
     }
     private void SetBrowsing(bool browsing)
     {

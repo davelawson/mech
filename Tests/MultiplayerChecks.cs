@@ -78,6 +78,16 @@ public partial class SmokeTests
             Check(_app.State.Players == 2 && roster.LanceMechs(0).Count() == 4 && roster.LanceMechs(1).Count() == 4 && _app.State.PlayerNames![1] == "Sam",
                 "the co-op company has a lance for each player");
 
+            sam.Send(new ViewRecruitsCommand());
+            await Exchange(() => sam.Campaign!.OrbitOfficers.Count > 0, "the other player receives officer listings", client: sam);
+            var candidate = sam.Campaign!.OrbitOfficers.First();
+            sam.Send(new RecruitOfficerCommand(candidate.Id));
+            await Exchange(() => sam.Campaign!.Roster!.Incumbent(candidate.Post)?.Id == candidate.Id && roster.Officers.Count == 1,
+                "a joined player hires an officer for the company", client: sam);
+            sam.Send(new DismissOfficerCommand(candidate.Id));
+            await Exchange(() => sam.Campaign!.Roster!.Officers.Count == 0 && roster.Officers.Count == 0,
+                "officer dismissal reaches both players", client: sam);
+
             var samMech = roster.LanceMechs(1).First();
             sam.Send(new SetLanceCommand(samMech.Id, null));
             await Exchange(() => samMech.Lance is null, "the other player's command changes the leader's campaign", client: sam);

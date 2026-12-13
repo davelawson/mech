@@ -12,9 +12,9 @@ Behavior owner for this topic. Related: [Strategy UI](../ui/strategy-shell.md).
 
 ## Quarterly accounting
 
-- Due April 1, July 1, October 1 and January 1. Bill = 100,000 C-bill company charge + completed transit days × 2,000 + every living pilot's [salary](personnel.md#hiring-and-dismissing-mechwarriors) + carried debt. Company/transit charges are retrospective; salaries cover the opening quarter, including injured pilots. Detailed overhead is deferred.
+- Due April 1, July 1, October 1 and January 1. Bill = 100,000 C-bill company charge + completed transit days × 2,000 + every living pilot's [salary](personnel.md#hiring-and-dismissing-mechwarriors) + [officer salaries](personnel.md#company-officers) + carried debt. Company/transit charges are retrospective; salaries cover the opening quarter, including injured pilots. Detailed overhead is deferred.
 
-- On a due date, stop time, show red Payment Due on the calendar and blink the safe's live cash readout (balance also in its tooltip). The safe opens finances with Pay Now/Pay Later; list salaries with pilot count and total.
+- On a due date, stop time, show red Payment Due on the calendar and blink the safe's live cash readout (balance also in its tooltip). The safe opens finances with Pay Now/Pay Later; list salaries with pilot and officer counts and a combined total. Once due, the bill retains its original counts and total.
 
 - Pay Now requires and collects the full bill, clearing debt. Pay Later confirms a bankruptcy warning, preserves cash and carries the whole bill to the next quarter (three-month grace); no partial payments or second deferral. Stop blinking after either resolution, retain a red countdown during grace, and leave time stopped until requested. Cash remains spendable during grace.
 

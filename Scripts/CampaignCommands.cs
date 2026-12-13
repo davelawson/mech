@@ -28,6 +28,8 @@ namespace Mech;
 [JsonDerivedType(typeof(BuyMechCommand), "buy-mech")]
 [JsonDerivedType(typeof(SellMechCommand), "sell-mech")]
 [JsonDerivedType(typeof(ViewRecruitsCommand), "view-recruits")]
+[JsonDerivedType(typeof(RecruitOfficerCommand), "recruit-officer")]
+[JsonDerivedType(typeof(DismissOfficerCommand), "dismiss-officer")]
 [JsonDerivedType(typeof(RecruitWarriorCommand), "recruit-warrior")]
 [JsonDerivedType(typeof(DismissWarriorCommand), "dismiss-warrior")]
 [JsonDerivedType(typeof(SetWarriorVoiceCommand), "set-warrior-voice")]
@@ -213,6 +215,16 @@ public sealed record SellMechCommand(string MechId) : CampaignCommand
 public sealed record ViewRecruitsCommand : CampaignCommand
 {
     internal override object? Run(Campaign campaign, int slot) { campaign.ViewRecruits(); return null; }
+}
+
+public sealed record RecruitOfficerCommand(string OfficerId) : CampaignCommand
+{
+    internal override object? Run(Campaign campaign, int slot) { campaign.RecruitOfficer(OfficerId); return null; }
+}
+
+public sealed record DismissOfficerCommand(string OfficerId) : CampaignCommand
+{
+    internal override object? Run(Campaign campaign, int slot) { campaign.DismissOfficer(OfficerId); return null; }
 }
 
 /// <summary>Hires a MechWarrior listed where the DropShip orbits, paid at once from the company's cash.</summary>

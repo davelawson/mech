@@ -58,6 +58,10 @@ Offers without individual `Skills` records keep their ranks and use `EnemyMech.P
 
 ## Personnel
 
+- Saves from before officers start with vacant posts. Each local officer list fills on its next refresh, even if the pilot list already rolled that day. A pending bill without saved staff counts uses the current roster counts and keeps its saved amount.
+
+- For Systems specialists in the company and on local hiring lists, preserve every active skill. Replace retired proposals in order with unused skills from the current pool. This keeps the same grade and salary. Unknown skills and duplicates still invalidate the save.
+
 - Saves with catalog-only pilot identities, or without required gender/voice fields, no longer load.
 
 - Older MechWarriors start with zero banked skill-gain successes.
