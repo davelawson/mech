@@ -58,6 +58,8 @@ Looping players (`SoundPlayer.Loop`, `FlatLoop`) play a looping copy of an Ogg s
 
 ## Music
 
+The opening scene plays *First Light* once on the Music bus with the saved audio settings. The drop uses the Sfx bus for the jets, incoming fire, explosions, landings and footfalls. Stressed pilot recordings on the Ui bus cover the initial contact, target acknowledgement, takedown, new contact and call to pull back. Skipping the scene stops the score, effects and radio. The following tracks start with the main menu.
+
 | Context | When | Track |
 | --- | --- | --- |
 | Menu | Main menu, Audio, lobby and draft | *Menu Music* |

@@ -10,7 +10,7 @@ public enum Cue
     LaserHit, BulletHit, ImpactGround, ShellExplosion, MissileExplosion, PpcBurst,
     LocationDestroyed, MechDestroyed, AmmoExplosion, CriticalHit,
     Footstep, JumpJets, Landing, Knockdown, StandUp, Ejection, Surrender, TreeFall,
-    EngineTracked, Tracks, EngineWheeled, Wheels, EngineHover, Rotor
+    EngineTracked, Tracks, EngineWheeled, Wheels, EngineHover, Rotor, FirstLight
 }
 
 public enum SoundBus { Ui, Sfx, Music }
@@ -29,6 +29,7 @@ internal static class SoundBank
 
     public static readonly IReadOnlyDictionary<Cue, CueSpec> Cues = new Dictionary<Cue, CueSpec>
     {
+        [Cue.FirstLight] = new(Files("music", "first-light.ogg"), SoundBus.Music, 0, 0, 1),
         [Cue.UiHover] = new(Files(Interface, "tick_002.ogg"), SoundBus.Ui, -10, .04f, 2, .04f),
         [Cue.UiClick] = new(Files(Interface, "click_001.ogg"), SoundBus.Ui, -2, .04f, 3),
         [Cue.UiConfirm] = new(Files(Interface, "confirmation_001.ogg"), SoundBus.Ui, -4, 0, 2),
@@ -126,7 +127,9 @@ public partial class SoundPlayer : Node
     public string? MusicTrack { get; private set; }
     /// <summary>Linear 0–1 progress of the latest music crossfade.</summary>
     public double MusicFade => _musicFade;
-    private static double Now => Time.GetTicksMsec() / 1000d;
+    /// <summary>Allows tests to advance sound cooldowns and voice lifetimes alongside simulated time.</summary>
+    internal Func<double>? Clock { get; set; }
+    private double Now => Clock?.Invoke() ?? Time.GetTicksMsec() / 1000d;
 
     /// <summary>The sound player of the app that holds this node, or null outside an app (as in standalone test views).</summary>
     public static SoundPlayer? For(Node node)

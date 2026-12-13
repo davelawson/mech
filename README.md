@@ -35,6 +35,7 @@ Behavior behind each input is specified in the matching rules, UI and tuning top
 | Input | Action |
 | --- | --- |
 | **Global** | |
+| Escape, Space, Enter or either mouse button during launch | Skip the opening scene and go to the main menu |
 | Right-click | Close the topmost popup, confirmation or subscreen (outside combat and the initial draft) |
 | Escape | Return toward the office; in the office, open the main menu |
 | Header **Main menu** | Open the main menu |

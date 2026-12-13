@@ -12,7 +12,14 @@ public partial class Startup : Node
     public override void _Ready()
     {
         var arguments = OS.GetCmdlineUserArgs();
-        if (!arguments.Contains(UpdateInstaller.Flag)) { GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Scenes/Command.tscn"); return; }
+        if (!arguments.Contains(UpdateInstaller.Flag))
+        {
+            AudioSettings.Load(ProjectSettings.GlobalizePath("user://settings.cfg")).Apply();
+            var intro = new LaunchIntro();
+            intro.Finished += () => GetTree().CallDeferred(SceneTree.MethodName.ChangeSceneToFile, "res://Scenes/Command.tscn");
+            AddChild(intro);
+            return;
+        }
         var log = UpdateBuild.Log;
         _folder = UpdateBuild.Exported && UpdateBuild.Platform is { } platform ? UpdateFolder.OfStaged(UpdateBuild.Directory, platform) : null;
         if (_folder is not { } folder || UpdateInstaller.Parse(arguments) is not { } request || !BuildVersion.TryParse(MainMenuScreen.Version, out var version))

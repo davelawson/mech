@@ -24,6 +24,7 @@ public partial class SmokeTests : Node
     [
         new("menu", Setup.Menu, async () =>
         {
+            await TestLaunchIntro();
             await TestMainMenuStart();
             await Click(_app.MainMenu.NewButton); await FinishDraft();
             // Unsaved-change checks come last: exit checks rely on the clean company they leave behind.

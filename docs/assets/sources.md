@@ -26,13 +26,14 @@ The retained runtime artwork is `Assets/dropship-office-missions.png`, `Assets/i
 
 ## Sources and licences
 
-Every sound and track except the pilot voices and vehicle loops is **CC0** (public domain); crediting is optional, but they are listed here. Files keep their original names under `Assets/Audio/<pack>/`. The pilot voices in `voice/` are made for this project by the [voice tools](voice-tools.md#voice-tools); the models that render them are licensed as shown.
+Every sound and track except *First Light*, the pilot voices and vehicle loops is **CC0** (public domain); crediting is optional, but they are listed here. Files keep their original names under `Assets/Audio/<pack>/`. The pilot voices in `voice/` are made for this project by the [voice tools](voice-tools.md#voice-tools); the models that render them are licensed as shown.
 
 | Folder | Source | Author | Licence |
 | --- | --- | --- | --- |
 | `kenney-interface/` | [Interface Sounds](https://opengameart.org/content/interface-sounds) (also [kenney.nl](https://kenney.nl/assets/interface-sounds)) | Kenney | CC0 (`License.txt`) |
 | `kenney-scifi/` | [Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) (also [kenney.nl](https://kenney.nl/assets/sci-fi-sounds)) | Kenney | CC0 (`License.txt`) |
 | `cc0-sfx/` | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck | CC0 |
+| `music/first-light.ogg` | Original launch score synthesized with `python3 scripts/audio/first-light.py` and encoded by ffmpeg/libvorbis | This project | Made for this project |
 | `music/menu-music.ogg` | [Menu Music](https://opengameart.org/content/menu-music) | mrpoly | CC0 |
 | `music/observing-the-star.ogg` | [Another space background track](https://opengameart.org/content/another-space-background-track) | yd | CC0 |
 | `music/battle-theme-a.mp3` | [Battle Theme A](https://opengameart.org/content/battle-theme-a) | cynicmusic | CC0 |

@@ -4,6 +4,119 @@ namespace Mech.Tests;
 
 public partial class SmokeTests
 {
+    private async Task TestLaunchIntro()
+    {
+        // Keep the menu behind the film so a skip that leaks through can activate the focused New Company button.
+        var layer = new CanvasLayer();
+        AddChild(layer);
+        foreach (var ending in new[] { "automatic", "keyboard", "mouse" })
+        {
+            var intro = new LaunchIntro();
+            var finishes = 0;
+            intro.Finished += () => finishes++;
+            layer.AddChild(intro);
+            intro.SetProcess(false);
+            if (ending == "automatic")
+            {
+                var sound = intro.GetChildren().OfType<SoundPlayer>().Single();
+                double now = 0;
+                sound.Clock = () => now;
+                void Advance(double seconds)
+                {
+                    now += seconds;
+                    intro._Process(seconds);
+                }
+
+                Advance(1.5);
+                await Capture("launch-galatea");
+                Advance(4);
+                await Capture("launch-drive");
+                Advance(4.4);
+                var models = intro.FindChildren("*", "Node3D", true, false).OfType<MechModel>().ToArray();
+                var lance = models.Where(model => model.IsVisibleInTree()).ToArray();
+                var enemy = models.Single(model => model.ChassisId == "atlas");
+                Check(lance.Length == 4 && !enemy.Visible && lance.All(model => model.Position.Y is > 0 and < 44),
+                    "all four mechs leave the Leopard and descend together");
+                await Capture("launch-release");
+                Advance(1);
+                Check(sound.Count(Cue.ShellExplosion) > 0 && sound.Count(Cue.FireAutocannon) > 0 && sound.Count(Cue.Landing) == 0,
+                    "the lance comes under fire before touchdown");
+                await Capture("launch-under-fire");
+                // Step through the four staggered touchdowns.
+                double[] intervals = [.4, .3, .4, .5];
+                for (var i = 0; i < intervals.Length; i++)
+                {
+                    Advance(intervals[i]);
+                    var landed = lance.Count(model => Mathf.IsZeroApprox(model.Position.Y));
+                    Check(landed == i + 1 && sound.Count(Cue.Landing) == i + 1,
+                        $"mech {i + 1} lands with its own impact ({landed} down, {sound.Count(Cue.Landing)} sounds)");
+                }
+                await Capture("launch-landing");
+                Advance(1.5);
+                Check(lance.All(model => model.Position.Z < 3), "the lance advances after landing");
+                await Capture("launch-advance");
+                Advance(2);
+                Check(enemy.IsVisibleInTree() && sound.VoiceClip == new PilotVoice("af_kore").Clip("assault-mech-spotted", PilotVoices.Stressed),
+                    "the enemy Atlas emerges with its contact call");
+                await Capture("launch-contact");
+                Advance(1.35);
+                Check(sound.Count(Cue.FireSmallLaser) == 1 &&
+                    sound.VoiceClip == new PilotVoice("am_onyx").Clip(PilotVoices.TargetAck, PilotVoices.Stressed),
+                    "the Shadow Hawk opens up as the pilot acknowledges the contact");
+                await Capture("launch-counterattack");
+                int shots = sound.Count(Cue.FireAutocannon);
+                Advance(.4);
+                Check(sound.Count(Cue.FireAutocannon) == shots + 1 && sound.Count(Cue.FirePpc) == 0,
+                    "the Highlander fires next");
+                await Capture("launch-highlander");
+                Advance(.5);
+                Check(sound.Count(Cue.FirePpc) == 1 && sound.Count(Cue.FireMissiles) == 0, "the Griffin fires third");
+                await Capture("launch-griffin");
+                Advance(.75);
+                Check(sound.Count(Cue.PpcBurst) == 1 && sound.Count(Cue.FireMissiles) > 0, "the Catapult follows the Griffin's hit");
+                await Capture("launch-salvo");
+                Advance(1);
+                await Capture("launch-chase");
+                Advance(1);
+                Check(sound.Count(Cue.MissileExplosion) > 0, "the salvo reaches the Atlas");
+                await Capture("launch-impact");
+                Advance(2);
+                var reinforcements = models.Except(lance).Where(model => model != enemy).ToArray();
+                Check(enemy.Rotation.X < -1.4f && sound.Count(Cue.Knockdown) == 1 && reinforcements.All(model => !model.Visible) &&
+                    sound.VoiceClip == new PilotVoice("am_onyx").Clip("target-destroyed", PilotVoices.Stressed),
+                    "the Atlas falls and the pilot confirms it before the second lance appears");
+                await Capture("launch-aftermath");
+                Advance(1.5);
+                Check(reinforcements.Length == 4 && reinforcements.Select(model => model.ChassisId).Distinct().Count() == 4 &&
+                    reinforcements.All(model => model.IsVisibleInTree() &&
+                        DraftCatalog.Mech(model.ChassisId).WeightClass is MechWeightClass.Heavy or MechWeightClass.Assault) &&
+                    sound.VoiceClip == new PilotVoice("am_fenrir").Clip("heavy-mech-spotted", PilotVoices.Stressed),
+                    "a new contact call reveals four distinct heavy or assault mechs");
+                var positions = reinforcements.ToDictionary(model => model, model => model.Position.Z);
+                await Capture("launch-reinforcements");
+                Advance(2.5);
+                Check(reinforcements.All(model => model.Position.Z > positions[model] + 7 && model.Position.Z < enemy.Position.Z) &&
+                    sound.VoiceClip == new PilotVoice("af_kore").Clip("panic", PilotVoices.Stressed),
+                    "all four advance behind the wreck as the pilot calls for retreat");
+                await Capture("launch-retreat");
+                Advance(2.5);
+                await Capture("launch-title");
+                Check(sound.Count(Cue.FirstLight) == 1 && SoundBank.Cues[Cue.FirstLight].Bus == SoundBus.Music,
+                    "the launch score plays once on the music bus");
+                Check(finishes == 0, "the title is still on screen before the final fade");
+                Advance(2.51); // Step just beyond 32 seconds, allowing for float rounding.
+            }
+            else if (ending == "keyboard") { intro._Process(27); await PressKey(Key.Enter); }
+            else await Click(_app.MainMenu.NewButton);
+            Check(finishes == 1 && _app.MainMenu.Visible && !_app.Dialog.Visible, $"{ending} launch ending leaves the menu alone");
+            intro._Process(33);
+            Check(finishes == 1, "the film hands off only once");
+            intro.QueueFree();
+            await Frames();
+        }
+        layer.QueueFree();
+    }
+
     private async Task ResumeFromMenu()
     {
         _app.ShowMainMenu(); await Frames();

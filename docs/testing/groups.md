@@ -3,7 +3,7 @@
 
 | Group | Covers | Run it when changing |
 |---|---|---|
-| `menu` | Main menu start, back navigation (right-click/Escape), nested navigation routes, Resume, unsaved-change prompts, loading from the save grid and failed saves and loads | `MainMenuScreen`, `CommandNavigator`, `CampaignDialog`, `CampaignStore`, `SaveBrowser` |
+| `menu` | Opening battle/audio, skip, main menu, right-click/Escape, nested navigation, Resume, unsaved-change prompts, grid loading, save/load failures | `LaunchIntro`, `LaunchDrop`, `LaunchEffects`, `LaunchVolley`, `Galatea.gdshader`, `DropZone.gdshader`, `MainMenuScreen`, `CommandNavigator`, `CampaignDialog`, `CampaignStore`, `SaveBrowser` |
 | `draft` | Starting scenario dialog, the Just Starting Out draft, initial draft, legacy-save draft, every portrait in `Data/pilots.json` and the missing-texture fallback | `DraftScreen` |
 | `office` | Office artwork, wall chart, missing artwork | `OfficeScreen`, `ArtworkHotspot` |
 | `map` | Map transform, star map zoom/pan/mouse, DropShip locator, travel UI and model, system owners | `MapScreen`, `MapViewport`, `MapTransform`, `StarChart`, `Travel`, `Data/system-factions.json` |
