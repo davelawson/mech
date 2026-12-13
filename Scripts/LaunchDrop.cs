@@ -12,7 +12,8 @@ internal sealed class LaunchDrop
     private readonly DropshipModel _ship;
     private readonly MechModel _atlas;
     private readonly List<(MechModel Model, Vector3 Start, float Speed)> _reinforcements = [];
-    private const float Reveal = 16.15f;
+    // All surface shots and effects use seconds since the cut from orbit.
+    internal const float OpenFire = 10, Detonation = 17.05f, Collapse = Detonation + 1.15f, Reveal = Collapse + 1.95f;
     private static readonly Vector3 Ridge = new(0, 0, -80);
     private readonly SoundPlayer _sound;
     private readonly LaunchEffects _effects;
@@ -130,44 +131,40 @@ internal sealed class LaunchDrop
                 eye = _atlas.Position + new Vector3(-8 + 5 * push, 4 + push, 19 - 3.8f * push);
                 focus = _atlas.Position + Vector3.Up * (8 + push);
             }
-            else if (t < 10.43f)
+            else if (t < 11.72f)
             {
-                // From just behind the lance, the Atlas sits between the two forward mechs.
-                eye = new(-2 + 3 * (t - 9.96f), 11.6f, -9);
+                // Establish all four firing lines in a single shot.
+                var push = t - OpenFire;
+                eye = new(-3 + 1.7f * push, 18 + 2 * push, 35 - 1.7f * push);
+                focus = new(0, 6, -28);
+            }
+            else if (t < 13.25f)
+            {
+                // Drop in behind the front rank. The other two fire past either side of the camera.
+                var slide = t - 11.72f;
+                eye = new(-3 + 4 * slide, 11 + slide, -8 - 2 * slide);
                 focus = Ridge + new Vector3(-1, 4, 0);
             }
-            else if (t < 10.94f)
+            else if (t < 14.4f)
             {
-                // The Highlander's right arm is hidden from the previous angle.
-                eye = new(17, 7.5f, -19 - 5 * (t - 10.43f));
-                focus = new(-4, 7, -43);
-            }
-            else if (t < 11.53f)
-            {
-                // Look along the Griffin's right arm as the blue bolt crosses the valley.
-                var griffin = _lance[2].Model.Position;
-                eye = griffin + new Vector3(-5 + 3 * (t - 10.94f), 10, 12);
-                focus = Ridge + new Vector3(21, 3, 0);
-            }
-            else if (t < 12.39f)
-            {
-                var catapult = _lance[3].Model.Position;
-                var swing = t - 11.53f;
-                eye = catapult + new Vector3(-12 - 4 * swing, 6 + 6 * swing, -11 + 10 * swing);
-                focus = catapult + new Vector3(1, 8 + 3 * swing, -3 - 5 * swing);
-            }
-            else if (t < 13.45f)
-            {
-                var along = (t - 12.39f) / 1.06f;
+                var along = (t - 13.25f) / 1.15f;
                 eye = new(-27 + along * 16, 23 - 6 * along, -23 - 31 * along);
                 focus = Ridge + new Vector3(-6 * (1 - along), 16 - along * 9, 0);
             }
+            else if (t < Detonation - .24f)
+            {
+                // Hold on the Atlas while the last volleys cross the frame.
+                var arc = t - 14.4f;
+                eye = Ridge + new Vector3(-24 + 5 * arc, 5 + arc * 1.4f, 13 + arc * 2);
+                focus = Ridge + new Vector3(0, 8, 4);
+            }
             else if (t < Reveal)
             {
-                // Swing to the side so the entire fall, from the knees to the dust cloud, stays in frame.
-                var arc = t - 13.45f;
-                eye = Ridge + new Vector3(22 + arc * 2, 4 + arc, 20 - arc * 7);
-                focus = Ridge + new Vector3(0, 8 - 4 * Mathf.SmoothStep(14.5f, 15.55f, t), 3 + arc * 1.4f);
+                // Pull back for the internal blast, then swing around to catch the fall.
+                var arc = t - Collapse;
+                var pull = Mathf.SmoothStep(-1.15f, -.32f, arc);
+                eye = Ridge + new Vector3(18 + 6 * pull + arc * 2, 5 + arc, 15 - arc * 7);
+                focus = Ridge + new Vector3(0, 8 - 4 * Mathf.SmoothStep(.3f, 1.35f, arc), 4 + arc * 1.4f);
             }
             else
             {
@@ -201,19 +198,22 @@ internal sealed class LaunchDrop
     private void PoseAtlas(float t)
     {
         _atlas.Show();
-        _atlas.Position = Ridge + Vector3.Forward * (Math.Max(0, 11.8f - t) * 3);
+        _atlas.Position = Ridge + Vector3.Forward * (Math.Max(0, OpenFire - t) * 3);
         _atlas.Rotation = new(0, Mathf.Pi, 0);
-        if (t < 14.2f)
+        if (t < Collapse)
         {
-            _atlas.AnimateLocomotion(t - Math.Max(8.2f, _previous), t < 11.8f ? 3 : 0, 3, 7);
-            _atlas.SetTorsoTwist(.22f * (1 - Mathf.SmoothStep(8.2f, 9.6f, t)));
+            _atlas.AnimateLocomotion(t - Math.Max(8.2f, _previous), t < OpenFire ? 3 : 0, 3, 7);
+            var recoil = LaunchEffects.Recoil(t);
+            _atlas.SetTorsoTwist(.22f * (1 - Mathf.SmoothStep(8.2f, 9.6f, t)) + recoil * .21f);
+            _atlas.Rotation = new(.07f * Math.Abs(recoil), Mathf.Pi, -.055f * recoil);
             return;
         }
-        var fall = Mathf.SmoothStep(14.2f, 15.45f, t);
+        _atlas.SetTorsoTwist(0);
+        var fall = Mathf.SmoothStep(0, 1.25f, t - Collapse);
         var posture = _atlas.AnimateStandUp(1 - fall);
         _atlas.Rotation = new(posture.Pitch, Mathf.Pi, 0);
         _atlas.Position = Ridge + new Basis(Vector3.Up, Mathf.Pi) * posture.Offset * _atlas.Scale.X
-            + Vector3.Down * (.7f * Mathf.SmoothStep(15.23f, 15.46f, t));
+            + Vector3.Down * (.7f * Mathf.SmoothStep(1.03f, 1.26f, t - Collapse));
     }
 
     private void Descend(Rider rider, float t)

@@ -6,15 +6,16 @@ namespace Mech;
 public partial class LaunchIntro : Control
 {
     public event Action? Finished;
-    private const float Cut = 4.6f, Drop = 7.1f, Title = 28.3f, Duration = 32, Aspect = 2.15f;
+    private const float Cut = 4.6f, Drop = 7.1f, Title = 32.3f, Duration = 36, Aspect = 2.15f;
     // Radio and its captions share the same cut points, including when the player has muted audio.
     private static readonly (float At, string Clip, string Caption)[] Radio =
     [
         (Drop + 7.85f, new PilotVoice("af_kore").Clip("assault-mech-spotted", PilotVoices.Stressed), "Assault mech spotted!"),
         (Drop + 9.65f, new PilotVoice("am_onyx").Clip(PilotVoices.TargetAck, PilotVoices.Stressed), "Target acquired!"),
-        (Drop + 15.35f, new PilotVoice("am_onyx").Clip("target-destroyed", PilotVoices.Stressed), "Target down!"),
-        (Drop + 17.1f, new PilotVoice("am_fenrir").Clip("heavy-mech-spotted", PilotVoices.Stressed), "Heavy mech spotted!"),
-        (Drop + 19.3f, new PilotVoice("af_kore").Clip("panic", PilotVoices.Stressed), "We need to pull back!")
+        (Drop + LaunchDrop.Detonation - .26f, new PilotVoice("am_onyx").Clip("enemy-ammo-explosion", PilotVoices.Stressed), "Their ammo is cooking off!"),
+        (Drop + LaunchDrop.Collapse + 1.15f, new PilotVoice("am_onyx").Clip("target-destroyed", PilotVoices.Stressed), "Target down!"),
+        (Drop + LaunchDrop.Reveal + .95f, new PilotVoice("am_fenrir").Clip("heavy-mech-spotted", PilotVoices.Stressed), "Heavy mech spotted!"),
+        (Drop + LaunchDrop.Reveal + 3.15f, new PilotVoice("af_kore").Clip("panic", PilotVoices.Stressed), "We need to pull back!")
     ];
     private readonly ShaderMaterial _orbit = new();
     private readonly Camera3D _camera = new();

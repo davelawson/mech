@@ -166,6 +166,8 @@ internal sealed partial class LaunchEffects
         {
             _flames.SetShaderParameter("elapsed", t);
             // Windblown ash crosses in front of the fire and briefly veils the advancing silhouettes.
+            var timeFromFall = t - LaunchDrop.Collapse;
+            var density = (.15f + .34f * Mathf.SmoothStep(.6f, 2, timeFromFall)) * (1 - Mathf.SmoothStep(1.8f, 4.7f, timeFromFall));
             for (int i = 0; i < 38; i++)
             {
                 var height = (i * 17 + t * 2.5f) % 37;
@@ -173,12 +175,13 @@ internal sealed partial class LaunchEffects
                 Puff(_smoke, point, 17 + i % 12, new(.2f, .14f, .14f,
                     .67f * Mathf.SmoothStep(2, 14, height) * (1 - Mathf.SmoothStep(26, 37, height))));
                 var ash = new Vector3((i * 47 + t * 6) % 69 - 34, i * 5 % 13, -94 + i % 8);
-                Puff(_smoke, ash, 13 + i % 8, new(.38f, .26f, .22f, (.15f + .34f * Mathf.SmoothStep(14.8f, 16.2f, t)) * (1 - Mathf.SmoothStep(16, 18.9f, t))));
+                Puff(_smoke, ash, 13 + i % 8, new(.38f, .26f, .22f, density));
                 var ember = new Vector3((i * 27 + t * 4) % 72 - 36, (i * 13 + t * 3) % 19, -99 + i % 30);
                 Puff(_glow, ember, .28f + .075f * (i % 5), new(1, .37f, .03f));
             }
         }
-        if (t > 15.3f)
+        var sinceWreck = t - LaunchDrop.Collapse - 1.1f;
+        if (sinceWreck > 0)
         {
             var wreck = new Vector3(-2.4f, 4.6f, -70);
             var fire = .66f + .25f * Mathf.Sin(t * 23);
@@ -187,8 +190,8 @@ internal sealed partial class LaunchEffects
             _flash.LightEnergy = fire * 1.3f;
             for (int i = 0; i < 14; i++)
             {
-                float age = Mathf.PosMod(t - 15.3f - i * .14f, 1.96f);
-                if (age > t - 15.3f) continue;
+                float age = Mathf.PosMod(sinceWreck - i * .14f, 1.96f);
+                if (age > sinceWreck) continue;
                 var drift = new Vector3(-age * age * 4, age * 2.7f, .5f * Mathf.Sin(i));
                 Puff(_smoke, wreck + drift, 2 + age * 2, new(.13f, .1f, .1f, .55f - .28f * age));
             }

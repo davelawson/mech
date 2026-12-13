@@ -59,28 +59,39 @@ public partial class SmokeTests
                 Check(enemy.IsVisibleInTree() && sound.VoiceClip == new PilotVoice("af_kore").Clip("assault-mech-spotted", PilotVoices.Stressed),
                     "the enemy Atlas emerges with its contact call");
                 await Capture("launch-contact");
-                Advance(1.35);
-                Check(sound.Count(Cue.FireSmallLaser) == 1 &&
-                    sound.VoiceClip == new PilotVoice("am_onyx").Clip(PilotVoices.TargetAck, PilotVoices.Stressed),
-                    "the Shadow Hawk opens up as the pilot acknowledges the contact");
+                Advance(.9);
+                // Sample the whole barrage, including gaps between waves. Ignore the Atlas's earlier shot.
+                var start = now;
+                double[] Times(Cue cue) => sound.Recent.Where(item => item.Cue == cue && item.At > start).Select(item => item.At).ToArray();
+                void PlayUntil(double end)
+                {
+                    while (now < end - .001) Advance(Math.Min(.05, end - now));
+                }
+                PlayUntil(17.35);
+                Check(sound.VoiceClip == new PilotVoice("am_onyx").Clip(PilotVoices.TargetAck, PilotVoices.Stressed),
+                    "the pilot acknowledges the contact");
                 await Capture("launch-counterattack");
-                int shots = sound.Count(Cue.FireAutocannon);
-                Advance(.4);
-                Check(sound.Count(Cue.FireAutocannon) == shots + 1 && sound.Count(Cue.FirePpc) == 0,
-                    "the Highlander fires next");
-                await Capture("launch-highlander");
-                Advance(.5);
-                Check(sound.Count(Cue.FirePpc) == 1 && sound.Count(Cue.FireMissiles) == 0, "the Griffin fires third");
-                await Capture("launch-griffin");
-                Advance(.75);
-                Check(sound.Count(Cue.PpcBurst) == 1 && sound.Count(Cue.FireMissiles) > 0, "the Catapult follows the Griffin's hit");
+                PlayUntil(19.4);
                 await Capture("launch-salvo");
-                Advance(1);
+                PlayUntil(21);
                 await Capture("launch-chase");
-                Advance(1);
-                Check(sound.Count(Cue.MissileExplosion) > 0, "the salvo reaches the Atlas");
+                PlayUntil(22.55);
                 await Capture("launch-impact");
-                Advance(2);
+                PlayUntil(24);
+                var waves = Times(Cue.FireSmallLaser);
+                Check(waves.Length >= 2 && waves[^1] - waves[0] >= 5 &&
+                    new[] { Cue.FireAutocannon, Cue.FirePpc, Cue.FireMissiles }.All(cue => Times(cue).SequenceEqual(waves)),
+                    "all four fire together in repeated volleys spanning at least five seconds");
+                var hits = Times(Cue.ShellExplosion);
+                Check(hits.Length == waves.Length && Times(Cue.PpcBurst).Length == waves.Length &&
+                    Times(Cue.MissileExplosion).Last() - hits.First() >= 5 && sound.Count(Cue.AmmoExplosion) == 0,
+                    "over five seconds of impacts reach the Atlas before the ammo explosion");
+                PlayUntil(24.55);
+                Check(sound.Count(Cue.AmmoExplosion) == 1 && sound.Count(Cue.Knockdown) == 0 &&
+                    Math.Abs(enemy.Rotation.X) < .2f && sound.VoiceClip == new PilotVoice("am_onyx").Clip("enemy-ammo-explosion", PilotVoices.Stressed),
+                    "the ammo detonates while the Atlas is still standing and the pilot calls it out");
+                await Capture("launch-ammo-explosion");
+                PlayUntil(27);
                 var reinforcements = models.Except(lance).Where(model => model != enemy).ToArray();
                 Check(enemy.Rotation.X < -1.4f && sound.Count(Cue.Knockdown) == 1 && reinforcements.All(model => !model.Visible) &&
                     sound.VoiceClip == new PilotVoice("am_onyx").Clip("target-destroyed", PilotVoices.Stressed),
@@ -104,12 +115,12 @@ public partial class SmokeTests
                 Check(sound.Count(Cue.FirstLight) == 1 && SoundBank.Cues[Cue.FirstLight].Bus == SoundBus.Music,
                     "the launch score plays once on the music bus");
                 Check(finishes == 0, "the title is still on screen before the final fade");
-                Advance(2.51); // Step just beyond 32 seconds, allowing for float rounding.
+                Advance(2.51); // Step just beyond 36 seconds, allowing for float rounding.
             }
-            else if (ending == "keyboard") { intro._Process(27); await PressKey(Key.Enter); }
+            else if (ending == "keyboard") { intro._Process(24.5); await PressKey(Key.Enter); }
             else await Click(_app.MainMenu.NewButton);
             Check(finishes == 1 && _app.MainMenu.Visible && !_app.Dialog.Visible, $"{ending} launch ending leaves the menu alone");
-            intro._Process(33);
+            intro._Process(37);
             Check(finishes == 1, "the film hands off only once");
             intro.QueueFree();
             await Frames();

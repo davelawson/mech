@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the 32-second launch score. Requires Python 3 and ffmpeg with libvorbis."""
+"""Render the 36-second launch score. Requires Python 3 and ffmpeg with libvorbis."""
 
 from array import array
 from math import exp, pi, sin, tanh
@@ -8,7 +8,7 @@ from random import Random
 import subprocess
 
 RATE = 32000
-DURATION = 32
+DURATION = 36
 LENGTH = RATE * DURATION
 OUTPUT = Path(__file__).resolve().parents[2] / 'Assets/Audio/music/first-light.ogg'
 
@@ -31,7 +31,7 @@ def channel(side):
     for pitch, gain in [(36.71, .24), (73.42, .17), (110, .13), (146.83, .08), (220, .044)]:
         note(0, pitch, gain, .6, 6)
         note(0, pitch * (1 + side * .004), gain * .65, 1.7, 6)
-    for start, pitch in [(.63, 440), (1.48, 659.25), (2.33, 587.33), (28.36, 293.66), (29.21, 440), (30.06, 587.33)]:
+    for start, pitch in [(.63, 440), (1.48, 659.25), (2.33, 587.33), (32.36, 293.66), (33.21, 440), (34.06, 587.33)]:
         note(start, pitch, .067, .008, 1.2)
         note(start, pitch * 2.006, .019, .003, .65)
         note(start, pitch * 3.98, .008, .002, .24)
@@ -51,34 +51,34 @@ def channel(side):
     # A low brass answer to the contact call, then double time beneath the flight through the salvo.
     for pitch in [36.71, 55, 73.42, 110, 138.59]:
         note(15.3, pitch, .10, .15, 1.8)
-    for i in range(16):
-        start = 17.35 + .215 * i
+    for i in range(30):
+        start = 17.1 + .208 * i
         pitch = [73.42, 110, 146.83, 174.61, 82.41, 123.47, 164.81, 220][i % 8]
         note(start, pitch, .16, .02, .18)
         note(start, pitch * (2 + side * .005), .064, .026, .12)
         if not i % 4:
             note(start, 55, .28, .018, .4, 18)
     for pitch in [73.42, 110, 146.83]:
-        note(20.7, pitch, .12, .07, .69, 12)
+        note(24.15, pitch, .12, .07, .69, 12)
 
     # A deceptive pause after the fall. Low, dissonant brass and a slow tread rise through the ash.
     for i in range(7):
-        start = 23.35 + .68 * i
+        start = 27.35 + .68 * i
         note(start, 32.7, .25 + i * .021, .016, .45, 17)
         note(start, 65.4, .12, .05, .38, 7)
     for pitch in [32.7, 49, 65.4, 98, 130.81, 138.59]:
         for partial, gain in [(1, .125), (2, .034), (3, .021)]:
-            note(23.6, pitch * partial * (1 + side * .003), gain, 1.9, 4.2)
+            note(27.6, pitch * partial * (1 + side * .003), gain, 1.9, 4.2)
     for pitch in [138.59, 207.65, 277.18]:
-        note(26.5, pitch * (1 + side * .005), .059, .6, .9)
+        note(30.5, pitch * (1 + side * .005), .059, .6, .9)
 
     # The close pass at the camera cut and the wider chord on the title.
-    for start in [4.59, 7.12, 15.3, 20.72, 28.3]:
+    for start in [4.59, 7.12, 15.3, 24.15, 32.3]:
         note(start, 36.71, .45, .012, 1.12, 29)
         note(start, 73.42, .22, .019, .8, 15)
     for pitch in [73.42, 110, 146.83, 174.61, 220, 329.63]:
         for partial, gain in [(1, .17), (2, .049), (3, .022)]:
-            note(28.3, pitch * partial * (1 + side * .002), gain, .22, 2.1)
+            note(32.3, pitch * partial * (1 + side * .002), gain, .22, 2.1)
 
     # Turbine swell with a Doppler shift and a stereo wash of filtered noise.
     rumble = rush = phase = 0
@@ -86,7 +86,7 @@ def channel(side):
         t = i / RATE
         d = t - 4.6 - side * .08
         wind = exp(-abs(d) * (1.23 if d < 0 else 1.8))
-        wind += .45 * exp(-abs(t - 20.15 + side * .24) * 2.5)
+        wind += .45 * exp(-abs(t - 20.96 + side * .24) * 2.5)
         phase += 2 * pi * (152 - 44 * tanh(d * 3)) / RATE
         noise = rng.uniform(-1, 1)
         rumble += .024 * (noise - rumble)
