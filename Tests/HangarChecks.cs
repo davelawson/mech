@@ -754,6 +754,17 @@ public partial class SmokeTests
         await Click(hangar.ResetButton);
         Check(!hangar.HasPendingChanges && hangar.SelectedPurchases.Count == 0 && state.Cash == cash - price, "Reset cancels purchases at no cost");
 
+        roster.Appoint(new("qm", "Test", "mara-vale", OfficerPost.Quartermaster, ["Wholesale Agreements"]));
+        for (var i = 0; i < 2; i++)
+            Check(hangar.LocationPanels.Keys.Any(location => hangar.Install(sink, location, purchase: true)), "install a pending wholesale heat sink");
+        var sinkId = hangar.SelectedPlan.Installed.First(item => item.StorageId == sink).Id;
+        var (sinkPanel, sinkBlock) = FindBlock(hangar, item => item.ItemId == sinkId);
+        Check(hangar.SelectedPurchaseCost == EquipmentMarket.Price(sink) * 2 * 9 / 10
+            && sinkPanel._GetTooltip(sinkPanel.BlockRect(sinkBlock).GetCenter()).Contains($"Wholesale · 2 for {HangarScreen.Money(hangar.SelectedPurchaseCost)}"),
+            "a pending item's tooltip includes the wholesale price for the whole group");
+        roster.DismissOfficer("qm");
+        await Click(hangar.ResetButton);
+
         // Right-click buys into Inventory at once; Shift buys up to five.
         var sinks = roster.Stored(sink); cash = state.Cash;
         await RightClick(Line(sink)!.GetGlobalRect().GetCenter());

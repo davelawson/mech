@@ -101,7 +101,8 @@ public sealed class Campaign
     }
 
     /// <summary>The leader proposes terms for an available offer; see docs/negotiation.md.</summary>
-    public NegotiationResult ProposeTerms(string id, ContractTerms terms) => Missions.Propose(id, terms, Reputation);
+    public NegotiationResult ProposeTerms(string id, ContractTerms terms) => Missions.Propose(id, terms, Reputation,
+        Roster?.Has(Specialty.LastWord) == true, Roster?.Has(Specialty.Counteroffer) == true);
 
     /// <summary>The leader walks away from an offer, which stays on the board but can no longer be accepted.</summary>
     public void WalkAway(string id) => Missions.WalkAway(id, Reputation);
@@ -250,6 +251,15 @@ public sealed class Campaign
             _events.Add(new($"healed-{warrior.Id}-{Date.DayNumber}", Date, CampaignEventKind.InjuryHealed,
                 $"Injury healed · {WarriorName(warrior)} · back on the active roster"));
         }
+        if (Roster is { } roster && roster.Has(Specialty.Classroom) && (Date.DayNumber - StartDate.DayNumber) % 30 == 0)
+        {
+            foreach (var pilot in roster.Warriors.Where(item => item.Health == WarriorHealth.Injured
+                ? roster.Has(Specialty.Convalescent) : item.Ready && roster.Assignment(item.Id)?.Lance is null))
+            {
+                var weakest = SkillGrowth.Skills.MaxBy(skill => SkillGrowth.Rating(pilot.Spec, skill));
+                if (SkillGrowth.Rating(pilot.Spec, weakest) > 5) Train(pilot, [weakest]);
+            }
+        }
         CompleteRepairs();
         if (Travel.HasJourney)
         {
@@ -258,7 +268,8 @@ public sealed class Campaign
             if (arrived is not null) _events.Add(new($"travel-arrival-{Date.DayNumber}", Date,
                 CampaignEventKind.Arrival, $"Arrived at {StarChart.Instance[arrived].Name}. In orbit for today."));
         }
-        Missions.AdvanceDay(Date, MissionOrigin, Reputation, Roster?.LanceMechCount ?? ForceRoster.LanceSize, TransitDays);
+        Missions.AdvanceDay(Date, MissionOrigin, Reputation, Roster?.LanceMechCount ?? ForceRoster.LanceSize, TransitDays,
+            Roster?.Has(Specialty.CoolingOff) == true, Roster?.Has(Specialty.BackChannels) == true);
         if (Missions.Current is { } mission && Missions.Deadline == Date)
             _events.Add(new($"deadline-{mission.Id}", Date, CampaignEventKind.ContractDeadline, $"Mission deadline · {mission.Name}"));
         ViewRecruits();
@@ -299,12 +310,12 @@ public sealed class Campaign
         var roster = RequireRoster();
         var mech = roster.Mechs.SingleOrDefault(item => item.Id == mechId) ?? throw new ArgumentException("Unknown owned BattleMech.");
         if (bought.Any(id => StorageCatalog.Describe(id) is null)) throw new ArgumentException("Unknown equipment.");
-        var cost = bought.Sum(EquipmentMarket.Price);
+        var cost = EquipmentMarket.PurchaseCost(bought, roster);
         if (cost > Cash) throw new InvalidOperationException("The purchase must be affordable.");
         if (bought.Count > 0 && OrbitMarket is null) throw new InvalidOperationException("There is no market here.");
         if (mech.Repair is not null) throw new InvalidOperationException("A BattleMech with a repair or refit order cannot change its loadout.");
         if (bought.Count > 0 && OrbitMarket!.Shortage(bought) is { } shortage) throw new InvalidOperationException(shortage + ".");
-        var estimate = Repairs.RefitEstimate(mech, plan) ?? throw new InvalidOperationException("That loadout changes nothing.");
+        var estimate = Repairs.Quote(roster, mech, Repairs.RefitEstimate(mech, plan)) ?? throw new InvalidOperationException("That loadout changes nothing.");
         if (mech.WithLoadout(plan).OverTonnageLimit) throw new ArgumentException("The loadout is more than 20% over tonnage.");
         var reserved = mech.SparesNeeded(plan, bought);
         if (reserved.GroupBy(id => id, StringComparer.Ordinal).Any(group => roster.Stored(group.Key) + bought.Count(id => id == group.Key) < group.Count()))
@@ -333,10 +344,13 @@ public sealed class Campaign
         if (_markets.TryGetValue(system.Id, out var market)) market.Refresh(Date, random);
         else _markets[system.Id] = SystemMarket.Generate(system, Date, random);
     }
-    private Random MarketRandom(string systemId, ulong salt = 0)
+    internal IReadOnlySet<string> ForecastMarket(SystemMarket market) =>
+        market.ShortagesTomorrow(Date, MarketRandom(market.SystemId, day: Date.AddDays(1)));
+
+    private Random MarketRandom(string systemId, ulong salt = 0, DateOnly? day = null)
     {
         // FNV-1a keeps the seed stable across runs, unlike string.GetHashCode.
-        var hash = 14695981039346656037UL ^ MarketSeed ^ salt ^ (ulong)Date.DayNumber * 1099511628211UL;
+        var hash = 14695981039346656037UL ^ MarketSeed ^ salt ^ (ulong)(day ?? Date).DayNumber * 1099511628211UL;
         foreach (var c in systemId) hash = (hash ^ c) * 1099511628211UL;
         return new Random((int)(hash ^ hash >> 32));
     }
@@ -350,7 +364,7 @@ public sealed class Campaign
         var roster = RequireRoster();
         if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
         if (OrbitMarket is not { } market) throw new InvalidOperationException("There is no market here.");
-        var cost = EquipmentMarket.Price(storageId) * count;
+        var cost = EquipmentMarket.PurchaseCost(storageId, count, roster.Has(Specialty.Wholesale));
         if (cost > Cash) throw new InvalidOperationException("The purchase must be affordable.");
         market.Sell([.. Enumerable.Repeat(storageId, count)]);
         roster.Store(storageId, count);
@@ -505,7 +519,7 @@ public sealed class Campaign
         var mech = roster.Mechs.SingleOrDefault(item => item.Id == mechId) ?? throw new ArgumentException("Unknown owned BattleMech.");
         if (!Enum.IsDefined(scope)) throw new ArgumentOutOfRangeException(nameof(scope));
         if (mech.Repair is not null) throw new InvalidOperationException("That BattleMech already has a repair order.");
-        var estimate = Repairs.Estimate(mech, scope, id => Math.Min(roster.Stored(id), available is null ? int.MaxValue : available.GetValueOrDefault(id)));
+        var estimate = Repairs.Quote(roster, mech, Repairs.Estimate(mech, scope, id => Math.Min(roster.Stored(id), available is null ? int.MaxValue : available.GetValueOrDefault(id))));
         if (estimate is not { Doable: true }) throw new InvalidOperationException("That BattleMech has nothing to repair.");
         if (estimate.Cost > Cash) throw new InvalidOperationException("The repair must be affordable.");
         var sequence = roster.Mechs.Select(item => item.Repair?.Sequence ?? -1).Max() + 1;
@@ -537,6 +551,7 @@ public sealed class Campaign
             && (next.Repair!.Cost == 0 || next.Repair.Cost <= Cash))
         {
             Cash -= next.Repair.Cost;
+            if (next.Repair.Scope == RepairScope.All) next.ReclamationDue = false;
             next.Repair = next.Repair with { Started = Date };
         }
     }
@@ -560,6 +575,15 @@ public sealed class Campaign
                 $"{(order.Refit ? "Refit" : "Repair")} complete · {mech.Spec.DisplayName}"));
         }
         StartRepairs();
+    }
+
+    private void Train(RosterWarrior pilot, IEnumerable<WarriorSkill> gains)
+    {
+        var rank = pilot.Spec.Rank;
+        foreach (var skill in gains)
+            if (pilot.GainSkill(skill))
+                pilot.Record(new(Date, ServiceEventKind.SkillAdvanced) { Skill = skill, Rating = SkillGrowth.Rating(pilot.Spec, skill) });
+        if (pilot.Spec.Rank > rank) pilot.Record(new(Date, ServiceEventKind.Promoted) { Rank = pilot.Spec.Rank });
     }
 
     /// <summary>Settles the current mission from its battle: deployed mechs keep their damage and refill their ammunition,
@@ -588,8 +612,8 @@ public sealed class Campaign
             || item.LedAdvanceAt is { } led && (!double.IsFinite(led) || offer.Kind != MissionKind.TakeAndHold)))
             throw new ArgumentException("The report's service records do not fit its MechWarriors.", nameof(report));
         if (report.Outcome != MissionOutcome.Success && report.Salvage.Length > 0) throw new ArgumentException("Only a victory takes salvage.", nameof(report));
-        var pool = Salvage.Pool(report);
-        var picks = Salvage.Validate(pool, report.Salvage, offer.SalvagePicks);
+        var pool = Salvage.Pool(report, Roster.Has(Specialty.Wrecks));
+        var picks = Salvage.Validate(pool, report.Salvage, offer.SalvagePicks, Roster.Has(Specialty.Bundling));
         var killed = new List<string>(); long claim = 0;
         // Each deployed mech's MechWarrior, found before the fallen are unassigned, and those who died with when they fell.
         var pilots = report.Mechs.Select(item => Roster.Pilot(Roster.Mechs.Single(mech => mech.Id == item.MechId))).ToArray();
@@ -607,11 +631,7 @@ public sealed class Campaign
             {
                 RecordBattle(pilot, item, mech, offer.Name, fallen);
                 pilot.Deployments++; pilot.Kills += Math.Max(0, item.Kills);
-                var rank = pilot.Spec.Rank;
-                foreach (var skill in item.SkillGains ?? [])
-                    if (pilot.GainSkill(skill))
-                        pilot.Record(new(Date, ServiceEventKind.SkillAdvanced) { Skill = skill, Rating = SkillGrowth.Rating(pilot.Spec, skill) });
-                if (pilot.Spec.Rank > rank) pilot.Record(new(Date, ServiceEventKind.Promoted) { Rank = pilot.Spec.Rank });
+                Train(pilot, item.SkillGains ?? []);
             }
             if (item.WarriorKilled && pilot is not null) { Roster.SetHealth(pilot.Id, WarriorHealth.Dead, null, Date); killed.Add(pilot.Id); }
             else if (item.InjuryDays > 0 && pilot is not null) Roster.SetHealth(pilot.Id, WarriorHealth.Injured, Date.AddDays(item.InjuryDays), Date);
@@ -625,17 +645,26 @@ public sealed class Campaign
         Cash += payment + insurance + ransom;
         var deployedIds = report.Mechs.Select(item => Roster.Mechs.Single(mech => mech.Id == item.MechId).Definition.Id).ToArray();
         var items = new List<string>(); var mechs = new List<string>();
+        if (Roster.Has(Specialty.Recovery))
+            foreach (var part in report.Mechs.SelectMany(item => item.RecoveredParts))
+            {
+                Roster.Store(part, 1); items.Add(part);
+            }
         foreach (var option in report.Salvage.Select(claimed => pool.Single(option => option.Claim == claimed)))
         {
             if (option.StorageId is { } storageId) { Roster.Store(storageId, 1); items.Add(storageId); continue; }
             var wreck = report.Enemies.Single(enemy => enemy.UnitId == option.UnitId);
-            mechs.Add(Roster.AddSalvagedMech(DraftCatalog.Mech(wreck.MechId), wreck.Locations, wreck.Equipment).Id);
+            mechs.Add(Roster.AddSalvagedMech(DraftCatalog.Mech(wreck.MechId), wreck.Locations, wreck.Equipment, wreck.Status == CombatStatus.Destroyed).Id);
         }
         var conduct = new MissionConduct(report.Outcome, deployedIds, report.Mechs.Sum(item => item.ArmorLost), report.EnemyWarriorsSpared,
             report.Enemies.Count(item => item.Status == CombatStatus.Fled), picks, 0);
         var reputation = Reputation.ApplyMissionOutcome(offer, conduct, StarChart.Instance);
         Missions.Complete();
-        return new(offer, report.Outcome, payment, reputation, killed.ToArray(), AdvanceOneDay())
+        var day = AdvanceOneDay();
+        if (report.Outcome == MissionOutcome.Success && Roster.Has(Specialty.Veteran) && Travel.InOrbit
+            && offer.OppositionTonnage > deployedIds.Sum(id => DraftCatalog.Mech(id).Tonnage))
+            Recruits.InviteVeteran(StarChart.Instance[Travel.OrbitSystemId], Roster, RecruitRandom(Travel.OrbitSystemId, Date, 3));
+        return new(offer, report.Outcome, payment, reputation, killed.ToArray(), day)
         {
             Insurance = insurance, InsuranceClaim = claim, SalvagedItems = [.. items], SalvagedMechs = [.. mechs], SalvagePicks = picks,
             Hostages = hostages, Ransom = ransom

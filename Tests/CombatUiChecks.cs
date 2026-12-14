@@ -480,6 +480,8 @@ public partial class SmokeTests
         if (!_app.Office.Visible) _app.ShowOffice();
         await Frames(); await Click(_app.Office.HangarButton);
         var mechs = state.Roster!.Mechs.Count;
+        state.Roster.Appoint(new("appraiser", "Test", "mara-vale", OfficerPost.Maintenance, ["Battlefield Appraisal"]));
+        Check(MissionsPanel.OppositionDetails(offer, offer.OppositionParts[0].Name, state.Roster) == "", "appraisal gives no briefing intel");
         await Click(hangar.QuickLaunchButton); await Click(tactical.LaunchButton); await Land(tactical);
         var sim = tactical.Simulation!;
         // The lightest enemy mech loses both legs, disabled but whole (claimable within any allotment plus the extra picks); the rest are destroyed.
@@ -504,6 +506,10 @@ public partial class SmokeTests
         Check(tactical.SalvagePool.Any(option => option.WholeMech && option.UnitId == enemies[0].Id) && tactical.SalvageChoices.Count == tactical.SalvagePool.Count
             && state.Missions.Current == offer && TacticalText().Any(text => text.Contains("SALVAGE")), "a won mission offers salvage before settling");
         Check(tactical.ClaimSalvageButton.Disabled && tactical.SalvageCount.Text.StartsWith($"Picks 0 of {offer.SalvagePicks}"), "nothing is claimed until picks are chosen");
+        Check(tactical.SalvagePool.All(option => tactical.SalvageChoices[option.Claim].TooltipText.Contains(HangarScreen.Money(
+                option.WholeMech ? MechValue.Value(sim.Unit(option.UnitId).Spec) : EquipmentMarket.Price(option.StorageId!)))),
+            "Battlefield Appraisal prices every part and whole mech in the salvage picker");
+        state.Roster.DismissOfficer("appraiser");
         var salvagedGun = tactical.SalvagePool.FirstOrDefault(option => DefinitionText.WeaponDetails(option.StorageId) is not null);
         Check(salvagedGun is null || tactical.SalvageChoices[salvagedGun.Claim].TooltipText.Contains(DefinitionText.WeaponDetails(salvagedGun.StorageId)!)
             && tactical.SalvageChoices[salvagedGun.Claim].TooltipText.EndsWith("Goes into hangar storage", StringComparison.Ordinal),

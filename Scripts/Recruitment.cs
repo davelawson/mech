@@ -92,6 +92,14 @@ public sealed class Recruitment
         foreach (var post in posts.Take(slots - candidates.Count)) candidates.Add(Officer.Generate(hiring, inUse, post));
     }
 
+    internal void InviteVeteran(StarSystem system, ForceRoster roster, Random random)
+    {
+        if (!_lists.TryGetValue(system.Id, out var list) || list.Warriors.Count >= PilotTuning.Slots(system)) return;
+        var inUse = new PilotsInUse(roster.Warriors.Select(item => item.Spec).Concat(AllListed));
+        foreach (var officer in roster.Officers.Concat(_lists.Values.SelectMany(item => item.Officers ?? []))) inUse.Add(officer);
+        list.Warriors.Add(PilotGenerator.Generate(random, inUse, WarriorExperience.Sergeant));
+    }
+
     /// <summary>Each day since the list was last seen, each listed MechWarrior may leave.</summary>
     private static void Settle(RecruitList list, DateOnly date, Func<string, DateOnly, int, Random> random)
     {

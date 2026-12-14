@@ -1149,8 +1149,12 @@ public partial class SmokeTests : Node
             .OfType<SpecialistSkillLabel>().Where(row => row.IsVisibleInTree()).ToArray();
         bool ShowsSkills(Officer item) => Rows().Select(row => row.TooltipText).SequenceEqual(item.Expertise.Select(SpecialistSkillLabel.Description))
             && Rows().Zip(item.Expertise).All(pair => pair.First.Text.Contains(pair.Second));
-        foreach (var skill in Enum.GetValues<OfficerPost>().SelectMany(post => Officer.Pool(post)))
-            Check(SpecialistSkillLabel.Description(skill).Count(c => c == '.') is 2 or 3, $"detailed specialist tooltip for {skill}");
+        foreach (var post in Enum.GetValues<OfficerPost>())
+        foreach (var skill in Officer.Pool(post))
+        {
+            var sentences = SpecialistSkillLabel.Description(skill).Count(c => c == '.');
+            Check(Officer.Implemented(skill) ? sentences is 1 or 2 : sentences is 2 or 3, $"specialist tooltip for {skill}");
+        }
         await Click(_app.Office.RolodexButton);
         Check(panel.Section.GetItemText(RolodexPanel.OfficerSection) == "Specialists"
             && panel.Section.GetItemText(RolodexPanel.OfficerHireSection) == "Specialists for hire", "both specialist sections are named");
@@ -1164,7 +1168,7 @@ public partial class SmokeTests : Node
             { Recruitment = new([new(state.Travel.OrbitSystemId, state.Date, state.Date, [], [specialist])]) });
         panel.Refresh(preview); await Frames();
         Check(panel.CardName.Text.Contains("Master Systems Specialist") && ShowsSkills(specialist)
-            && Rows().Any(row => row.Text.Contains("Restart below 30")), "Systems cards explain all five active skills");
+            && Rows().Any(row => row.Text.Contains("Hot Start") && row.TooltipText.Contains("below 30 instead of 20")), "Systems cards explain all five active skills");
         await Capture("rolodex-systems-specialist");
         var braking = Rows().Single(row => row.Text.Contains(SystemsSkills.Braking));
         await Frames(); // Allow wrapped rows to finish sizing before aiming the pointer.
@@ -1175,8 +1179,8 @@ public partial class SmokeTests : Node
             .Any(label => label.IsVisibleInTree() && label.Text == braking.TooltipText);
         for (var i = 0; i < 15 && !TooltipVisible(); i++) await Delay(.1);
         await Capture("rolodex-systems-tooltip");
-        Check(TooltipVisible() && braking.TooltipText.Contains($"{CombatRules.JumpRechargeSeconds}-second recharge"),
-            $"hovering Jump Braking explains its recharge at {at} over {GetViewport().GuiGetHoveredControl()?.GetType().Name}");
+        Check(TooltipVisible() && braking.TooltipText.Contains("regain its footing"),
+            $"hovering Jump Braking explains how it prevents a fall at {at} over {GetViewport().GuiGetHoveredControl()?.GetType().Name}");
         MouseMotion(panel.CardName.GetGlobalRect().GetCenter(), Vector2.One); await Frames();
         panel.Refresh(state); await Frames();
         var cost = state.HireCost(officer); var cash = state.Cash;

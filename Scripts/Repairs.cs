@@ -32,6 +32,7 @@ public static class RepairTuning
 {
     /// <summary>Repair orders worked on at once, one per mech hangar.</summary>
     public const int Bays = 4;
+    public static long ReclamationFee(MechSpec stock) => stock.Tonnage * 10_000L;
     public const double ArmorDaysPerTon = .75, StructureDaysPerTon = 3;
     public const long ArmorPricePerTon = 10_000, StructurePricePerTon = 40_000;
     /// <summary>Standard internal structure weighs a tenth of the mech's rated tonnage.</summary>
@@ -81,6 +82,15 @@ public sealed record RepairEstimate(int Days, long Cost, IReadOnlyList<string> L
 
 public static class Repairs
 {
+    internal static RepairEstimate? Quote(ForceRoster roster, OwnedMech mech, RepairEstimate? estimate)
+    {
+        if (estimate is not { Days: > 1 } || !roster.Has(Specialty.Assembly)) return estimate;
+        var previous = roster.Mechs.Where(item => item.Repair is not null).MaxBy(item => item.Repair!.Sequence);
+        if (previous?.Definition.Chassis != mech.Definition.Chassis) return estimate;
+        var days = Math.Max(1, estimate.Days / 2);
+        return estimate with { Days = days, Lines = [.. estimate.Lines, $"Assembly Line · {estimate.Days} → {days} days"] };
+    }
+
     /// <summary>Weapons, ammunition bins, heat sinks and jump jets: items storage holds, replaced from a spare when destroyed.</summary>
     public static bool Storable(MechSpec spec, string id) => spec.Weapons.Any(item => item.Id == id) || spec.Ammo.Any(item => item.Id == id)
         || spec.Components.Any(item => item.Id == id && item.Kind is ComponentKind.HeatSink or ComponentKind.JumpJet);
@@ -128,6 +138,12 @@ public static class Repairs
             : structurePoints / (double)spec.StructureTotal * mech.Definition.Tonnage * RepairTuning.StructureMassFraction;
         var days = armorTons * RepairTuning.ArmorDaysPerTon + structureTons * RepairTuning.StructureDaysPerTon;
         var cost = armorTons * RepairTuning.ArmorPricePerTon + structureTons * RepairTuning.StructurePricePerTon;
+        if (all && mech.ReclamationDue)
+        {
+            var fee = RepairTuning.ReclamationFee(mech.Definition);
+            cost += fee;
+            lines.Add(FormattableString.Invariant($"Wreck Reclamation · {mech.Definition.Tonnage} t · {fee:N0} C-bills"));
+        }
         if (armorPoints > 0) lines.Add($"Armor {Tons(armorTons)} t");
         if (structurePoints > 0) lines.Add($"Structure {Tons(structureTons)} t");
         var spares = new Dictionary<string, int>(StringComparer.Ordinal);

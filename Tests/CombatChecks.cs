@@ -151,6 +151,7 @@ internal static partial class CombatChecks
         CheckDetection(check);
         CheckSensors(check);
         CheckSystemsOfficer(check);
+        CheckSpecialistBonuses(check);
         CheckDamage(check);
         CheckNavigation(check);
         CheckFollowing(check);

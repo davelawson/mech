@@ -57,6 +57,7 @@ public partial class NegotiationPanel : Control
     private readonly List<string> _ledgerTexts = [];
 
     private Negotiation? _negotiation;
+    private bool _readRoom, _lastWord, _counteroffer;
     private bool _held;
     private bool _compact;
 
@@ -546,6 +547,9 @@ public partial class NegotiationPanel : Control
         if (offerId is null || board.Available.All(item => item.Id != offerId)) { _negotiation = null; return; }
         var negotiation = _negotiation = board.NegotiationFor(offerId, campaign.Reputation);
         _held = board.Current is not null;
+        _readRoom = campaign.Roster?.Has(Specialty.ReadRoom) == true;
+        _lastWord = campaign.Roster?.Has(Specialty.LastWord) == true;
+        _counteroffer = campaign.Roster?.Has(Specialty.Counteroffer) == true;
 
         RecordRoundIfAdvanced(negotiation);
 
@@ -576,11 +580,11 @@ public partial class NegotiationPanel : Control
         _liaisonStanding.Text = string.IsNullOrEmpty(standingText) ? "Independent / Untracked" : $"Standing: {standingText}";
         _liaisonStanding.AddThemeColorOverride("font_color", standingColor);
 
-        _patience.Text = negotiation.PatienceWord;
+        _patience.Text = _readRoom ? $"{Math.Max(0, negotiation.Patience):0.##}" : negotiation.PatienceWord;
         var (patLevel, patColor) = PatienceBand(negotiation.PatienceWord);
         _patience.AddThemeColorOverride("font_color", patColor);
         _patienceMeter.SetBand(patLevel, patColor, active: true);
-        _patienceMeter.TooltipText = $"Employer patience: {negotiation.PatienceWord}.\nShown only as a band; each round reduces patience further.";
+        _patienceMeter.TooltipText = _readRoom ? $"Remaining patience · {_patience.Text}" : $"Employer patience: {negotiation.PatienceWord}.\nShown only as a band; each round reduces patience further.";
         _signalScope.SetSignal(negotiation.Closed ? 0 : patLevel, negotiation.Closed ? CriticalColor : patColor);
 
         _rounds.Text = negotiation.Rounds switch
@@ -593,7 +597,8 @@ public partial class NegotiationPanel : Control
         UpdateChannelBadges(negotiation);
         UpdateLastResultAndLedger(negotiation);
 
-        Proposal = negotiation.Standing;
+        Proposal = _counteroffer && (negotiation.CanPropose || negotiation.FinalRound(_lastWord))
+            ? negotiation.Counteroffer ?? negotiation.Standing : negotiation.Standing;
         ShowProposal();
         Layout();
     }
@@ -644,6 +649,10 @@ public partial class NegotiationPanel : Control
         else if (negotiation.Closed)
         {
             pillText = "BROKEN OFF"; dotText = "● CLOSED"; color = CriticalColor;
+        }
+        else if (negotiation.FinalRound(_lastWord))
+        {
+            pillText = "LAST WORD"; dotText = "● FINAL"; color = Ui.Gold;
         }
         else if (negotiation.Exhausted)
         {
@@ -831,7 +840,7 @@ public partial class NegotiationPanel : Control
         return current with { Payment = nextPay, InsuranceLimit = nextIns };
     }
 
-    private bool CanEdit => LeaderControls && !_held && _negotiation is { CanPropose: true };
+    private bool CanEdit => LeaderControls && !_held && _negotiation is { } deal && (deal.CanPropose || deal.FinalRound(_lastWord));
 
     private void ShowProposal()
     {
@@ -884,12 +893,12 @@ public partial class NegotiationPanel : Control
         ConfigureTradeButton(TradePayToInsuranceButton, TryTradePayToInsurance(proposal),
             "Shift payment into insurance limit at zero extra demand (Certain).", disabledTip);
 
-        // Proposal assessment (strictly band words & band-driven discrete meters — never numbers!)
-        var refusal = negotiation.Refusal(proposal);
+        // Only Read the Room reveals the figures behind the bands.
+        var refusal = negotiation.Refusal(proposal, _lastWord);
         var changed = proposal != standing;
         ProposalAssessment? assessment = null;
 
-        if (negotiation.Closed || negotiation.Exhausted || _held || !changed)
+        if (negotiation.Closed || negotiation.Exhausted && !negotiation.FinalRound(_lastWord) || _held || !changed)
         {
             _acceptanceWord.Text = "—";
             _acceptanceWord.AddThemeColorOverride("font_color", Ui.Muted);
@@ -906,7 +915,7 @@ public partial class NegotiationPanel : Control
         {
             assessment = negotiation.Assess(proposal);
             var (accLevel, accColor) = AcceptanceBand(assessment.AcceptanceWord);
-            _acceptanceWord.Text = assessment.AcceptanceWord;
+            _acceptanceWord.Text = _readRoom ? $"{(1 - assessment.RefusalChance) * 100:0.##}%" : assessment.AcceptanceWord;
             _acceptanceWord.AddThemeColorOverride("font_color", accColor);
             _acceptanceMeter.SetBand(accLevel, accColor, active: true);
 
@@ -944,6 +953,8 @@ public partial class NegotiationPanel : Control
         _hint.Text = !LeaderControls ? "The leader is negotiating these terms."
             : _held ? "Abandon your current mission before negotiating or accepting another offer."
             : negotiation.Closed ? "You walked away from this offer. It can no longer be accepted."
+            : _counteroffer && proposal == negotiation.Counteroffer && CanEdit ? "Counteroffer · Submit these terms for guaranteed acceptance, or adjust them."
+            : negotiation.FinalRound(_lastWord) ? "Last Word · One proposal remains. Offer an even trade or a concession."
             : negotiation.Exhausted ? "The employer's patience is exhausted: accept the standing terms or walk away."
             : changed ? "Click Propose Terms to submit your changes, or Accept Mission to take the standing terms as-is."
             : "Adjust terms with − / + (Shift for 100k), mouse wheel, or Even Trades. Every proposal uses up patience, whatever the answer.";
@@ -1028,7 +1039,7 @@ public partial class NegotiationPanel : Control
         _ => (6, CriticalColor),
     };
 
-    private static string BuildLiaisonQuote(Negotiation negotiation, ProposalAssessment? draft, bool changed, long valueDiff)
+    private string BuildLiaisonQuote(Negotiation negotiation, ProposalAssessment? draft, bool changed, long valueDiff)
     {
         var party = negotiation.Offer.Employer;
         if (negotiation.Closed) return Quote(party,
@@ -1041,6 +1052,7 @@ public partial class NegotiationPanel : Control
             pirates: "“Your loss. We'll find someone with more nerve.”",
             local: "“We're done here. Good luck finding better work in-sector.”");
 
+        if (negotiation.FinalRound(_lastWord)) return "“One last proposal. Keep it within the agreed budget.”";
         if (negotiation.Exhausted) return Quote(party,
             davion: "“That is my final authority. Sign the standing terms or pass.”",
             kurita: "“No further revisions will be heard. Accept as it stands, or leave.”",

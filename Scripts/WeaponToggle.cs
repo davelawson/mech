@@ -38,7 +38,7 @@ public partial class WeaponToggle : Button
     public void Display(string status, string? chance, int? shots)
     {
         (_status, _chance, _shots) = (status, chance, shots);
-        Loaded = (float)Math.Clamp(1 - _weapon.Remaining / Math.Max(.01, CombatRules.Cooldown(_weapon.Spec)), 0, 1);
+        Loaded = (float)Math.Clamp(1 - _weapon.Remaining / Math.Max(.01, _weapon.Cooldown), 0, 1);
         if (ButtonPressed == _weapon.Enabled) _pendingUntil = 0;
         else if (Time.GetTicksMsec() / 1000d >= _pendingUntil) SetPressedNoSignal(_weapon.Enabled);
         QueueRedraw();

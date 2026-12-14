@@ -128,6 +128,14 @@ public static class MarketTuning
 public static class EquipmentMarket
 {
     /// <summary>An item's base price, the same in every market.</summary>
+    internal static long PurchaseCost(string storageId, int count, bool wholesale)
+    {
+        var price = Price(storageId) * count;
+        return wholesale && count >= 2 ? price * 9 / 10 : price;
+    }
+    internal static long PurchaseCost(IEnumerable<string> items, ForceRoster roster) =>
+        items.GroupBy(id => id).Sum(group => PurchaseCost(group.Key, group.Count(), roster.Has(Specialty.Wholesale)));
+
     public static long Price(string storageId) => MarketTuning.Spec(storageId)?.Price ?? throw new ArgumentException($"{storageId} is not sold.");
 }
 
@@ -175,6 +183,14 @@ public sealed class SystemMarket
         for (var i = 0; i < fill; i++) _items.Add(Draw(random));
         for (var i = fill; i < replace; i++) { _items.RemoveAt(random.Next(_items.Count)); _items.Add(Draw(random)); }
         Refreshed = date;
+    }
+
+    internal IReadOnlySet<string> ShortagesTomorrow(DateOnly date, Random random)
+    {
+        // Preserve item order: the daily rollover selects by index.
+        var forecast = new SystemMarket(StarChart.Instance[SystemId], Refreshed, _items);
+        forecast.Refresh(date.AddDays(1), random);
+        return _items.Except(forecast._items).ToHashSet(StringComparer.Ordinal);
     }
 
     private string Draw(Random random)

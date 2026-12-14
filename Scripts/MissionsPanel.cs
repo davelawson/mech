@@ -843,8 +843,14 @@ public partial class MissionsPanel : Control
             foreach (var part in offer.OppositionParts)
             {
                 var adj = RelativeStrength.Adjective(part.Tonnage, companyTonnage);
-                _oppositionList.AddChild(new ThreatRow(part.Name, adj));
+                var row = new ThreatRow(part.Name, adj);
+                _oppositionList.AddChild(row);
+                var details = OppositionDetails(offer, part.Name, _campaign.Roster);
+                if (details.Length > 0) row.TooltipText = details;
             }
+
+            if (_campaign.Roster?.Has(Specialty.Intel) == true)
+                Ui.Label(_oppositionList, "Hover over a group for specialist intel", 11, Ui.Gold);
 
             // Planetary world & climate
             var system = StarChart.Instance[offer.SystemId];
@@ -999,6 +1005,11 @@ public partial class MissionsPanel : Control
             + $"\nINSURANCE  Up to {CBills(offer.InsuranceLimit)}\nLOCATION  {StarChart.Instance[offer.SystemId].Name}"
             + $"\nBIOME  {StarChart.Instance[offer.SystemId].BiomeText}";
     }
+
+    internal static string OppositionDetails(MissionOffer offer, string group, ForceRoster? roster) =>
+        roster?.Has(Specialty.Intel) == true
+            ? string.Join("\n", offer.OppositionGroups().Single(part => part.Key == group).Select(enemy => UnitCatalog.Spec(enemy.MechId).DisplayName))
+            : "";
 
     /// <summary>Each part of the opposition and its relative strength against the company's tonnage in lances, one per line.
     /// The mechs, their pilots and their tonnage are not told.</summary>

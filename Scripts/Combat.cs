@@ -32,6 +32,7 @@ public sealed record DeployedMechReport(string MechId, LocationCondition[] Locat
     public bool Ejected { get; init; }
     public bool AutoEjected { get; init; }
     public bool MechDestroyed { get; init; }
+    public string[] RecoveredParts { get; init; } = [];
     public InjuryCause[] InjuryCauses { get; init; } = [];
 }
 /// <summary>An enemy mech's condition when a mission battle ends, keyed by its battlefield id; salvage is drawn from it.</summary>
@@ -136,7 +137,8 @@ public static partial class CombatRules
     /// <summary>The short form for small cards: "40/60 km/h · J 120 m".</summary>
     public static string CompactMovement(MechSpec spec) =>
         $"{KilometresPerHour(WalkPoints(spec))}/{KilometresPerHour(RunPoints(spec))} km/h" + (spec.Jump > 0 ? $" · J {JumpMetres(spec.Jump)} m" : "");
-    public static float Cooldown(WeaponSpec weapon) => WeaponDefinitions.Of(weapon.Kind).Cooldown;
+    public static float Cooldown(WeaponSpec weapon, bool ballistics = false) =>
+        WeaponDefinitions.Of(weapon.Kind).Cooldown * (ballistics && IsAutocannon(weapon.Kind) ? .8f : 1f);
     public static int Damage(WeaponSpec weapon) => weapon.DamageProfile.PacketDamage;
     /// <summary>Armor, structure and damage count tenths of a stock point, so every value stays whole.</summary>
     public const int DamageScale = 10;
@@ -190,8 +192,8 @@ public static partial class CombatRules
     /// <summary>A laser's damage falls evenly from full at no distance to this share at its maximum range.</summary>
     public const double LaserDamageAtMaximumRange = .5;
     /// <summary>A laser's damage at <paramref name="distance"/>, rounded to whole tenths of a stock point, halves away from zero.</summary>
-    public static int LaserRangeDamage(int damage, float distance, float maximumRange) => (int)Math.Round(
-        damage * (1 - (1 - LaserDamageAtMaximumRange) * Math.Clamp(distance / maximumRange, 0, 1)), MidpointRounding.AwayFromZero);
+    public static int LaserRangeDamage(int damage, float distance, float maximumRange, bool optics = false) => (int)Math.Round(
+        damage * (1 - (1 - LaserDamageAtMaximumRange) * (optics ? .5 : 1) * Math.Clamp(distance / maximumRange, 0, 1)), MidpointRounding.AwayFromZero);
     /// <summary>The first half of a laser burn rounds up.</summary>
     public static int LaserFirstHalf(int damage) => (damage + 1) / 2;
     // 2d6 hit-location weights in 36ths; they also weight a laser's sweep into an adjacent location.
@@ -235,18 +237,43 @@ public sealed class CombatWeapon
 {
     public WeaponSpec Spec { get; }
     public float MinimumRange => CombatRules.MinimumRangeMetres(Spec.Minimum, Spec.Maximum);
-    public float MaximumRange => CombatRules.MaximumRangeMetres(Spec.Maximum);
+    public float MaximumRange => CombatRules.MaximumRangeMetres(Spec.Maximum) * (_longRange ? 1.1f : 1f);
+    public float Cooldown => CombatRules.Cooldown(Spec, _ballistics);
+    internal int IndirectPenalty => _longRange ? 0 : CombatRules.IndirectFireModifier;
+    private readonly bool _longRange, _ballistics, _optics;
+    internal double FullyChargedSeconds { get; set; }
+    internal void AdvanceCooldown(double seconds, bool capacitor)
+    {
+        if (capacitor && CombatRules.IsPpc(Spec.Kind))
+            FullyChargedSeconds += Math.Max(0, seconds - Remaining);
+        Remaining = Math.Max(0, Remaining - seconds);
+    }
+    internal string? MissTarget { get; set; }
+    internal int Misses { get; set; }
     /// <summary>Where a mech likes to fight with this weapon: a third of its reach, outside its minimum range.</summary>
     public float PreferredRange => Math.Max(MinimumRange, MaximumRange / 3);
     public bool Enabled { get; set; } = true;
     public double Remaining { get; internal set; }
-    public int Damage => CombatRules.Damage(Spec);
+    public int Damage
+    {
+        get
+        {
+            var damage = CombatRules.Damage(Spec);
+            return FullyChargedSeconds + 1e-9 >= 5 ? damage + damage / 4 : damage;
+        }
+    }
     /// <summary>The damage a hit deals at <paramref name="distance"/>: a laser's falls off with range, every other weapon's is
     /// <see cref="Damage"/>.</summary>
-    public int DamageAt(float distance) => CombatRules.IsLaser(Spec.Kind) ? CombatRules.LaserRangeDamage(Damage, distance, MaximumRange) : Damage;
+    public int DamageAt(float distance) => CombatRules.IsLaser(Spec.Kind) ? CombatRules.LaserRangeDamage(Damage, distance, MaximumRange, _optics) : Damage;
     /// <summary>This weapon's record over the battle, for the post-battle summary.</summary>
     public WeaponTally Tally { get; internal set; } = new();
-    internal CombatWeapon(WeaponSpec spec) { Spec = spec; }
+    internal CombatWeapon(WeaponSpec spec, Specialty benefits = default)
+    {
+        Spec = spec;
+        _longRange = benefits.HasFlag(Specialty.Lrm) && CombatRules.IsLrm(spec.Kind);
+        _ballistics = benefits.HasFlag(Specialty.Ballistics);
+        _optics = benefits.HasFlag(Specialty.LaserOptics);
+    }
 }
 
 /// <summary>A private copy of deployed condition. No reference to an owned mech or campaign is retained.</summary>
@@ -311,6 +338,23 @@ public sealed partial class CombatUnit
     /// <summary>The pilot's banked skill gain checks as the battle began; none outside missions.</summary>
     public SkillProgress Progress { get; init; } = SkillProgress.None;
     internal SystemsSkills Systems { get; init; }
+    internal Specialty Benefits { get; }
+    internal bool Has(Specialty skill) => (Benefits & skill) != 0;
+    internal string? SnapTarget { get; set; }
+    internal string? LastLrmTarget { get; set; }
+    internal IReadOnlyList<CombatUnit> FireTeam { get; set; } = [];
+    internal double Afterburn { get; set; }
+    internal bool EmpBlast { get; set; }
+    internal bool FamiliarLance { get; init; }
+    internal bool TraumaSave { get; set; }
+    internal bool SafeEjection { get; set; }
+    internal bool RerollArmoredHit(MechLocation location, Vector2 from)
+    {
+        var rear = RearHitFrom(from);
+        int Armor(CombatLocation part) => rear && CombatRules.IsTorso(part.Location) ? part.RearArmor : part.Armor;
+        var hit = Locations[location];
+        return hit.Structure > 0 && Armor(hit) > 0 && Locations.Values.Any(part => part.Structure > 0 && Armor(part) == 0);
+    }
     /// <summary>How the pilot used their skills this battle, for the skill gain checks after it.</summary>
     public SkillUse Use { get; internal set; } = SkillUse.None;
     /// <summary>Where the unit stood when movement was last counted toward Piloting use.</summary>
@@ -320,7 +364,7 @@ public sealed partial class CombatUnit
     public int InterferenceAimModifier => InterferenceRemaining > 0 ? CombatRules.InterferenceModifier : 0;
     internal CombatUnit(string id, MechSpec spec, WarriorSpec warrior, CombatSide side,
         IEnumerable<LocationCondition> locations, IEnumerable<EquipmentCondition> equipment,
-        IEnumerable<AmmoCondition> ammo, Vector2 position, int? lance = null, int? group = null)
+        IEnumerable<AmmoCondition> ammo, Vector2 position, int? lance = null, int? group = null, Specialty benefits = default)
     {
         Id = id; Spec = spec; Warrior = warrior; Side = side; Position = Destination = Post = position; Lance = side == CombatSide.Friendly ? lance ?? 0 : null;
         Group = side == CombatSide.Enemy ? group : null;
@@ -331,7 +375,8 @@ public sealed partial class CombatUnit
         _hits = items.ToDictionary(item => item.Id, item => Repairs.Hits(spec, item));
         _layout = CriticalLayout.For(spec);
         _ammo = ammo.ToArray(); Ammo = Array.AsReadOnly(_ammo);
-        Weapons = Array.AsReadOnly(spec.Weapons.Select(item => new CombatWeapon(item)).ToArray());
+        Benefits = benefits;
+        Weapons = Array.AsReadOnly(spec.Weapons.Select(item => new CombatWeapon(item, benefits)).ToArray());
         DesiredSpeed = Math.Max(CombatRules.MinimumDesiredSpeed, CombatRules.MovementSpeed(spec, MovementMode.Walk));
         // A damage-weighted preference keeps mixed loadouts relevant.
         var usable = Weapons.Where(WeaponUsable).ToArray();
@@ -381,7 +426,7 @@ public sealed partial class CombatUnit
     public bool Active => Status == CombatStatus.Active;
     /// <summary>The MechWarrior dies when the head is destroyed or a critical hit strikes the cockpit, unless they ejected first.
     /// A destroyed center torso always ejects the pilot before any overkill reaches the head.</summary>
-    public bool WarriorKilled => !Ejected && (Spec.IsVehicle ? CrewKilled : !Intact(MechLocation.Head) || CockpitHit);
+    public bool WarriorKilled => !Ejected && (Spec.IsVehicle ? CrewKilled : !Intact(MechLocation.Head) || CockpitHit && !TraumaSave);
     public bool Defeated => IsDefeated(Status);
     /// <summary>Out of the fight. An extracted mech counts too: nothing can target, follow or order it any longer; so does an inbound
     /// reinforcement until it arrives.</summary>
@@ -419,10 +464,18 @@ public sealed partial class CombatUnit
     /// <summary>An explosion bypasses armour only in its original location. Excess damage follows the same rules as any other hit.</summary>
     internal void ApplyInternalDamage(MechLocation location, int damage) => ResolveDamage(location, damage, null, internalHit: true);
 
-    private void ResolveDamage(MechLocation location, int damage, Vector2? attackFrom, bool internalHit)
+    /// <summary>Explosive Rounds double only the portion spent on structure. Unspent damage transfers at normal strength.
+    /// Returns the bonus actually absorbed so the impact log and shooter receive the same credit.</summary>
+    internal int ResolveDamage(MechLocation location, int damage, Vector2? attackFrom, bool internalHit, bool explosive = false)
     {
         if (damage < 0) throw new ArgumentOutOfRangeException(nameof(damage));
-        if (Spec.IsVehicle) { ApplyVehicleDamage(location, damage); return; }
+        var bonus = 0;
+        if (Spec.IsVehicle)
+        {
+            if (explosive && Locations.TryGetValue(location, out var hull)) bonus = Math.Min(Math.Max(0, damage - hull.Armor), hull.Structure / 2);
+            ApplyVehicleDamage(location, damage + bonus);
+            return bonus;
+        }
         while (damage > 0)
         {
             var part = Locations[location];
@@ -432,12 +485,17 @@ public sealed partial class CombatUnit
                 var armor = internalHit ? 0 : Math.Min(damage, rear ? part.RearArmor : part.Armor);
                 if (rear) part.RearArmor -= armor; else part.Armor -= armor;
                 damage -= armor;
+                if (explosive)
+                {
+                    var extra = Math.Min(damage, part.Structure / 2);
+                    damage += extra; bonus += extra;
+                }
                 var structure = Math.Min(damage, part.Structure); part.Structure -= structure; damage -= structure;
                 AbsorbedArmor += armor; AbsorbedStructure += structure;
                 if (part.Structure == 0)
                 {
                     // Isolate only the hit that broke the limb. Later hits on the missing limb still transfer.
-                    if (Systems.DamageIsolation && location is MechLocation.LeftArm or MechLocation.RightArm or MechLocation.LeftLeg or MechLocation.RightLeg) return;
+                    if (Systems.DamageIsolation && location is MechLocation.LeftArm or MechLocation.RightArm or MechLocation.LeftLeg or MechLocation.RightLeg) return bonus;
                     if (location == MechLocation.CenterTorso) AutoEject();
                     if (location == MechLocation.LeftTorso) DestroyAttachedArm(MechLocation.LeftArm);
                     if (location == MechLocation.RightTorso) DestroyAttachedArm(MechLocation.RightArm);
@@ -456,6 +514,7 @@ public sealed partial class CombatUnit
             location = next.Value;
             internalHit = false;
         }
+        return bonus;
     }
     /// <summary>A destroyed center torso throws the pilot clear before any overkill reaches the head.</summary>
     internal void AutoEject() { if (!Ejected && Intact(MechLocation.Head) && !CockpitHit && !CrewKilled) { Ejected = true; AutoEjected = true; Injuries++; } }
@@ -613,9 +672,10 @@ public sealed partial class CombatSimulation
         var force = DeployedForce(roster, selected);
         var combatSeed = seed ?? Random.Shared.Next();
         var enemies = opponent == SimulationOpponent.Randomized ? DraftOpposition(force, new Random(combatSeed)) : null;
-        var systems = SystemsSkills.From(roster);
+        var systems = SystemsSkills.From(roster); var benefits = roster.Benefits;
         var friendly = force.Select(source => Deployed(source, roster.Pilot(source)!.Spec, pristine: opponent == SimulationOpponent.Mirror)
-            with { Systems = systems }).ToArray();
+            with { Systems = systems, Benefits = DeploymentBenefits(roster, source, benefits),
+                FamiliarLance = source.Lance is not null && roster.Pilot(source)!.LastLance == source.Lance }).ToArray();
         var enemy = force.Select((source, i) => enemies is null ? Deployed(source, roster.Pilot(source)!.Spec, pristine: true)
             : Deployed(enemies[i].Mech, enemies[i].Pilot, pristine: true)).ToArray();
         if (terrain is not null) return Deploy(friendly, enemy, combatSeed, terrain, terrainEdge, dropPhase);
@@ -634,9 +694,10 @@ public sealed partial class CombatSimulation
         int? seed = null, int? terrainSeed = null, Biome? biome = null, bool dropPhase = false, BattlefieldTerrain? terrain = null)
     {
         var force = DeployedForce(roster, selected);
-        var systems = SystemsSkills.From(roster);
+        var systems = SystemsSkills.From(roster); var benefits = roster.Benefits;
         var friendly = force.Select(source => Deployed(source, roster.Pilot(source)!.Spec, pristine: false)
-            with { Progress = roster.Pilot(source)!.Progress, Systems = systems }).ToArray();
+            with { Progress = roster.Pilot(source)!.Progress, Systems = systems, Benefits = DeploymentBenefits(roster, source, benefits),
+                FamiliarLance = source.Lance is not null && roster.Pilot(source)!.LastLance == source.Lance }).ToArray();
         var enemy = offer.Opposition.Select((item, i) => Stock(UnitCatalog.Spec(item.MechId), MissionTuning.EnemyPilot(item, i + 1))
             with { Group = item.Group, Wave = item.Wave }).ToArray();
         var world = biome ?? StarChart.Instance[offer.SystemId].Biome ?? Biome.Valley;
@@ -669,7 +730,10 @@ public sealed partial class CombatSimulation
     /// <summary>Progress is the pilot's banked skill gain checks, carried only into missions, where skills can grow.</summary>
     private sealed record DeployedMech(string Id, MechSpec Spec, WarriorSpec Pilot, IEnumerable<LocationCondition> Locations,
         IEnumerable<EquipmentCondition> Equipment, IEnumerable<AmmoCondition> Ammo, int? Lance = null, int? Group = null, SkillProgress? Progress = null,
-        int? Wave = null, SystemsSkills Systems = default);
+        int? Wave = null, SystemsSkills Systems = default, Specialty Benefits = default, bool FamiliarLance = false);
+
+    private static Specialty DeploymentBenefits(ForceRoster roster, OwnedMech mech, Specialty benefits) =>
+        roster.Pilot(mech)!.LastMech == mech.Id ? benefits : benefits & ~Specialty.Familiarity;
 
     private static DeployedMech Deployed(OwnedMech source, WarriorSpec pilot, bool pristine) => pristine
         ? Stock(source.Spec, pilot) with { Id = source.Id, Lance = source.Lance }
@@ -696,7 +760,7 @@ public sealed partial class CombatSimulation
         simulation.SettleVehicles(simulation.Units);
         return simulation;
         static CombatUnit Unit(DeployedMech mech, string id, CombatSide side) =>
-            new(id, mech.Spec, mech.Pilot, side, mech.Locations, mech.Equipment, mech.Ammo, Vector2.Zero, mech.Lance) { Progress = mech.Progress ?? SkillProgress.None, Systems = mech.Systems };
+            new(id, mech.Spec, mech.Pilot, side, mech.Locations, mech.Equipment, mech.Ammo, Vector2.Zero, mech.Lance, benefits: mech.Benefits) { Progress = mech.Progress ?? SkillProgress.None, Systems = mech.Systems, FamiliarLance = mech.FamiliarLance };
     }
 
     /// <summary>The battlefield facts of a fought mission. Only victory succeeds; defeat, a draw or withdrawing fails.</summary>
@@ -710,7 +774,7 @@ public sealed partial class CombatSimulation
                 {
                     KillLog = [.. unit.KillLog], Death = unit.WarriorKilled ? unit.Death ?? new(Elapsed, null, null, null) : null, Ejected = unit.Ejected,
                     AutoEjected = unit.AutoEjected, MechDestroyed = !unit.Intact(MechLocation.CenterTorso), InjuryCauses = [.. unit.InjuryCauses],
-                    LedAdvanceAt = unit.Use.LedAdvanceAt
+                    LedAdvanceAt = unit.Use.LedAdvanceAt, RecoveredParts = unit.RecoveredItems()
                 }).ToArray(),
             Units.Count(unit => unit.Side == CombatSide.Enemy && !unit.WarriorKilled && !unit.Inbound))
         {
@@ -762,7 +826,15 @@ public sealed partial class CombatSimulation
     {
         Units = Array.AsReadOnly(units.ToArray()); Terrain = terrain ?? BattlefieldTerrain.Flat;
         var climate = Terrain.Biome is { } biome ? Biomes.Spec(biome) : null;
-        foreach (var unit in Units) unit.Climate = climate;
+        // Separate deterministic medical rolls keep the combat streams and co-op replicas in sync.
+        var medical = new Random(unchecked(seed ^ 0x346ea24));
+        foreach (var unit in Units)
+        {
+            unit.Climate = climate;
+            unit.TraumaSave = medical.Next(2) == 0 && unit.Has(Specialty.Trauma);
+            unit.SafeEjection = medical.Next(2) == 0 && unit.Has(Specialty.Ejection);
+            if (unit.Has(Specialty.Salvos | Specialty.Cohesion)) unit.FireTeam = Units.Where(other => other != unit && other.Side == unit.Side).ToArray();
+        }
         History = _history.AsReadOnly(); _random = new Random(seed); _seed = seed;
         // Critical hits draw from their own stream, so hit and location rolls stay as they were before criticals existed.
         _criticalRandom = new Random(unchecked(seed ^ CriticalSeedSalt));
@@ -809,7 +881,10 @@ public sealed partial class CombatSimulation
     {
         var target = Unit(targetId);
         foreach (var unit in ids.Distinct().Select(Unit).Where(item => !item.Defeated && item.Side != target.Side && Detected(item.Side, targetId) && !target.Defeated))
-        { unit.Order = CombatOrder.Attack; unit.AttackTarget = targetId; unit.FollowTarget = null; unit.NextFiringSearch = 0; unit.AiMove = AiMovement.Range; }
+        {
+            if (unit.Has(Specialty.Snap) && (unit.AttackTarget ?? unit.PriorityTarget) != targetId) unit.SnapTarget = targetId;
+            unit.Order = CombatOrder.Attack; unit.AttackTarget = targetId; unit.FollowTarget = null; unit.NextFiringSearch = 0; unit.AiMove = AiMovement.Range;
+        }
     }
     public void Follow(IEnumerable<string> ids, string targetId)
     {
@@ -827,7 +902,11 @@ public sealed partial class CombatSimulation
             if (targetId is null || (Unit(targetId).Side != unit.Side && Detected(unit.Side, targetId) && !Unit(targetId).Defeated))
             {
                 // A new priority target gets a fresh firing-position search.
-                if (unit.PriorityTarget != targetId) unit.NextFiringSearch = 0;
+                if (unit.PriorityTarget != targetId)
+                {
+                    unit.NextFiringSearch = 0;
+                    if (unit.Has(Specialty.Snap)) unit.SnapTarget = targetId;
+                }
                 unit.PriorityTarget = targetId;
             }
     }
@@ -878,8 +957,13 @@ public sealed partial class CombatSimulation
         foreach (var unit in Units.Where(item => !item.Defeated))
         {
             if (!unit.Airborne) unit.JumpRecharge = Math.Max(0, Math.Round(unit.JumpRecharge - CombatRules.StepSeconds, 9));
+            if (unit.Afterburn > 0)
+            {
+                unit.AddHeat(Math.Min(unit.Afterburn, CombatRules.StepSeconds));
+                unit.Afterburn = Math.Max(0, unit.Afterburn - CombatRules.StepSeconds);
+            }
             unit.AdvanceHeat(CombatRules.StepSeconds);
-            foreach (var weapon in unit.Weapons) weapon.Remaining = Math.Max(0, weapon.Remaining - delta);
+            foreach (var weapon in unit.Weapons) weapon.AdvanceCooldown(CombatRules.StepSeconds, unit.Has(Specialty.Capacitor));
             unit.InterferenceRemaining = Math.Max(0, Math.Round(unit.InterferenceRemaining - CombatRules.StepSeconds, 9));
             unit.AdvanceStandUp(CombatRules.StepSeconds, Elapsed);
             unit.AdvanceVehicle(CombatRules.StepSeconds);
@@ -913,10 +997,12 @@ public sealed partial class CombatSimulation
             var (discharge, due) = _projectiles[i];
             if (due > Elapsed + 1e-6) continue;
             _projectiles.RemoveAt(i--);
-            var wreck = !Unit(discharge.TargetId).Solid;
-            shots.Add(discharge with { To = Unit(discharge.TargetId).Position, Damage = wreck ? 0 : discharge.Damage, Splashes = wreck ? [] : discharge.Splashes, GeneratedHeat = 0,
+            var victim = Unit(discharge.TargetId);
+            var wreck = !victim.Solid;
+            var shooter = Unit(discharge.AttackerId);
+            shots.Add(discharge with { To = victim.Position, Damage = wreck ? 0 : discharge.Damage, Splashes = wreck ? [] : discharge.Splashes, GeneratedHeat = 0,
                 Impact = true, Wreck = wreck, DamageApplied = [], SystemsLost = [], TargetStatus = null });
-            if (!wreck) Unit(discharge.AttackerId).DamageDealt += discharge.TotalDamage;
+            if (!wreck) shooter.DamageDealt += discharge.Damage + discharge.Splash;
         }
         foreach (var unit in Units.Where(item => item.Active && !WindingDown))
         {
@@ -930,27 +1016,46 @@ public sealed partial class CombatSimulation
             {
                 if (!CombatRules.HeatPermits(volleyHeat, unit.HeatLimit, weapon.Spec)) continue;
                 // A shared bin emptied by an earlier weapon in this volley withholds the rest; they remain ready.
-                if (weapon.Spec.AmmoKind is { } ammo && !unit.ConsumeAmmo(ammo)) continue;
-                volleyHeat += weapon.Spec.Heat;
                 var chance = TerrainHitChance(unit, target, weapon);
+                // An earlier shot in this volley may have spent Snap Shot.
+                if (chance <= 0 || SavingAmmo(unit, target, weapon)) continue;
+                if (weapon.Spec.AmmoKind is { } ammo)
+                {
+                    if (unit.AmmoRemaining(ammo) == 0) continue;
+                    if (!unit.Has(Specialty.Conservation) || _random.Next(2) != 0) unit.ConsumeAmmo(ammo);
+                }
+                volleyHeat += weapon.Spec.Heat;
                 var spotter = IndirectSpotter(unit, target, weapon);
                 var salvo = CombatRules.FiresSalvo(weapon.Spec.Kind);
+                MechLocation AimLocation(bool landed)
+                {
+                    var first = RollLocation(target, unit.Position);
+                    return landed && unit.Has(Specialty.ConcentratedFire) && target.RerollArmoredHit(first, unit.Position)
+                        ? RollLocation(target, unit.Position) : first;
+                }
                 // Each missile rolls its own hit and location at the salvo's chance.
                 CombatMissile[] missiles = salvo ? Enumerable.Range(0, weapon.Spec.DamageProfile.ProjectileCount)
-                    .Select(_ => { var draw = HitRoll(); return new CombatMissile(draw < chance, draw, RollLocation(target, unit.Position)); }).ToArray() : [];
+                    .Select(_ => { var draw = HitRoll(); return new CombatMissile(draw < chance, draw, AimLocation(draw < chance)); }).ToArray() : [];
                 var roll = salvo ? missiles.Min(missile => missile.Roll) : HitRoll();
                 var hit = roll < chance;
-                var location = salvo ? (missiles.FirstOrDefault(missile => missile.Hit) ?? missiles[0]).Location : RollLocation(target, unit.Position);
+                var location = salvo ? (missiles.FirstOrDefault(missile => missile.Hit) ?? missiles[0]).Location : AimLocation(hit);
                 var laser = hit && CombatRules.IsLaser(weapon.Spec.Kind);
                 var shell = CombatRules.IsAutocannon(weapon.Spec.Kind);
                 var ppc = CombatRules.IsPpc(weapon.Spec.Kind);
                 var bullets = CombatRules.IsMachineGun(weapon.Spec.Kind);
                 // A burn only spreads to an adjacent location across a target in motion at the moment it is struck.
-                var second = !laser ? (MechLocation?)null : LaserSecondLocationOverride?.Invoke(location) ?? (target.InMotion ? RollAdjacentLocation(location, target) : location);
+                var second = !laser ? (MechLocation?)null : unit.Has(Specialty.BeamStabilization) ? location : LaserSecondLocationOverride?.Invoke(location) ?? (target.InMotion ? RollAdjacentLocation(location, target) : location);
                 var distance = unit.Position.DistanceTo(target.Position);
                 var burn = laser ? weapon.DamageAt(distance) : 0;
                 var damage = !hit ? 0 : laser ? CombatRules.LaserFirstHalf(burn)
                     : salvo ? missiles.Count(missile => missile.Hit) * weapon.Spec.DamageProfile.PerProjectile : weapon.Damage;
+                if (unit.SnapTarget == target.Id) unit.SnapTarget = null;
+                unit.LastLrmTarget = CombatRules.IsLrm(weapon.Spec.Kind) ? target.Id : null;
+                if (shell && unit.Has(Specialty.WalkingFire))
+                {
+                    weapon.Misses = hit ? 0 : weapon.MissTarget == target.Id ? Math.Min(3, weapon.Misses + 1) : 1;
+                    weapon.MissTarget = hit ? null : target.Id;
+                }
                 var shot = new CombatShot(unit.Id, target.Id, unit.Position, target.Position, weapon.Spec.Name, hit, location,
                     damage, weapon.Spec.Heat, hit ? CombatRules.FlamerHeat(weapon.Spec) : 0)
                 {
@@ -965,7 +1070,7 @@ public sealed partial class CombatSimulation
                 if (Patrol is not null) HeardFire(unit, target, shot);
                 if (laser) _burns.Add((shot, Elapsed + CombatRules.LaserSecondHalfDelay));
                 if (shot.InFlight && hit) _projectiles.Add((shot, Elapsed + shot.FlightSeconds));
-                weapon.Remaining = CombatRules.Cooldown(weapon.Spec); unit.ShotsFired++;
+                weapon.FullyChargedSeconds = 0; weapon.Remaining = weapon.Cooldown; unit.ShotsFired++;
                 weapon.Tally = weapon.Tally with { ShotsFired = weapon.Tally.ShotsFired + (salvo ? missiles.Length : 1),
                     Hits = weapon.Tally.Hits + (salvo ? missiles.Count(missile => missile.Hit) : hit ? 1 : 0) };
                 if (hit) { unit.Hits++; if (!shot.InFlight) unit.DamageDealt += damage; }
@@ -985,7 +1090,19 @@ public sealed partial class CombatSimulation
             _explosionArmor = _explosionStructure = 0; _fatalExplosion = null;
             var criticals = new List<CombatCritical>();
             // Each missile that reaches structure rolls for critical hits on its own; any other shot rolls once per location.
-            if (shot.Missiles.Count == 0) Strike(target, () => target.ApplyDamage(shot.Location, shot.Damage, shot.From), criticals);
+            var attacker = Unit(shot.AttackerId);
+            var weapon = attacker.Weapons.FirstOrDefault(item => item.Spec.Id == shot.WeaponId);
+            if (shot.Missiles.Count == 0)
+            {
+                var explosive = attacker.Has(Specialty.ExplosiveRounds) && weapon is not null && CombatRules.IsMachineGun(weapon.Spec.Kind);
+                var bonus = 0;
+                Strike(target, () => bonus = target.ResolveDamage(shot.Location, shot.Damage, shot.From, internalHit: false, explosive), criticals);
+                if (bonus > 0)
+                {
+                    shot = shot with { Damage = shot.Damage + bonus };
+                    attacker.DamageDealt += bonus;
+                }
+            }
             else foreach (var missile in shot.Missiles.Where(item => item.Hit))
                 Strike(target, () => target.ApplyDamage(missile.Location, shot.MissileDamage, shot.From), criticals);
             if (shot.Splash > 0)
@@ -995,7 +1112,9 @@ public sealed partial class CombatSimulation
                     foreach (var splash in shot.Splashes.GroupBy(item => item.Location)) target.ApplyDamage(splash.Key, splash.Sum(item => item.Damage), shot.From);
                 }, criticals);
                 target.InterferenceRemaining = CombatRules.InterferenceSeconds;
+                target.EmpBlast = attacker.Has(Specialty.EmpBlast);
             }
+            if (shot.TargetHeat > 0 && Unit(shot.AttackerId).Has(Specialty.Incendiary)) target.Afterburn = 3;
             if (target.Spec.IsVehicle && target.AbsorbedArmor + target.AbsorbedStructure > absorbedArmor + absorbedStructure)
                 VehicleHitEffects(target, shot, criticals);
             var damage = target.Locations.Values.Select(part => new CombatDamage(part.Location,
@@ -1024,7 +1143,6 @@ public sealed partial class CombatSimulation
             var kill = !CombatUnit.IsDefeated(status) && target.Defeated && Unit(shot.AttackerId).Side != target.Side;
             if (kill) Unit(shot.AttackerId).Kills++;
             RecordDeeds(shot, target, kill, !killed && target.WarriorKilled);
-            var weapon = Unit(shot.AttackerId).Weapons.FirstOrDefault(item => item.Spec.Id == shot.WeaponId);
             if (weapon is not null)
                 weapon.Tally = weapon.Tally with
                 {
@@ -1330,7 +1448,7 @@ public sealed partial class CombatSimulation
     /// <summary>Vegetation along the line of fire, or along a spotter's with the indirect-fire modifier; null with no line of fire.</summary>
     public double? TerrainModifier(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
         ShotTerrain(attacker, target, weapon) is { } terrain
-            ? terrain.Vegetation + (terrain.Spotter is null ? 0 : CombatRules.IndirectFireModifier) : null;
+            ? terrain.Vegetation + (terrain.Spotter is null ? 0 : weapon.IndirectPenalty) : null;
     /// <summary>The vegetation modifier along the line of fire, or along the spotter's line of an indirect shot; null with no line of fire.</summary>
     private (double Vegetation, CombatUnit? Spotter)? ShotTerrain(CombatUnit attacker, CombatUnit target, CombatWeapon weapon) =>
         Sight(attacker, target) ? (VegetationModifier(attacker.Position, target.Position), null)

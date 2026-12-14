@@ -24,7 +24,7 @@ public sealed record SkillProgress(int Gunnery = 0, int Piloting = 0, int Sensor
 /// identifying an enemy that a friendly is aiming at. FirstIdentified lists the enemies this pilot was first on the side to identify.
 /// LedAdvanceAt is when the pilot, first into a Take and Hold's objective, held it until it was taken.</summary>
 public sealed record SkillUse(int PilotingChecks = 0, int FootingKept = 0, float MetresInContact = 0, string[]? FirstIdentified = null,
-    double SoleSpotterSeconds = 0, int PressuredNerveChecks = 0, int HeldOn = 0, bool Stressed = false, double? LedAdvanceAt = null)
+    double SoleSpotterSeconds = 0, int PressuredNerveChecks = 0, int HeldOn = 0, bool Stressed = false, double? LedAdvanceAt = null, bool Broke = false, bool Rescued = false)
 {
     public static readonly SkillUse None = new();
     public IReadOnlyList<string> Identified => FirstIdentified ?? [];
@@ -93,13 +93,23 @@ public static class SkillGrowth
     }
 
     /// <summary>Rolls the mission's checks and returns the skills that succeeded, at most once each.</summary>
-    public static WarriorSkill[] Roll(Random random, WarriorSpec warrior, IReadOnlyList<double> scores, IReadOnlyList<int> extra)
+    public static WarriorSkill[] Roll(Random random, WarriorSpec warrior, IReadOnlyList<double> scores, IReadOnlyList<int> extra,
+        bool crossTraining = false, bool secondDraw = false)
     {
-        var drawn = Draw(random, scores);
+        var attempts = extra.ToArray();
+        attempts[(int)Draw(random, scores)]++;
+        if (secondDraw) attempts[(int)Draw(random, scores)]++;
+        if (crossTraining)
+        {
+            var available = Skills.Where(skill => !Maxed(Rating(warrior, skill))).ToArray();
+            if (available.Length == 0) return [];
+            foreach (var skill in Skills.Where(skill => Maxed(Rating(warrior, skill))))
+                for (var i = 0; i < attempts[(int)skill]; i++) attempts[(int)available[random.Next(available.Length)]]++;
+        }
         var gains = new List<WarriorSkill>();
         foreach (var skill in Skills)
         {
-            var checks = extra[(int)skill] + (skill == drawn ? 1 : 0);
+            var checks = attempts[(int)skill];
             var rating = Rating(warrior, skill);
             if (Maxed(rating)) continue;
             for (var i = 0; i < checks; i++)

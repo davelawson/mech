@@ -82,7 +82,7 @@ public sealed record ProposalAssessment(double Demand, double RefusalChance, dou
 /// <summary>A save's negotiation over one offer on the board. Rounds is the number reviewed; LastResult the latest review's.
 /// A walked-away offer is Closed and keeps its other fields as they ended.</summary>
 public sealed record NegotiationSnapshot(string OfferId, ContractTerms Standing, double InitialPatience, double Patience, int Rounds,
-    NegotiationResult? LastResult, bool Closed);
+    NegotiationResult? LastResult, bool Closed, bool LastWordUsed = false, ContractTerms? Counteroffer = null, bool Carried = false);
 
 /// <summary>A negotiation over one offer: the standing terms, the employer's patience and the rounds so far.
 /// It is open from its first proposal until the offer is accepted or the leader walks away. See docs/negotiation.md.</summary>
@@ -101,6 +101,10 @@ public sealed class Negotiation
     public bool Open => Rounds > 0 && !Closed;
     public bool Exhausted => Patience <= 0;
     public bool CanPropose => !Closed && !Exhausted;
+    public bool Carried { get; internal set; }
+    public bool LastWordUsed { get; private set; }
+    public ContractTerms? Counteroffer { get; private set; }
+    public bool FinalRound(bool lastWord) => lastWord && Exhausted && !Closed && !LastWordUsed;
     public string PatienceWord => NegotiationTuning.PatienceWord(Patience);
 
     /// <summary>A negotiation not yet begun: the offer's own terms, and patience set by the employer's reputation.</summary>
@@ -114,7 +118,7 @@ public sealed class Negotiation
     {
         Offer = offer; Initial = ContractTerms.Of(offer);
         Standing = save.Standing; InitialPatience = save.InitialPatience; Patience = save.Patience; Rounds = save.Rounds;
-        LastResult = save.LastResult; Closed = save.Closed;
+        LastResult = save.LastResult; Closed = save.Closed; LastWordUsed = save.LastWordUsed; Counteroffer = save.Counteroffer; Carried = save.Carried;
     }
 
     /// <summary>100 plus the exact reputation with the employer; pirates, who hold none, use 100.</summary>
@@ -133,8 +137,8 @@ public sealed class Negotiation
     }
 
     /// <summary>Why these terms cannot be proposed now; null when they can.</summary>
-    public string? Refusal(ContractTerms proposal) => Closed ? "Negotiations over this offer have been broken off."
-        : Exhausted ? "The employer's patience is exhausted: accept the standing terms or walk away."
+    public string? Refusal(ContractTerms proposal, bool lastWord = false) => Closed ? "Negotiations over this offer have been broken off."
+        : Exhausted && !FinalRound(lastWord) ? "The employer's patience is exhausted: accept the standing terms or walk away."
         : !proposal.Valid ? "No term can go below zero."
         : proposal == Standing ? "The proposal does not change the standing terms."
         : OffGrid(proposal.Payment, Standing.Payment) || OffGrid(proposal.InsuranceLimit, Standing.InsuranceLimit)
@@ -145,15 +149,29 @@ public sealed class Negotiation
 
     /// <summary>The employer reviews a proposal against a roll in [0, 1): it is refused when the roll falls below the refusal chance.
     /// Either way the round's cost is then paid.</summary>
-    public NegotiationResult Review(ContractTerms proposal, double roll)
+    public NegotiationResult Review(ContractTerms proposal, double roll, bool lastWord = false, bool counteroffer = false)
     {
-        if (Refusal(proposal) is { } reason) throw new InvalidOperationException(reason);
+        if (Refusal(proposal, lastWord) is { } reason) throw new InvalidOperationException(reason);
         var assessment = Assess(proposal);
         var result = roll < assessment.RefusalChance ? NegotiationResult.Refused : NegotiationResult.Accepted;
         if (result == NegotiationResult.Accepted) Standing = proposal;
+        LastWordUsed |= Exhausted;
+        Counteroffer = counteroffer && result == NegotiationResult.Refused ? SuggestTrade(proposal) : null;
         Patience -= assessment.Cost;
         Rounds++; LastResult = result;
         return result;
+    }
+
+    // Keep the requested increase when another term can pay for it. Round down to a legal, certain offer.
+    private ContractTerms? SuggestTrade(ContractTerms request)
+    {
+        long Floor(long amount) => Math.Max(0, amount / NegotiationTuning.CBillStep * NegotiationTuning.CBillStep);
+        var excess = request.Value - Standing.Value;
+        var pay = request with { Payment = Floor(request.Payment - excess) };
+        var insurance = request with { InsuranceLimit = Floor(request.InsuranceLimit - excess) };
+        var picks = request with { SalvagePicks = (int)Math.Max(0, (Standing.Value - request.Payment - request.InsuranceLimit) / NegotiationTuning.CBillsPerSalvagePick) };
+        ContractTerms[] choices = request.Payment > Standing.Payment ? [insurance, picks, pay] : [pay, insurance, picks];
+        return choices.FirstOrDefault(offer => offer != Standing && offer.Value <= Standing.Value && offer.Valid);
     }
 
     public void WalkAway()
@@ -162,13 +180,16 @@ public sealed class Negotiation
         Closed = true;
     }
 
-    public NegotiationSnapshot Snapshot() => new(Offer.Id, Standing, InitialPatience, Patience, Rounds, LastResult, Closed);
+    public NegotiationSnapshot Snapshot() => new(Offer.Id, Standing, InitialPatience, Patience, Rounds, LastResult, Closed, LastWordUsed, Counteroffer, Carried);
 
     public static Negotiation? Restore(MissionOffer offer, NegotiationSnapshot? save)
     {
         if (save is null || save.OfferId != offer.Id || save.Standing is not { Valid: true } || !double.IsFinite(save.InitialPatience)
             || !double.IsFinite(save.Patience) || save.Patience > save.InitialPatience || save.Rounds < 0
-            || save.Rounds == 0 && (save.Patience != save.InitialPatience || save.LastResult is not null || save.Standing != ContractTerms.Of(offer))
+            || save.LastWordUsed && (save.Rounds == 0 || save.Patience > 0)
+            || save.Counteroffer is { } terms && (save.LastResult != NegotiationResult.Refused || !terms.Valid || terms.Value > save.Standing.Value
+                || terms == save.Standing || OffGrid(terms.Payment, save.Standing.Payment) || OffGrid(terms.InsuranceLimit, save.Standing.InsuranceLimit))
+            || save.Rounds == 0 && (save.Carried || save.Patience != save.InitialPatience || save.LastResult is not null || save.Standing != ContractTerms.Of(offer))
             || save.Rounds > 0 && save.LastResult is null || save.LastResult is { } last && !Enum.IsDefined(last))
             return null;
         return new(offer, save);

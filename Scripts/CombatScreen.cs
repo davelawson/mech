@@ -947,6 +947,9 @@ public partial class CombatScreen : Control
     /// <summary>Shows a battle: one launched here, or a replica of the leader's.</summary>
     public void Begin(CombatSimulation simulation)
     {
+        EjectButton.TooltipText = _roster.Has(Specialty.Ejection)
+            ? "Ejection Specialist · 50% chance to avoid the ejection injury. The mech is disabled. Press twice to confirm."
+            : "The MechWarrior ejects: they survive, injured, and the mech is left disabled. Press twice to confirm.";
         Simulation = simulation; _launchTonnage = _roster.LanceTonnage;
         // A battle on screen waits for the leader to answer a surrender; a replica only shows the leader's.
         if (!simulation.Replica) simulation.PromptSurrender = true;
@@ -1407,7 +1410,7 @@ public partial class CombatScreen : Control
             // A victory with something to salvage waits for the leader's choice; anything else settles at once.
             // The other co-op players see the same pool, read-only, until the settlement arrives.
             var report = Simulation.MissionReport();
-            SalvagePool = report.Outcome == MissionOutcome.Success ? Salvage.Pool(report) : [];
+            SalvagePool = report.Outcome == MissionOutcome.Success ? Salvage.Pool(report, _roster.Has(Specialty.Wrecks)) : [];
             if (SalvagePool.Count == 0 && _settle is not null) _settlement = _settle(Simulation, []);
         }
         else SalvagePool = [];
@@ -1463,6 +1466,7 @@ public partial class CombatScreen : Control
     {
         SalvageChoices.Clear();
         RosterUi.Text(body, "SALVAGE", 16, Ui.Gold);
+        if (_roster.Has(Specialty.Bundling)) RosterUi.Text(body, "Salvage Bundling · Up to 3 matching heat sinks or jump jets per pick.", 13, Ui.Gold);
         foreach (var unit in SalvagePool.GroupBy(option => option.UnitId))
         {
             var enemy = Simulation!.Unit(unit.Key);
@@ -1470,24 +1474,40 @@ public partial class CombatScreen : Control
             var row = new HFlowContainer(); row.AddThemeConstantOverride("h_separation", 14); body.AddChild(row);
             foreach (var option in unit)
             {
+                var tooltip = SalvageTooltip(option, enemy, readOnly, _roster.Has(Specialty.Appraisal));
                 if (readOnly)
                 {
                     // Not word-wrapped: a wrapping label in a flow row shrinks to nothing and breaks after every letter.
                     var item = Ui.Label(row, option.WholeMech ? $"Whole mech · {Picks(option.Picks)}" : $"{option.Name} · {Picks(option.Picks)}", 13);
                     item.MouseFilter = MouseFilterEnum.Pass;
-                    item.TooltipText = option.WholeMech ? "Joins the hangar's reserves as it stands, with no pilot" : StoredTooltip(option);
+                    item.TooltipText = tooltip;
                     continue;
                 }
                 var choice = new CheckBox { Text = option.WholeMech ? $"Claim whole · {Picks(option.Picks)}" : $"{option.Name} · {Picks(option.Picks)}",
-                    FocusMode = FocusModeEnum.All, TooltipText = option.WholeMech ? "Joins your hangar's reserves as it stands, with no pilot" : StoredTooltip(option) };
+                    FocusMode = FocusModeEnum.All, TooltipText = tooltip };
                 row.AddChild(choice); SalvageChoices[option.Claim] = choice;
                 choice.Toggled += _ => RefreshSalvage();
             }
         }
     }
-    /// <summary>A salvaged item's tooltip: a weapon's figures, then where it goes.</summary>
-    private static string StoredTooltip(SalvageOption option) =>
-        DefinitionText.WeaponDetails(option.StorageId) is { } details ? $"{option.Name}\n{details}\nGoes into hangar storage" : "Goes into hangar storage";
+    internal static string SalvageTooltip(SalvageOption option, CombatUnit enemy, bool readOnly, bool appraisal)
+    {
+        var lines = new List<string>();
+        if (DefinitionText.WeaponDetails(option.StorageId) is { } details)
+        {
+            lines.Add(option.Name);
+            lines.Add(details);
+        }
+        if (appraisal)
+        {
+            var value = option.WholeMech ? MechValue.Value(enemy.Spec) : EquipmentMarket.Price(option.StorageId!);
+            lines.Add($"Market value{(option.WholeMech ? " (new)" : "")} · {HangarScreen.Money(value)}");
+        }
+        if (option.WholeMech && enemy.Status == CombatStatus.Destroyed)
+            lines.Add($"Wreck Reclamation · First full repair costs an extra {HangarScreen.Money(RepairTuning.ReclamationFee(enemy.Spec))}");
+        lines.Add(option.WholeMech ? $"Joins {(readOnly ? "the" : "your")} hangar's reserves as it stands, with no pilot" : "Goes into hangar storage");
+        return string.Join("\n", lines);
+    }
     private SalvageClaim[] ChosenSalvage() => SalvagePool.Select(option => option.Claim)
         .Where(claim => SalvageChoices.TryGetValue(claim, out var choice) && choice.ButtonPressed && !choice.Disabled).ToArray();
     /// <summary>A mech claimed whole cannot also be stripped; the count shows what extra picks will cost.</summary>
@@ -1497,7 +1517,8 @@ public partial class CombatScreen : Control
         var whole = SalvagePool.Where(option => option.WholeMech && SalvageChoices[option.Claim].ButtonPressed).Select(option => option.UnitId).ToHashSet();
         foreach (var option in SalvagePool.Where(option => !option.WholeMech))
             SalvageChoices[option.Claim].Disabled = whole.Contains(option.UnitId);
-        var picks = SalvagePool.Where(option => ChosenSalvage().Contains(option.Claim)).Sum(option => option.Picks);
+        var selected = ChosenSalvage().ToHashSet();
+        var picks = Salvage.Cost(SalvagePool.Where(option => selected.Contains(option.Claim)), _roster.Has(Specialty.Bundling));
         var over = Math.Max(0, picks - _mission.SalvagePicks); var limit = _mission.SalvagePicks + SalvageTuning.ExtraPicks;
         var cost = new List<string>();
         if (_mission.Employer.Faction is { } employer) cost.Add($"{Factions.Spec(employer).ShortName} −{over * -ReputationTuning.EmployerSalvagePerPick / ReputationTuning.Scale}");
@@ -1754,7 +1775,7 @@ public partial class CombatScreen : Control
             var cover = Simulation.VegetationModifier(unit.Position, target.Position);
             var spotter = firingTarget is null ? null : unit.Weapons.Where(weapon => weapon.Enabled && unit.WeaponUsable(weapon))
                 .Select(weapon => Simulation.IndirectSpotter(unit, firingTarget, weapon)).FirstOrDefault(item => item is not null);
-            _targetInfo.Text += spotter is not null ? $"\nIndirect fire · spotted by {Simulation.SlotLabel(spotter)} · +{CombatRules.IndirectFireModifier}"
+            _targetInfo.Text += spotter is not null ? $"\nIndirect fire · spotted by {Simulation.SlotLabel(spotter)} · +{(unit.Has(Specialty.Lrm) ? 0 : CombatRules.IndirectFireModifier)}"
                 : !clear ? "\nLine of fire blocked by terrain" : CombatRules.ModifierText(cover) != "+0" ? $"\nVegetation: {CombatRules.ModifierText(cover)} hit difficulty" : "\nClear line of fire";
         }
         var rearTarget = Simulation.SelectRearTarget(unit);

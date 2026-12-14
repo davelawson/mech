@@ -105,11 +105,61 @@ internal static class CampaignChecks
         TestMechSales(check);
         TestRecruitment(check);
         TestOfficers(check);
+        TestSpecialistBenefits(check);
     }
 
     /// <summary>A populous system where the DropShip orbits, so its hiring list has three slots.</summary>
     private static Campaign InOrbitAt(Campaign campaign, string systemId) => Campaign.Restore(campaign.Snapshot() with
         { Travel = new(systemId, null, null, 0, 0) });
+
+    private static void TestSpecialistBenefits(Action<bool, string> check)
+    {
+        var campaign = NewCompany(82);
+        var roster = campaign.Roster!;
+        roster.Appoint(new("qm", "Test", "mara-vale", OfficerPost.Quartermaster, ["Wholesale Agreements", "Speculator"]));
+        campaign.ViewMarket();
+        var market = campaign.OrbitMarket!;
+        var part = market.Items.First(item => item.Count >= 2).Id;
+        var cash = campaign.Cash; var quantity = roster.Stored(part);
+        campaign.BuyToStorage(part, 2);
+        check(cash - campaign.Cash == EquipmentMarket.Price(part) * 18 / 10 && roster.Stored(part) == quantity + 2,
+            "a bulk order pays the discounted price for two identical parts");
+        var inventory = market.Items.ToArray(); var shortages = campaign.ForecastMarket(market);
+        check(market.Items.SequenceEqual(inventory), "the forecast never consumes stock");
+        campaign.AdvanceOneDay(); campaign.ViewMarket();
+        check(shortages.SetEquals(inventory.Select(item => item.Id).Where(id => market.Stock(id) == 0)), "the market forecast matches actual rollover");
+        roster.DismissOfficer("qm");
+        check(EquipmentMarket.PurchaseCost([part, part], roster) == 2 * EquipmentMarket.Price(part), "dismissing the quartermaster restores standard pricing");
+
+        var mech = roster.Mechs.First(); var twin = roster.AddBoughtMech(mech.Definition, null);
+        roster.Appoint(new("maint", "Test", "mara-vale", OfficerPost.Maintenance, ["Assembly Line"]));
+        foreach (var item in new[] { mech, twin })
+            item.ApplyBattle(item.Locations.Select(location => location with { Armor = 0, RearArmor = 0 }).ToArray(), item.Equipment.ToArray());
+        var normal = Repairs.Estimate(twin, RepairScope.Armor)!;
+        campaign.OrderRepair(mech.Id, RepairScope.Armor);
+        var quoted = Repairs.Quote(roster, twin, normal)!;
+        campaign.OrderRepair(twin.Id, RepairScope.Armor);
+        check(quoted.Days == Math.Max(1, normal.Days / 2) && twin.Repair!.Days == quoted.Days && normal.Cost == quoted.Cost, "assembly line timing matches the quote and leaves cost unchanged");
+
+        var training = NewCompany(133);
+        var trainees = training.Roster!;
+        trainees.Appoint(new("instructor", "Test", "mara-vale", OfficerPost.Training, ["Classroom Instruction"]));
+        trainees.Appoint(new("doctor", "Test", "mara-vale", OfficerPost.Medical, ["Convalescent Training"]));
+        var student = trainees.Warriors.First(item => SkillGrowth.Skills.Any(skill => SkillGrowth.Rating(item.Spec, skill) > 5));
+        trainees.SetHealth(student.Id, WarriorHealth.Injured, training.Date.AddDays(40), training.Date);
+        for (var i = 0; i < 30; i++) training.AdvanceOneDay();
+        check(student.Health == WarriorHealth.Injured && SkillGrowth.Skills.Sum(skill => student.Progress[skill]) == 1,
+            "convalescent training admits injured pilots to the monthly classroom session");
+
+        var contracts = NewCompany(81);
+        contracts.Roster!.Appoint(new("deal", "Test", "mara-vale", OfficerPost.Negotiator, ["Cooling-Off Period"]));
+        var offer = contracts.Missions.Available.First(item => contracts.Missions.InReach(item, contracts.Date.AddDays(1), contracts.MissionOrigin, 0));
+        contracts.ProposeTerms(offer.Id, ContractTerms.Of(offer) with { Payment = offer.Payment == 0 ? 10_000 : 0 });
+        contracts.AdvanceOneDay();
+        check(contracts.Missions.OpenNegotiations.Single() is { Carried: true, Rounds: 1 }, "one reachable negotiation survives the night");
+        contracts.AdvanceOneDay();
+        check(contracts.Missions.OpenNegotiations.Count == 0, "the same negotiation cannot be protected for two nights");
+    }
 
     private static void TestOfficers(Action<bool, string> check)
     {
@@ -130,6 +180,9 @@ internal static class CampaignChecks
                 $"Senior {specialty} Specialist", $"Master {specialty} Specialist" };
             long[] salaries = [12_000, 46_000, 84_000, 126_000, 172_000];
             var generated = Enumerable.Range(0, 100).Select(_ => Officer.Generate(random, new PilotsInUse(), post)).ToArray();
+            check(generated.All(person => person.Expertise.Any(Officer.Implemented)
+                && person.Expertise.Count(Officer.Implemented) == Math.Min(person.Expertise.Length, Officer.Pool(post).Count(Officer.Implemented))),
+                $"{post} hires fill implemented slots before any proposals");
             check(generated.All(Officer.Valid) && generated.Select(item => item.Expertise.Length).Distinct().Order().SequenceEqual([1, 2, 3, 4, 5]),
                 $"{post} candidates span all five grades with distinct skills from their own pool");
             check(generated.All(item => item.Rank == ranks[item.Expertise.Length - 1] && item.Salary == salaries[item.Expertise.Length - 1]),
@@ -159,14 +212,28 @@ internal static class CampaignChecks
         Throws(() => WithListing(replacement with { Expertise = [pool[0], "Unknown"] }), check, "unknown expertise rejected");
         Throws(() => Campaign.Restore(save with { Roster = save.Roster! with { Officers = [officer, replacement] } }), check, "duplicate posts rejected");
         var systems = Officer.Pool(OfficerPost.Systems);
-        check(systems.Length == 5 && systems.ToHashSet().SetEquals(["Thermodynamics", "Cold Start", "Sensor Fusion", "Jump Braking", "Damage Isolation"]),
+        check(systems.Length == 5 && systems.ToHashSet().SetEquals(["Thermodynamics", "Hot Start", "Sensor Fusion", "Jump Braking", "Damage Isolation"]),
             "only the five implemented skills are in the Systems hiring pool");
-        var oldSystems = replacement with { Post = OfficerPost.Systems, Expertise = ["Damage Isolation", "Silent Running", "Thermodynamics", "Reactive Armour"] };
+        var oldMaintenance = replacement with { Post = OfficerPost.Maintenance, Expertise = ["Salvage Appraisal", "Assembly Line"] };
+        var appraiser = WithListing(oldMaintenance).OrbitOfficers.Single();
+        var hiredAppraiser = Campaign.Restore(save with { Roster = save.Roster! with { Officers = [oldMaintenance] } }).Roster!.Officers.Single();
+        check(appraiser.Expertise.SequenceEqual(["Battlefield Appraisal", "Assembly Line"]) && appraiser.Salary == oldMaintenance.Salary
+            && hiredAppraiser.Expertise.SequenceEqual(appraiser.Expertise), "appraisal migration preserves the skills and pay of hires and candidates");
+        var oldWeapons = replacement with { Post = OfficerPost.Weapons,
+            Expertise = ["Snap Shooting", "Machine Gun Specialist", "Electronic Warfare", "Ammo Discipline", "Fire for Effect"] };
+        var newWeapons = WithListing(oldWeapons).OrbitOfficers.Single();
+        var hiredWeapons = Campaign.Restore(save with { Roster = save.Roster! with { Officers = [oldWeapons] } }).Roster!.Officers.Single();
+        check(newWeapons.Expertise.SequenceEqual(["Snap Shot", "Explosive Rounds", "EMP Blast", "Ammo Conservation", "Fire for Effect"])
+            && hiredWeapons.Expertise.SequenceEqual(newWeapons.Expertise) && hiredWeapons.Salary == oldWeapons.Salary,
+            "renamed Weapons skills keep their slots and salary for candidates and hires");
+        Throws(() => WithListing(oldWeapons with { Expertise = ["Snap Shooting", "Snap Shot"] }), check, "duplicate renamed Weapons skills rejected");
+        var oldSystems = replacement with { Post = OfficerPost.Systems, Expertise = ["Damage Isolation", "Silent Running", "Thermodynamics", "Reactive Armour", "Cold Start"] };
         var migrated = WithListing(oldSystems).OrbitOfficers.Single();
         var incumbent = Campaign.Restore(save with { Roster = save.Roster! with { Officers = [oldSystems] } }).Roster!.Officers.Single();
         check(Officer.Valid(migrated) && migrated.Salary == oldSystems.Salary && migrated.Expertise[0] == "Damage Isolation"
-            && migrated.Expertise[2] == "Thermodynamics" && migrated.Expertise.SequenceEqual(incumbent.Expertise),
+            && migrated.Expertise[2] == "Thermodynamics" && migrated.Expertise[4] == "Hot Start" && migrated.Expertise.SequenceEqual(incumbent.Expertise),
             "retired Systems skills are replaced consistently for candidates and employees, preserving active skills and pay");
+        Throws(() => WithListing(oldSystems with { Expertise = ["Cold Start", "Hot Start"] }), check, "a renamed skill cannot be counted twice");
         Throws(() => WithListing(oldSystems with { Expertise = ["Silent Running", "Unknown"] }), check, "migration rejects unknown skills");
         Throws(() => WithListing(oldSystems with { Expertise = ["Silent Running", "Silent Running"] }), check, "migration rejects duplicate skills");
         var other = WithListing(replacement);

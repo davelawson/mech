@@ -57,6 +57,8 @@ Structure damage can hit mounted systems, equally for both sides. Armor-only hit
 
 Choose a random slot (head/legs 6, torso/arms 12), including empties; reroll slots already struck this battle, stop if exhausted. Empty/destroyed/critically-damaged slots waste the hit. Cross-location items are one item. Forget struck-slot history after battle, retain item hits/levels.
 
+[Preventative Maintenance](../../specialists.md#maintenance-officer) cancels the first effective critical hit to each location of each company mech per battle. Empty or already ruined slots do not use up protection. The ignored hit leaves the slot eligible for later hits and causes no component damage, injury or ammunition explosion. Structure damage still applies.
+
 One-slot weapons/sinks/bins/jets are destroyed. Multi-slot items take damage first, destruction second: damaged weapons +2 to hit, double sinks cool as single, legacy jet groups retain half jets floored. Destroyed items lose function. Critical systems gain levels to maximum, never critical-hit destruction (Damaged below max, Critically damaged at max); location loss still destroys them.
 
 | System (maximum levels) | Effect per level |

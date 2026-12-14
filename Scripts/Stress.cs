@@ -13,7 +13,7 @@ public sealed record CombatNerveCheck(int Roll, int Grit, int Modifier, string M
 {
     public int Result => Roll + Grit + Modifier;
     public string Text => $"Nerve check · rolled {Roll} + Grit {Grit}" + (Modifiers.Length > 0 ? $" ({Modifiers})" : "")
-        + $" = {Result} · " + (Broke ? "BREAKS AND EJECTS" : HeldOn ? "Panicked · holds on" : After == Before ? Before.ToString() : $"{Before} → {After}");
+        + $" = {Result} · " + (Broke ? "BREAKS AND EJECTS" : HeldOn ? $"Panicked · holds on{(After != Before ? $" → {After}" : "")}" : After == Before ? Before.ToString() : $"{Before} → {After}");
 }
 
 /// <summary>A battle event that is not a shot: stress changes, surrender, ejection and fleeing. Friendly-only entries are hidden
@@ -71,8 +71,10 @@ public sealed partial class CombatUnit
     public bool InternallyDamagedThisBattle => StructureLost > 0;
     /// <summary>Skills as the pilot plays them now: worse while Stressed or Panicked. Grit itself is never affected.</summary>
     public int Gunnery => Warrior.Gunnery + StressPenalty;
-    public int Piloting => Warrior.Piloting + StressPenalty;
-    public int Sensors => Warrior.Sensors + StressPenalty;
+    public int Piloting => Improved(Warrior.Piloting, Has(Specialty.Familiarity)) + StressPenalty;
+    public int Sensors => Improved(Warrior.Sensors, Has(Specialty.Cohesion) && FamiliarLance
+        && FireTeam.Any(ally => ally.Active && ally.Lance == Lance && ally.FamiliarLance)) + StressPenalty;
+    private static int Improved(int rating, bool bonus) => bonus && rating > WarriorSkills.Expert ? rating - 1 : rating;
 
     /// <summary>The MechWarrior has left the cockpit: the mech is disabled and the pilot survives, injured.</summary>
     public bool Ejected { get; internal set; }
@@ -97,10 +99,10 @@ public sealed partial class CombatUnit
     public bool Fighting => !Defeated && !Unarmed && !Fleeing;
 
     /// <summary>The pilot leaves the cockpit, injured. A head already lost or a struck cockpit has no pilot left to eject.</summary>
-    internal bool Eject()
+    internal bool Eject(bool ordered = false)
     {
         if (Ejected || !Intact(MechLocation.Head) || CockpitHit || Surrendered || Fled || Extracted) return false;
-        Ejected = true; Injuries++; Fleeing = false;
+        Ejected = true; if (!ordered || !SafeEjection) Injuries++; Fleeing = false;
         Moving = false; CurrentSpeed = AngularVelocity = 0; Order = CombatOrder.Hold; AttackTarget = FollowTarget = null;
         CurrentTarget = CurrentRearTarget = null; Route = Array.Empty<Vector2>();
         return true;
@@ -149,10 +151,15 @@ public sealed partial class CombatSimulation
     {
         var parts = new List<string>(); var total = 0;
         void Add(int value, string name) { if (value != 0) { total += value; parts.Add($"{name} {value:+0;-0}"); } }
+        if (unit.Has(Specialty.Buddy) && unit.FamiliarLance && Units.Any(ally => ally != unit && ally.Active && ally.Side == unit.Side
+            && ally.Lance == unit.Lance && ally.FamiliarLance && ally.Position.DistanceSquaredTo(unit.Position) <= 200 * 200))
+            Add(-1, "Buddy System");
         Add((int)(unit.Heat / CombatRules.NerveHeatStep), "heat");
         Add(unit.Locations.Values.Count(part => part.Structure == 0), "locations lost");
-        Add(unit.Injuries, "injuries");
-        Add(unit.Injuries - unit.InjuriesAtLastCheck, "new injuries");
+        var ignored = unit.Has(Specialty.Medicine) ? 1 : 0;
+        var injuries = Math.Max(0, unit.Injuries - ignored);
+        Add(injuries, "injuries");
+        Add(injuries - Math.Max(0, unit.InjuriesAtLastCheck - ignored), "new injuries");
         Add(unit.NerveDamage / CombatRules.NerveDamageStep, "damage");
         Add(unit.KnockedDownSinceCheck ? 1 : 0, "knocked down");
         Add(unit.HeadDamagedSinceCheck ? 1 : 0, "head hit");
@@ -190,11 +197,13 @@ public sealed partial class CombatSimulation
         // A Panicked pilot whose mech still has all its internal structure holds on without a chance to break.
         var broke = pushed && unit.InternallyDamagedThisBattle
             && (PanicEjectOverride?.Invoke() ?? _stressRandom.NextDouble() < CombatRules.PanicEjectChance);
-        if (result <= CombatRules.CalmingResult && before > StressLevel.Calm) unit.Stress = before - 1;
+        if (pushed && !broke && unit.Has(Specialty.Conditioning)) unit.Stress = StressLevel.Stressed;
+        else if (result <= CombatRules.CalmingResult && before > StressLevel.Calm) unit.Stress = before - 1;
         else if (result >= CombatRules.StressingResult && before < StressLevel.Panicked
             && (before != StressLevel.Excited || unit.DamagedThisBattle)) unit.Stress = before + 1;
         unit.Use = unit.Use with
         {
+            Broke = unit.Use.Broke || broke,
             PressuredNerveChecks = unit.Use.PressuredNerveChecks + (result >= SkillGrowth.PressuredNerveResult ? 1 : 0),
             HeldOn = unit.Use.HeldOn + (pushed && !broke ? 1 : 0), Stressed = unit.Use.Stressed || unit.Stress >= StressLevel.Stressed,
         };
@@ -272,14 +281,14 @@ public sealed partial class CombatSimulation
     internal void EjectOrdered(CombatUnit unit)
     {
         if (unit.Defeated) return;
-        Eject(unit, "ejects", $"{unit.Warrior.Callsign} {CombatRules.LeftUnit(unit)} {unit.Spec.DisplayName} on orders.");
+        Eject(unit, "ejects", $"{unit.Warrior.Callsign} {CombatRules.LeftUnit(unit)} {unit.Spec.DisplayName} on orders.", ordered: true);
         // Orders are given while paused too, before the next step would see to it.
         ForgetDefeated();
     }
 
-    private void Eject(CombatUnit unit, string text, string highlight)
+    private void Eject(CombatUnit unit, string text, string highlight, bool ordered = false)
     {
-        if (unit.Eject()) { _surrenderOffers.Remove(unit.Id); Note(unit, text); Highlight(unit, highlight); }
+        if (unit.Eject(ordered)) { _surrenderOffers.Remove(unit.Id); Note(unit, text); Highlight(unit, highlight); }
     }
 
     /// <summary>Notes the automatic ejections the step's damage caused: a destroyed center torso throws the pilot clear.</summary>

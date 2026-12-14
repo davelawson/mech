@@ -38,6 +38,8 @@ Offers without individual `Skills` records keep their ranks and use `EnemyMech.P
 
 ## Roster and loadouts
 
+- Previously owned mechs have no outstanding Wreck Reclamation fee. New saves track the fee until the first full repair starts.
+
 - Older saves count as Established; the starting scenario itself is not saved.
 
 - Pre-lance saves put their first four mechs in one lance.
@@ -60,7 +62,9 @@ Offers without individual `Skills` records keep their ranks and use `EnemyMech.P
 
 - Saves from before officers start with vacant posts. Each local officer list fills on its next refresh, even if the pilot list already rolled that day. A pending bill without saved staff counts uses the current roster counts and keeps its saved amount.
 
-- For Systems specialists in the company and on local hiring lists, preserve every active skill. Replace retired proposals in order with unused skills from the current pool. This keeps the same grade and salary. Unknown skills and duplicates still invalidate the save.
+- Rename Salvage Appraisal to Battlefield Appraisal for both hired Maintenance specialists and local candidates, preserving grade and pay.
+- For Weapons specialists in the company and on local hiring lists, rename Electronic Warfare to EMP Blast, Machine Gun Specialist to Explosive Rounds, Ammo Discipline to Ammo Conservation, and Snap Shooting to Snap Shot. Preserve their order, grade and pay.
+- For Systems specialists in the company and on local hiring lists, rename Cold Start to Hot Start and preserve every other active skill. Replace retired proposals in order with unused skills from the current pool. This keeps the same grade and salary. Unknown skills and duplicates still invalidate the save.
 
 - Saves with catalog-only pilot identities, or without required gender/voice fields, no longer load.
 

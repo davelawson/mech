@@ -16,7 +16,10 @@ public sealed record CombatUnitState(string Id, Vector2 Position, Vector2 Destin
     bool Prone = false, double StandUpRemaining = 0, double? FellAt = null, double? StoodAt = null, bool KnockdownPending = false,
     bool MaintainRange = true, int AmmoEconomy = 0, StressLevel Stress = StressLevel.Calm, bool Ejected = false, bool Surrendered = false,
     bool SurrenderOffered = false, bool Fleeing = false, bool Fled = false, WeaponTally[]? Tallies = null, SkillUse? Use = null, bool Inbound = false,
-    QueuedOrder[]? Queue = null, double SpeedEvasiveness = 0, double JankEvasiveness = 0, CombatVehicleState? Vehicle = null);
+    QueuedOrder[]? Queue = null, double SpeedEvasiveness = 0, double JankEvasiveness = 0, CombatVehicleState? Vehicle = null,
+    string? SnapTarget = null, string? LastLrmTarget = null, AimCorrection[]? Corrections = null, bool EmpBlast = false, double[]? FullyChargedSeconds = null);
+
+public sealed record AimCorrection(int Weapon, string Target, int Misses);
 
 /// <summary>A combat vehicle's battle damage beyond its locations: motive damage, crew and turret (docs/combat/vehicles.md).</summary>
 public sealed record CombatVehicleState(float MotiveLoss, bool Immobilized, double CrewStunnedRemaining, bool CrewKilled, bool TurretJammed,
@@ -44,13 +47,18 @@ public sealed partial class CombatUnit
         EquipmentState(), Injuries, LifeSupportInjury, Prone, StandUpRemaining, FellAt, StoodAt, KnockdownPending, MaintainRange, AmmoEconomy,
         Stress, Ejected, Surrendered, SurrenderOffered, Fleeing, Fled, Weapons.Select(item => item.Tally).ToArray(), Use, Inbound,
         QueuedOrders.Count == 0 ? null : [.. QueuedOrders], SpeedEvasiveness, JankEvasiveness,
-        Spec.IsVehicle ? new(MotiveLoss, Immobilized, CrewStunnedRemaining, CrewKilled, TurretJammed, VehicleSensorHits, Catastrophic) : null);
+        Spec.IsVehicle ? new(MotiveLoss, Immobilized, CrewStunnedRemaining, CrewKilled, TurretJammed, VehicleSensorHits, Catastrophic) : null,
+        SnapTarget, LastLrmTarget,
+        Has(Specialty.WalkingFire) ? Weapons.Select((weapon, i) => new AimCorrection(i, weapon.MissTarget ?? "", weapon.Misses))
+            .Where(item => item.Misses > 0).ToArray() : null, EmpBlast,
+        Has(Specialty.Capacitor) ? Weapons.Select(weapon => weapon.FullyChargedSeconds).ToArray() : null);
 
     /// <summary>Takes on the leader's state, except the pose, which <see cref="CombatSimulation"/> blends toward it.</summary>
     internal void Apply(CombatUnitState state)
     {
         if (state.Locations.Length != Locations.Count || state.WeaponsEnabled.Length != Weapons.Count
-            || state.WeaponsRemaining.Length != Weapons.Count || state.Ammo.Length != _ammo.Length)
+            || state.WeaponsRemaining.Length != Weapons.Count || state.Ammo.Length != _ammo.Length
+            || state.FullyChargedSeconds is { } ready && ready.Length != Weapons.Count)
             throw new ArgumentException("The battle state does not match this battle.", nameof(state));
         Destination = state.Destination; Moving = state.Moving; CurrentSpeed = state.CurrentSpeed; AngularVelocity = state.AngularVelocity;
         Order = state.Order; AttackTarget = state.AttackTarget; FollowTarget = state.FollowTarget; PriorityTarget = state.PriorityTarget;
@@ -65,7 +73,22 @@ public sealed partial class CombatUnit
             if (!Locations.TryGetValue(location.Location, out var part)) throw new ArgumentException("The battle state does not match this battle.", nameof(state));
             part.Armor = location.Armor; part.RearArmor = location.RearArmor; part.Structure = location.Structure;
         }
-        for (var i = 0; i < Weapons.Count; i++) { Weapons[i].Enabled = state.WeaponsEnabled[i]; Weapons[i].Remaining = state.WeaponsRemaining[i]; }
+        for (var i = 0; i < Weapons.Count; i++)
+        {
+            Weapons[i].Enabled = state.WeaponsEnabled[i]; Weapons[i].Remaining = state.WeaponsRemaining[i];
+            Weapons[i].FullyChargedSeconds = state.FullyChargedSeconds?[i] ?? 0;
+        }
+        SnapTarget = state.SnapTarget;
+        LastLrmTarget = state.LastLrmTarget; EmpBlast = state.EmpBlast;
+        if (Has(Specialty.WalkingFire))
+        {
+            foreach (var weapon in Weapons) { weapon.MissTarget = null; weapon.Misses = 0; }
+            foreach (var correction in state.Corrections ?? [])
+            {
+                var gun = Weapons[correction.Weapon];
+                gun.MissTarget = correction.Target; gun.Misses = correction.Misses;
+            }
+        }
         if (state.Tallies is { } tallies)
         {
             if (tallies.Length != Weapons.Count) throw new ArgumentException("The battle state does not match this battle.", nameof(state));

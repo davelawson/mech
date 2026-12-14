@@ -16,6 +16,12 @@ public sealed partial class CombatSimulation
         var contact = enemies.Any(item => !item.Defeated && Detected(CombatSide.Friendly, item.Id));
         foreach (var unit in friendly)
         {
+            if (unit.Ejected && unit.Has(Specialty.Rescue) && !unit.Use.Rescued
+                && friendly.Any(ally => ally.Active && ally.Position.DistanceSquaredTo(unit.Position) <= 100 * 100))
+            {
+                unit.Use = unit.Use with { Rescued = true };
+                Note(unit, "ejected pilot rescued", true);
+            }
             if (unit.Defeated) { unit.CountedPosition = null; continue; }
             if (contact && unit.CountedPosition is { } from)
                 unit.Use = unit.Use with { MetresInContact = unit.Use.MetresInContact + from.DistanceTo(unit.Position) };
@@ -45,10 +51,33 @@ public sealed partial class CombatSimulation
     public WarriorSkill[] SkillGains(CombatUnit unit)
     {
         if (unit.Side != CombatSide.Friendly || unit.WarriorKilled) return [];
+        var own = PersonalGains(unit);
+        if (!unit.Has(Specialty.Mentor) || unit.Warrior.Rank >= WarriorExperience.Sergeant) return own;
+        var mentor = Units.Where(other => other.Side == unit.Side && other.Lance == unit.Lance && !other.WarriorKilled
+            && other.Warrior.Rank >= WarriorExperience.Sergeant).MaxBy(other => other.Warrior.Rank);
+        if (mentor is not null)
+            foreach (var skill in PersonalGains(mentor))
+                if (!own.Contains(skill) && !SkillGrowth.Maxed(SkillGrowth.Rating(unit.Warrior, skill))) return [.. own, skill];
+        return own;
+    }
+
+    private WarriorSkill[] PersonalGains(CombatUnit unit)
+    {
         var random = new Random(unchecked(_seed * 37 + Units.ToList().IndexOf(unit) + SkillSeedSalt));
         var defeated = unit.Use.Identified.Count(id => Units.Any(item => item.Id == id && item.Defeated));
         // Extracting counts as seeing the battle out; ejecting or being disabled does not.
         var stayedIn = unit.Fighting || unit.Extracted;
-        return SkillGrowth.Roll(random, unit.Warrior, SkillGrowth.Scores(unit.Use, unit.Hits), SkillGrowth.ExtraChecks(unit.Use, unit.Kills, defeated, stayedIn));
+        var extra = SkillGrowth.ExtraChecks(unit.Use, unit.Kills, defeated, stayedIn);
+        if (unit.Has(Specialty.Failures))
+        {
+            if (unit.Weapons.Any(weapon => weapon.Tally.Hits < weapon.Tally.ShotsFired)) extra[(int)WarriorSkill.Gunnery]++;
+            if (unit.Use.PilotingChecks > unit.Use.FootingKept) extra[(int)WarriorSkill.Piloting]++;
+            if (unit.Use.Broke) extra[(int)WarriorSkill.Grit]++;
+        }
+        var gains = SkillGrowth.Roll(random, unit.Warrior, SkillGrowth.Scores(unit.Use, unit.Hits), extra, unit.Has(Specialty.CrossTraining),
+            unit.Has(Specialty.HardKnocks) && Outcome is CombatOutcome.Defeat or CombatOutcome.Draw or CombatOutcome.Ended);
+        if (unit.Has(Specialty.Grit) && unit.Status == CombatStatus.Destroyed && !SkillGrowth.Maxed(unit.Warrior.Grit)
+            && !gains.Contains(WarriorSkill.Grit)) return [.. gains, WarriorSkill.Grit];
+        return gains;
     }
 }

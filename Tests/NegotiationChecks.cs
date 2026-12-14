@@ -68,6 +68,15 @@ internal static class NegotiationChecks
         check(exhausted.Review(greedy, .999999) == NegotiationResult.Refused && exhausted.Exhausted && !exhausted.CanPropose
             && exhausted.PatienceWord == "Exhausted" && exhausted.Refusal(new(310_000, 4, 100_000)) is not null,
             "exhausted patience ends proposals: only accepting or walking away remain");
+        var final = new ContractTerms(350_000, 3, 100_000);
+        check(exhausted.FinalRound(true) && exhausted.Review(final, 0, lastWord: true) == NegotiationResult.Accepted
+            && Negotiation.Restore(exhausted.Offer, exhausted.Snapshot()) is { LastWordUsed: true } saved && !saved.FinalRound(true),
+            "Last Word allows exactly one final trade, including after reload");
+        var assisted = new Negotiation(Offer(Party.Pirates), new());
+        assisted.Review(new(350_000, 4, 100_000), 0, counteroffer: true);
+        check(assisted.Counteroffer is { } trade && trade.Payment == 350_000 && assisted.Refusal(trade) is null && assisted.Assess(trade).RefusalChance == 0
+            && assisted.Standing == assisted.Initial && Negotiation.Restore(assisted.Offer, assisted.Snapshot())?.Counteroffer == trade,
+            "a refusal suggests a certain trade without automatically accepting it");
         var lastRound = new Negotiation(Offer(Party.Pirates), new());
         lastRound.Review(new(780_000, 4, 100_000), .9);
         check(lastRound.Standing.Payment == 780_000 && Near(lastRound.Patience, 100 - 3 - 80) && lastRound.CanPropose,

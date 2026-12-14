@@ -4,6 +4,8 @@ Behavior owner for this topic. Related: [Mission UI](../ui/missions.md).
 
 ## Mission offers
 
+[Contract specialists](../../specialists.md#negotiator) can reveal the opposition by group or wave on hover. Back Channels allows normally hostile employers to be considered on one in four new offers without changing reputation.
+
 One active single-mission contract; negotiate to accept, return to office, and confirm abandonment before taking another. [Quick Launch](settlement.md#quick-launch) currently bypasses travel.
 
 **Board generation:** ten offers oldest first, each posted near the company (see location below). Daily, even in transit/with an accepted mission, an offer leaves the board when:

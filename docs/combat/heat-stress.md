@@ -8,13 +8,15 @@ Both sides start at zero heat and limit 20; continuous heat never drops below ze
 
 **Thermodynamics** increases working sink output after climate and damage adjustments. The bonus grows with current heat and stops growing at Hot. It leaves ambient exchange unchanged. [Heat defaults](../tuning/heat-stress.md#heat) give the multiplier and restart thresholds.
 
-**Capacity/penalties:** shutdown at 60; aim rises linearly from heat 20 to +4 at 60, speed loss from heat 16 to −80% at 60. Cool/Warm≥20/Hot≥40 are labels only. Shutdown stops movement/turn/fire/spotting but remains solid/targetable/alive and editable, preserving orders/Follow/settings; restart automatically below 20, or below 30 with **Cold Start**. Restarting leaves all remaining heat and its penalties in place. Airborne units defer shutdown until landing. Extra flamer heat prolongs it; no internal heat damage or heat ammo explosions.
+**Capacity/penalties:** shutdown at 60; aim rises linearly from heat 20 to +4 at 60, speed loss from heat 16 to −80% at 60. Cool/Warm≥20/Hot≥40 are labels only. Shutdown stops movement/turn/fire/spotting but remains solid/targetable/alive and editable, preserving orders/Follow/settings; restart automatically below 20, or below 30 with **Hot Start**. Restarting leaves all remaining heat and its penalties in place. Airborne units defer shutdown until landing. Extra flamer heat prolongs it; no internal heat damage or heat ammo explosions.
 
 **Limit/volley:** integer 0–60, reset each battle/not campaign-saved; AI adapts it. Use [tuning's heat-ordered candidates](../tuning/heat-stress.md#heat), expected damage per heat first, zero-heat before others; main/rear share a running budget. A heat-generating weapon may fire at/below the limit and overshoot, later ones wait ready; zero-heat weapons ignore the limit short of shutdown. Limit zero requires cooling fully before another heated shot. No vent command.
 
 Capture every same-step shot/roll using exchange-start heat penalties, then apply generated/received heat, preserving simultaneous return fire. Successful flamers add 2 target heat through armor, stacking; misses none. Lost sinks remove their contribution once; damage/engine effects follow [criticals](damage.md#critical-hits), internal remainder survives with the mech.
 
 ## Stress, surrender and ejection
+
+[Medical specialists](../../specialists.md#medical-officer) can suppress both nerve modifiers from the first wound, calm a pilot who holds on during panic and improve nerve near returning lancemates. Ordered ejections alone qualify for Ejection Specialist. Trauma Surgery can save a pilot with a struck cockpit while the head remains intact. An active friendly mech reaching an ejected pilot can trigger Rescue Coordinator once. See [recovery exceptions](../campaign/settlement.md#specialist-exceptions).
 
 Grit is a lower-is-better skill bought like the other [generated skills](../campaign/personnel.md#generated-mechwarriors). Both sides start Calm, then Steady/Excited/Stressed/Panicked. First three have no effects; Stressed worsens Gunnery/Piloting/Sensors by one, Panicked by two, never Grit (effective skills may exceed Green).
 

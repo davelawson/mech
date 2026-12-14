@@ -62,6 +62,7 @@ public static class CriticalText
 public sealed partial class CombatUnit
 {
     private readonly Dictionary<string, ComponentCondition> _equipment;
+    private readonly HashSet<MechLocation> _preventedCriticals = [];
     private readonly Dictionary<string, int> _hits;
     private readonly ImmutableDictionary<MechLocation, ImmutableArray<CriticalBlock>> _layout;
     /// <summary>Critical slots struck this battle; a slot is struck at most once.</summary>
@@ -89,7 +90,8 @@ public sealed partial class CombatUnit
     /// <summary>A damaged engine heats the mech while it runs; a shut-down mech's engine adds nothing until it restarts.</summary>
     public double EngineHeatRate => !Active ? 0
         : Levels(ComponentKind.FusionEngine) * CombatRules.EngineHeatPerLevel / CombatRules.HeatClockSeconds;
-    public float SensorRangeMultiplier => Math.Max(0, 1 - (Levels(ComponentKind.Sensors) + VehicleSensorHits) * CombatRules.SensorRangeLossPerLevel);
+    public float SensorRangeMultiplier => Math.Max(0, 1 - (Levels(ComponentKind.Sensors) + VehicleSensorHits) * CombatRules.SensorRangeLossPerLevel)
+        * (EmpBlast && InterferenceRemaining > 0 ? .5f : 1);
     public float GyroMultiplier => Math.Max(0, 1 - Levels(ComponentKind.Gyro) * CombatRules.GyroSpeedLossPerLevel);
     /// <summary>Ground speed left by gyro, hip and leg actuator damage. A damaged hip halves speed like a lost leg, and does not
     /// add to one.</summary>
@@ -130,18 +132,23 @@ public sealed partial class CombatUnit
 
     /// <summary>Applies one critical hit to an item, returning its log text, or null when it changes nothing. A bin that must
     /// explode returns its remaining shots in <paramref name="explodingShots"/>.</summary>
-    internal string? CriticalHit(MechLocation location, string id, out int explodingShots)
+    internal string? CriticalHit(MechLocation location, string? id, out int explodingShots, int? slot = null)
     {
         explodingShots = 0;
+        var levels = id is null ? 0 : Repairs.Levels(Spec, id);
+        var effective = id is not null && _equipment[id] != ComponentCondition.Destroyed && _hits[id] < levels;
+        // Empty or spent slots waste a roll but leave protection intact. An ignored hit leaves its slot eligible.
+        if (effective && Has(Specialty.Preventative) && _preventedCriticals.Add(location)) return null;
+        if (slot is { } index) StrikeSlot(location, index);
+        if (!effective || id is null) return null;
         var condition = _equipment[id];
-        if (condition == ComponentCondition.Destroyed) return null;
         var name = $"{DraftCatalog.Abbreviation(location)} {Name(id)}";
-        var levels = Repairs.Levels(Spec, id);
         if (CriticalText.CriticalSystem(Spec, id))
         {
-            if (_hits[id] >= levels) return null;
             _hits[id]++; _equipment[id] = ComponentCondition.Damaged;
-            if (Spec.Components.Single(item => item.Id == id).Kind == ComponentKind.LifeSupport) CheckLifeSupport();
+            var kind = Spec.Components.Single(item => item.Id == id).Kind;
+            if (kind == ComponentKind.LifeSupport) CheckLifeSupport();
+            if (kind == ComponentKind.Cockpit && TraumaSave) Injuries++;
             return $"Critical hit: {name} {(_hits[id] >= levels ? "critically damaged" : $"damaged {_hits[id]}/{levels}")}";
         }
         if (levels > 1 && condition == ComponentCondition.Operational)
@@ -157,12 +164,23 @@ public sealed partial class CombatUnit
     /// <summary>Equipment as the mission report carries it home: anything in a lost location counts as destroyed, and damaged
     /// items keep their hits.</summary>
     internal EquipmentCondition[] ReportedEquipment() => _equipment.Select(item =>
-        !Intact(Location(item.Key)) || Catastrophic || item.Value == ComponentCondition.Destroyed ? new EquipmentCondition(item.Key, ComponentCondition.Destroyed)
+        !Intact(Location(item.Key)) || Catastrophic ? new EquipmentCondition(item.Key, ComponentCondition.Destroyed)
+        : item.Value == ComponentCondition.Destroyed ? new EquipmentCondition(item.Key, ComponentCondition.Destroyed)
         // An ejection blows the cockpit open: it needs Repair All before the mech deploys again.
         : Ejected && item.Value == ComponentCondition.Operational && Spec.Components.Any(part => part.Id == item.Key && part.Kind == ComponentKind.Cockpit)
             ? new EquipmentCondition(item.Key, ComponentCondition.Damaged, 1)
         : item.Value == ComponentCondition.Damaged ? new EquipmentCondition(item.Key, ComponentCondition.Damaged, _hits[item.Key])
         : new EquipmentCondition(item.Key, ComponentCondition.Operational)).ToArray();
+
+    internal string[] RecoveredItems()
+    {
+        if (!Has(Specialty.Recovery)) return [];
+        return _equipment.Where(item => item.Value == ComponentCondition.Operational && Repairs.Storable(Spec, item.Key))
+            .GroupBy(item => Location(item.Key))
+            .Where(group => group.Key is MechLocation.LeftArm or MechLocation.RightArm or MechLocation.LeftLeg or MechLocation.RightLeg
+                && Locations[group.Key].InitialStructure > 0 && !Intact(group.Key))
+            .Select(group => group.Select(item => Loadout.StorageId(Spec, item.Key)).MaxBy(EquipmentMarket.Price)!).ToArray();
+    }
 
     internal EquipmentCondition[] EquipmentState() => _equipment.Select(item => new EquipmentCondition(item.Key, item.Value,
         item.Value == ComponentCondition.Damaged ? _hits[item.Key] : null)).ToArray();
@@ -220,8 +238,7 @@ public sealed partial class CombatSimulation
             var slots = target.UnstruckSlots(location);
             if (slots.Count == 0) return;
             var (slot, block) = slots[CriticalSlotOverride?.Invoke(slots.Count) ?? _criticalRandom.Next(slots.Count)];
-            target.StrikeSlot(location, slot);
-            if (block.ItemId is not { } id || target.CriticalHit(location, id, out var shots) is not { } text) continue;
+            if (target.CriticalHit(location, block.ItemId, out var shots, slot) is not { } text || block.ItemId is not { } id) continue;
             log.Add(new(location, id, text, Destroyed: target.ItemHits(id) >= Repairs.Levels(target.Spec, id)));
             if (shots <= 0 || !(AmmoExplosionOverride?.Invoke() ?? (_criticalRandom.NextDouble() < CombatRules.AmmoExplosionChance))) continue;
             var kind = target.Spec.Ammo.Single(item => item.Id == id).AmmoKind;
@@ -250,6 +267,13 @@ public sealed partial class CombatSimulation
     {
         if (unit.Injuries == 0 || unit.WarriorKilled) return 0;
         var random = new Random(unchecked(_seed * 31 + Units.ToList().IndexOf(unit) + 1));
-        return Enumerable.Range(0, unit.Injuries).Sum(_ => random.Next(CombatRules.InjuryDaysMinimum, CombatRules.InjuryDaysMaximum + 1));
+        var trauma = unit.CockpitHit && unit.TraumaSave;
+        var days = trauma ? 40 : 0;
+        for (var i = trauma ? 1 : 0; i < unit.Injuries; i++)
+        {
+            var injury = random.Next(CombatRules.InjuryDaysMinimum, CombatRules.InjuryDaysMaximum + 1);
+            days = unit.Has(Specialty.Rehab) ? Math.Max(days, injury) : days + injury;
+        }
+        return unit.Use.Rescued ? (days + 1) / 2 : days;
     }
 }

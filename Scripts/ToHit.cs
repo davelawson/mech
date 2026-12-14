@@ -7,7 +7,7 @@ namespace Mech;
 public enum ToHitSource
 {
     Gunnery, Stress, BaseAim, Range, MinimumRange, Vegetation, IndirectFire, Heat, Interference, WeaponDamage, Sensors, Shoulder,
-    ArmActuators, Stabilizer, ShooterMovement, Evasiveness
+    ArmActuators, Stabilizer, ShooterMovement, Evasiveness, WalkingFire, FireForEffect
 }
 public readonly record struct ToHitModifier(ToHitSource Source, double Value);
 
@@ -94,8 +94,12 @@ public sealed partial class CombatSimulation
         values[(int)ToHitSource.Shoulder] = attacker.ShoulderAimModifier(weapon);
         values[(int)ToHitSource.ArmActuators] = attacker.ArmActuatorAimModifier(weapon);
         values[(int)ToHitSource.Stabilizer] = attacker.StabilizerAimModifier(weapon);
-        values[(int)ToHitSource.ShooterMovement] = attacker.ShooterMovementModifier(groundSpeed);
-        values[(int)ToHitSource.Evasiveness] = target.Evasiveness;
+        var movement = attacker.ShooterMovementModifier(groundSpeed);
+        values[(int)ToHitSource.ShooterMovement] = attacker.SnapTarget == target.Id ? Math.Min(0, movement) : movement;
+        values[(int)ToHitSource.Evasiveness] = attacker.Has(Specialty.Srm) && CombatRules.IsSrm(weapon.Spec.Kind) ? target.SpeedEvasiveness : target.Evasiveness;
+        values[(int)ToHitSource.WalkingFire] = weapon.MissTarget == target.Id ? -weapon.Misses : 0;
+        values[(int)ToHitSource.FireForEffect] = attacker.Has(Specialty.Salvos) && CombatRules.IsLrm(weapon.Spec.Kind)
+            ? -Math.Min(3, attacker.FireTeam.Count(other => other.LastLrmTarget == target.Id)) : 0;
     }
     /// <summary>The terrain's speed factor under a mech moving on the ground. Any other mech's aim does not depend on it.</summary>
     private float GroundSpeedFactor(CombatUnit unit) => unit.Moving && !unit.Airborne ? Terrain.SpeedFactor(unit.Position, unit.Mobility) : 1;
@@ -127,7 +131,7 @@ public sealed partial class CombatSimulation
     {
         if (ShotObstacle(attacker, target, weapon) is not null || ShotTerrain(attacker, target, weapon) is not { } terrain) return null;
         var values = new double[CombatRules.ToHitSources];
-        ItemizeToHit(attacker, target, weapon, terrain.Vegetation, terrain.Spotter is null ? 0 : CombatRules.IndirectFireModifier,
+        ItemizeToHit(attacker, target, weapon, terrain.Vegetation, terrain.Spotter is null ? 0 : weapon.IndirectPenalty,
             GroundSpeedFactor(attacker), values);
         return new(values.Select((value, i) => new ToHitModifier((ToHitSource)i, value)).ToArray(), terrain.Spotter);
     }
@@ -175,6 +179,8 @@ public sealed partial class CombatSimulation
             ToHitSource.ShooterMovement => unit.Airborne ? "Shooter jumping" : !unit.Moving ? "Shooter stationary"
                 : $"Shooter {(unit.Gait == Gait.Reverse ? "reversing" : "moving")} ({unit.GroundKmh} km/h)",
             ToHitSource.Evasiveness => "Evasiveness",
+            ToHitSource.WalkingFire => "Walking Fire",
+            ToHitSource.FireForEffect => "Fire for Effect",
             _ => throw new ArgumentOutOfRangeException(nameof(modifier))
         };
     }

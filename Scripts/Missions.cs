@@ -85,8 +85,9 @@ public sealed record MissionOffer(string Id, string Name, string Briefing, strin
     [JsonIgnore] public int ReinforcementWaves => Kind == MissionKind.TakeAndHold && Opposition.Length > 0 ? Opposition.Max(item => item.Wave ?? 0) : 0;
     /// <summary>What a briefing tells of the opposition: each part that fights apart, in order, and its tonnage. A patrol's parts are
     /// its enemy groups, a Take and Hold's its garrison and each wave, and a raid or a defense has one. Vehicles count half their tons.</summary>
-    [JsonIgnore] public IReadOnlyList<(string Name, double Tonnage)> OppositionParts => Opposition
-        .GroupBy(item => item.Group is { } group ? $"Group {group + 1}" : item.Wave is 0 ? "Garrison" : item.Wave is { } wave ? $"Wave {wave}" : "Opposing force")
+    internal IEnumerable<IGrouping<string, EnemyMech>> OppositionGroups() => Opposition
+        .GroupBy(item => item.Group is { } group ? $"Group {group + 1}" : item.Wave is 0 ? "Garrison" : item.Wave is { } wave ? $"Wave {wave}" : "Opposing force");
+    [JsonIgnore] public IReadOnlyList<(string Name, double Tonnage)> OppositionParts => OppositionGroups()
         .Select(part => (part.Key, part.Sum(item => MissionTuning.ChallengeTons(UnitCatalog.Spec(item.MechId))))).ToArray();
     /// <summary>The opposition's tonnage as a multiple of the offer's challenge rating: half as much again on a patrol, half for the
     /// garrison and half for each wave on a Take and Hold.</summary>
@@ -241,13 +242,13 @@ public static class MissionGenerator
     /// origin, which the company reaches after <paramref name="transitDays"/>, and expires some spare days after the company could
     /// first reach its location.</summary>
     public static MissionOffer Generate(MissionRandom random, int number, DateOnly date, string originSystemId, StarChart chart, Reputation? reputation = null,
-        int mechs = ForceRoster.LanceSize, int transitDays = 0)
+        int mechs = ForceRoster.LanceSize, int transitDays = 0, bool backChannels = false)
     {
         reputation ??= new();
         var area = chart.WithinJumps(originSystemId, MissionTuning.LocationJumps);
         // Every contract kind is equally likely; the sides are then chosen to suit it.
         var drawn = (MissionKind)(1 + random.Next(Enum.GetValues<MissionKind>().Length));
-        var (systemId, employer, opponent, kind) = new Sides(random, chart, area, reputation).Choose(drawn);
+        var (systemId, employer, opponent, kind) = new Sides(random, chart, area, reputation, backChannels && random.Next(4) == 0).Choose(drawn);
         var system = chart[systemId];
         var locations = kind == MissionKind.Patrol ? MissionTuning.MinPatrolLocations + random.Pick(MissionTuning.PatrolLocationOdds) : 0;
         var waves = kind == MissionKind.TakeAndHold ? MissionTuning.MinWaves + random.Next(MissionTuning.MaxWaves - MissionTuning.MinWaves + 1) : 0;
@@ -379,9 +380,9 @@ public static class MissionGenerator
 
     /// <summary>Chooses who hires the force, who it fights and where, among the systems within reach.
     /// A faction that hates the force never hires it.</summary>
-    private sealed class Sides(MissionRandom random, StarChart chart, IReadOnlyList<string> area, Reputation reputation)
+    private sealed class Sides(MissionRandom random, StarChart chart, IReadOnlyList<string> area, Reputation reputation, bool backChannels = false)
     {
-        private bool Hires(Faction faction) => !reputation.Hates(faction);
+        private bool Hires(Faction faction) => backChannels || !reputation.Hates(faction);
         private Faction? House(string id) => chart[id].Faction is { } faction && Factions.Spec(faction).GreatHouse ? faction : null;
         private IEnumerable<string> HeldBy(Faction faction) => area.Where(id => chart[id].Faction == faction);
         /// <summary>Great Houses other than the given one holding a system within the border distance of a location.</summary>
@@ -557,12 +558,12 @@ public sealed class MissionBoard
 
     /// <summary>The leader proposes terms for an available offer, and the employer reviews them. No offer can be negotiated while a
     /// mission is held.</summary>
-    public NegotiationResult Propose(string id, ContractTerms terms, Reputation reputation)
+    public NegotiationResult Propose(string id, ContractTerms terms, Reputation reputation, bool lastWord = false, bool counteroffer = false)
     {
         if (Current is not null) throw new InvalidOperationException("Abandon the current mission before negotiating another.");
         var negotiation = NegotiationFor(id, reputation);
-        if (negotiation.Refusal(terms) is { } reason) throw new InvalidOperationException(reason);
-        var result = negotiation.Review(terms, _negotiationRandom.NextDouble());
+        if (negotiation.Refusal(terms, lastWord) is { } reason) throw new InvalidOperationException(reason);
+        var result = negotiation.Review(terms, _negotiationRandom.NextDouble(), lastWord, counteroffer);
         _negotiations[id] = negotiation;
         return result;
     }
@@ -587,26 +588,27 @@ public sealed class MissionBoard
 
     /// <summary>Each day each offer may be taken by another company, and offers whose location the company can no longer reach by
     /// their expiry date leave; the board is then refilled for the mechs now in lances. The accepted mission is not on the board.</summary>
-    internal void AdvanceDay(DateOnly date, string originSystemId, Reputation reputation, int mechs, int transitDays = 0)
+    internal void AdvanceDay(DateOnly date, string originSystemId, Reputation reputation, int mechs, int transitDays = 0, bool coolingOff = false, bool backChannels = false)
     {
-        // A negotiation lasts no longer than the day it is opened.
-        EndOpenNegotiations();
+        var keep = coolingOff ? OpenNegotiations.FirstOrDefault(item => !item.Carried && InReach(item.Offer, date, originSystemId, transitDays)) : null;
+        if (keep is not null) keep.Carried = true;
+        EndOpenNegotiations(keep?.Offer.Id);
         // Every offer rolls, whether or not it is also out of reach, so a save repeats the same rolls.
         var taken = _available.Select(_ => _random.NextDouble() < MissionTuning.DailyTakenChance).ToArray();
         foreach (var (offer, gone) in _available.Zip(taken).ToArray())
         {
-            if (!gone && InReach(offer, date, originSystemId, transitDays)) continue;
+            if (offer.Id == keep?.Offer.Id || !gone && InReach(offer, date, originSystemId, transitDays)) continue;
             _seen.Remove(offer.Id);
             _negotiations.Remove(offer.Id);
             _available.Remove(offer);
         }
-        Refill(date, originSystemId, reputation, mechs, transitDays);
+        Refill(date, originSystemId, reputation, mechs, transitDays, backChannels);
     }
 
-    private void Refill(DateOnly date, string originSystemId, Reputation reputation, int mechs, int transitDays)
+    private void Refill(DateOnly date, string originSystemId, Reputation reputation, int mechs, int transitDays, bool backChannels = false)
     {
         while (_available.Count < MissionTuning.BoardSize)
-            _available.Add(MissionGenerator.Generate(_random, _nextOfferNumber++, date, originSystemId, _chart, reputation, mechs, transitDays));
+            _available.Add(MissionGenerator.Generate(_random, _nextOfferNumber++, date, originSystemId, _chart, reputation, mechs, transitDays, backChannels));
     }
 
     public void MarkOffersSeen()

@@ -840,9 +840,13 @@ public partial class CommandApp : Control
     {
         var open = State.Missions.OpenNegotiations;
         if (open.Count == 0) return false;
-        Confirm("End negotiations?", $"Time is about to pass. Your negotiations over {Names(open)} will end as if you walked away, "
-            + $"and {(open.Count == 1 ? "that offer" : "those offers")} can no longer be accepted.",
-            () => { CloseDialog(); proceed(); }, CloseDialog, "End Negotiations");
+        var keep = State.Roster?.Has(Specialty.CoolingOff) == true ? open.FirstOrDefault(item => !item.Carried
+            && State.Missions.InReach(item.Offer, State.Date.AddDays(1), State.MissionOrigin, State.TransitDays)) : null;
+        var warning = keep is null ? $"Time is about to pass. Your negotiations over {Names(open)} will end as if you walked away, "
+            + $"and {(open.Count == 1 ? "that offer" : "those offers")} can no longer be accepted."
+            : $"Cooling-Off Period keeps {keep.Offer.Name} open for one more day. All other open negotiations end today. Advancing further ends this one too.";
+        Confirm(keep is null ? "End negotiations?" : "Advance time?", warning,
+            () => { CloseDialog(); proceed(); }, CloseDialog, keep is null ? "End Negotiations" : "Advance");
         return true;
     }
 

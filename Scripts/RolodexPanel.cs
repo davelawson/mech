@@ -239,9 +239,7 @@ public partial class RolodexPanel : Control
             _displayedSpecialist = officer;
             RosterUi.Clear(_expertise);
             Ui.Label(_expertise, "Expertise  ·  Hover for details", 14, Ui.Muted);
-            var active = officer.Post == OfficerPost.Systems;
-            foreach (var skill in officer.Expertise) _expertise.AddChild(new SpecialistSkillLabel(skill, active));
-            if (!active) RosterUi.Text(_expertise, "Expertise effects are not yet active.", 14, Ui.Muted);
+            foreach (var skill in officer.Expertise) _expertise.AddChild(new SpecialistSkillLabel(skill));
         }
         if (hiring)
         {

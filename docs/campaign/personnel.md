@@ -23,9 +23,9 @@ A new company starts with seven vacant posts. Weapons, Maintenance, Systems, Med
 
 Populated systems offer one to three officers in orbit, using the same population brackets as MechWarriors but separate slots. The local candidates cover different posts. Each has a 5% daily chance of leaving, including days away. Vacancies fill on arrival or the next day in orbit. Hiring does not refill the slot that day. Officers draw their names and portraits from the shared personnel pool.
 
-Each candidate draws one to five distinct [expertises for their post](../../officers.md). All five skill counts are equally likely. The count determines the specialist grade and quarterly pay. The [Systems Officer](../../officers.md#systems-officer) draws only from the five implemented skills. Other posts display their skills but have no gameplay effects yet.
+Each candidate draws one to five distinct [expertises for their post](../../specialists.md). All five skill counts are equally likely. The count determines the specialist grade and quarterly pay. The [Systems Officer](../../specialists.md#systems-officer) draws only from the five implemented skills. All posts draw working skills first. Only the Quartermaster currently has fewer than five working skills, so higher grades include inactive proposals. Existing cards retain their original skills.
 
-At launch, every company mech in every lance receives the current Systems specialist's skills. This includes practice and co-op. Opponents receive none, even in a mirror match. A personnel change applies to the next deployment.
+At launch, every company mech in every lance receives the current specialists’ battle skills. This includes practice and co-op. Opponents receive none, even in a mirror match. A personnel change applies to the next deployment.
 
 The table shows the Medical post. The other specialties are Weapons, Maintenance, Systems, Training, Contract (Negotiator) and Logistics (Quartermaster).
 
@@ -52,6 +52,10 @@ Generate draft/recruit pilots as needed, saving full records, never catalog IDs.
 - **Draft pools:** begin at rank minimum, cap at maximum (PFC 4–7, Corporal 8–17, Sergeant 18–31). Purchasing may stop below advertised rank (~7%/8%/13% respectively). Cards show rank/word skills, never points.
 
 ## Skill growth
+
+[Training specialists](../../specialists.md#training-officer) can grant extra checks for mistakes or defeats, redirect Legendary checks and share one success from the highest-ranking surviving mentor in the lance. The cap of one success per skill still applies. Survivor’s Grit guarantees one eligible Grit success on surviving mech destruction. Last mech and lance determine returning crew bonuses.
+
+Every 30 days from campaign start, Classroom Instruction gives each healthy reserve pilot one success in their weakest skill below Regular. Convalescent Training includes injured pilots. Winning against greater challenge tonnage can add a Sergeant to an open local hiring slot with Veteran Network.
 
 After every settled mission, deployed surviving company pilots (including injured/ejected/captured) roll skill gain checks regardless of outcome; never practice, dead or enemy pilots. A 1d6 succeeds below the skill rating; Legendary checks are lost. Bank at most one success/skill/mission, though multiple checks may roll. Thresholds from Untrained/Green/Regular/Veteran/Elite are 2/3/4/5/6 successes; advance then reset to zero.
 

@@ -129,8 +129,8 @@ public partial class HangarScreen : Control
     public string? MarketSystemId { get; private set; }
     /// <summary>Storage ids of the items the selected mech's pending loadout buys from the market.</summary>
     public IReadOnlyList<string> SelectedPurchases => Purchases(SelectedMech.Id);
-    public long SelectedPurchaseCost => SelectedPurchases.Sum(EquipmentMarket.Price);
-    public long PendingPurchaseCost => _purchases.Keys.Sum(id => Purchases(id).Sum(EquipmentMarket.Price));
+    public long SelectedPurchaseCost => EquipmentMarket.PurchaseCost(SelectedPurchases, _roster);
+    public long PendingPurchaseCost => _purchases.Keys.Sum(id => EquipmentMarket.PurchaseCost(Purchases(id), _roster));
     public bool SelectedAffordable => SelectedPurchaseCost <= Cash;
     /// <summary>The market where the DropShip orbits, as last viewed; null in transit, before it is viewed, or on a world with none.</summary>
     public SystemMarket? OrbitMarket => MarketSystemId is { } system ? Campaign?.Market(system) : null;
@@ -308,7 +308,7 @@ public partial class HangarScreen : Control
     public RepairEstimate? SelectedRepair(RepairScope scope)
     {
         var counts = StorageCounts();
-        return Repairs.Estimate(SelectedMech, scope, id => counts.GetValueOrDefault(id));
+        return Repairs.Quote(_roster, SelectedMech, Repairs.Estimate(SelectedMech, scope, id => counts.GetValueOrDefault(id)));
     }
     /// <summary>Why the selected mech cannot be ordered this repair, or null when it can.</summary>
     public string? RepairProblem(RepairScope scope)
@@ -360,7 +360,7 @@ public partial class HangarScreen : Control
             : $"{queued} · needs {Money(order.Cost)}";
     }
     /// <summary>The refit the selected mech's pending changes would order, or null when they change nothing.</summary>
-    public RepairEstimate? SelectedRefit => SelectedHasPendingChanges && !SelectedOverTonnageLimit ? Repairs.RefitEstimate(SelectedMech, SelectedPlan) : null;
+    public RepairEstimate? SelectedRefit => SelectedHasPendingChanges && !SelectedOverTonnageLimit ? Repairs.Quote(_roster, SelectedMech, Repairs.RefitEstimate(SelectedMech, SelectedPlan)) : null;
     /// <summary>The refit's work line by line, then its days and when it starts.</summary>
     public string RefitDetails(RepairEstimate estimate) => string.Join("\n", estimate.Lines.Append($"Refit · {Repairs.DaysText(estimate.Days)}")
         .Append(Campaign is { } campaign && campaign.ActiveRepairs >= RepairTuning.Bays ? "Waits for a free repair bay" : "Starts today in a repair bay"));
@@ -370,7 +370,8 @@ public partial class HangarScreen : Control
     public bool BuyToStorage(string storageId, bool bulk = false)
     {
         if (OrbitMarket is null || MarketTuning.Spec(storageId) is not { } spec) return false;
-        var count = Math.Min(Math.Min(bulk ? BulkPurchase : 1, MarketLeft(storageId)), (int)Math.Min(int.MaxValue, Cash / spec.Price));
+        var count = Math.Min(bulk ? BulkPurchase : 1, MarketLeft(storageId));
+        while (count > 0 && EquipmentMarket.PurchaseCost(storageId, count, _roster.Has(Specialty.Wholesale)) > Cash) count--;
         if (count <= 0) return false;
         BuyToStorageRequested?.Invoke(storageId, count);
         return true;
@@ -750,14 +751,19 @@ public partial class HangarScreen : Control
         foreach (var control in _mechDetails) control.Visible = true;
         Preview.Display(mech);
         var layout = CriticalLayout.For(spec); var mounts = MountLayout.For(spec, mech.Installed, layout);
-        foreach (var (location, panel) in _locations) { panel.ReadOnly = Browsing; panel.Display(mech, layout[location], mounts[location], purchased); }
+        var wholesale = _roster.Has(Specialty.Wholesale);
+        foreach (var (location, panel) in _locations)
+        {
+            panel.ReadOnly = Browsing;
+            panel.Display(mech, layout[location], mounts[location], purchased, wholesale);
+        }
         _mechName.Text = spec.DisplayName;
         _mechClass.Text = $"{DefinitionText.WeightClass(spec.WeightClass).ToUpperInvariant()}  ·  {spec.Role}\n{spec.Engine}";
         SpeedText.Text = SpeedSummary(spec);
         var armor = mech.Locations.Sum(item => item.Armor + item.RearArmor); var structure = mech.Locations.Sum(item => item.Structure);
         ArmorBar.Set(armor, spec.ArmorTotal, spec.Locations.Sum(EquipmentRules.ArmorLimit), "Armor");
         StructureBar.Set(structure, spec.StructureTotal, spec.StructureTotal, "Structure");
-        var (generated, sunk) = CoolingRates(mech);
+        var (generated, sunk) = CoolingRates(mech, !Browsing && _roster.Has(Specialty.Ballistics));
         var coolingNote = "";
         if (!Browsing && SystemsSkills.From(_roster).Thermodynamics)
         {
@@ -871,8 +877,8 @@ public partial class HangarScreen : Control
         Math.Abs(fraction) < .005f ? "less than 1%" : $"{Math.Round(Math.Abs(fraction) * 100)}%";
     /// <summary>The most heat per second the mech can sustain (every usable weapon firing on cooldown, while running) and the
     /// heat per second its working sinks remove.</summary>
-    public static (double Generated, double Sunk) CoolingRates(OwnedMech mech) =>
-        (mech.Spec.Weapons.Where(mech.WeaponUsable).Sum(weapon => weapon.Heat / (double)CombatRules.Cooldown(weapon)) + CombatRules.RunningHeatRate,
+    public static (double Generated, double Sunk) CoolingRates(OwnedMech mech, bool ballistics = false) =>
+        (mech.Spec.Weapons.Where(mech.WeaponUsable).Sum(weapon => weapon.Heat / (double)CombatRules.Cooldown(weapon, ballistics)) + CombatRules.RunningHeatRate,
             mech.EffectiveHeatSinks * mech.Spec.CoolingPerSink / CombatRules.HeatClockSeconds);
     public static string CoolingText(double ratio) => $"Cooling {Mathf.RoundToInt(ratio * 100)}%";
     public static string Money(long amount) => $"{amount.ToString("N0", CultureInfo.InvariantCulture)} C-bill{(amount == 1 ? "" : "s")}";
@@ -931,9 +937,18 @@ public partial class HangarScreen : Control
         if (OrbitMarket is not { } market) { MarketText.Text = $"{star.Name} market\n{SystemRatings.Text(star)}\n{money}"; RosterUi.Text(MarketList, "Opening the market…", 12, Ui.Muted); return; }
         MarketText.Text = $"{star.Name} market · {market.Count} items\n{SystemRatings.Name(market.Tech)} · {SystemRatings.Name(market.Capacity)}\n{money}";
         if (market.Count == 0) RosterUi.Text(MarketList, "Sold out", 12, Ui.Muted);
+        var shortages = _roster.Has(Specialty.Speculator) ? Campaign?.ForecastMarket(market) : null;
+        var wholesale = _roster.Has(Specialty.Wholesale);
+        if (wholesale) RosterUi.Text(MarketList, "Wholesale · 10% off 2+ identical items per order", 12, Ui.Gold);
         ShowGrouped(MarketList, market.Items.Select(entry =>
         {
             var line = HangarStorageLine.ForSale(StorageCatalog.Describe(entry.Id)!, EquipmentMarket.Price(entry.Id), MarketLeft(entry.Id));
+            if (wholesale) line.TooltipText += $"\nWholesale · {Money(EquipmentMarket.PurchaseCost(entry.Id, 2, true))} for two";
+            if (shortages?.Contains(entry.Id) == true)
+            {
+                line.Modulate = Ui.Gold;
+                line.TooltipText += "\nSpeculator · Expected to sell out tomorrow";
+            }
             line.Name = $"Market {entry.Id}"; return line;
         }));
     }

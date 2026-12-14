@@ -28,6 +28,7 @@ public partial class HangarLocationPanel : Control
     public int StructureMax { get; private set; }
     public float RowHeight { get; set; } = 15;
     private OwnedMech? _mech;
+    private bool _wholesale;
     private static readonly Color Fill = new(.035f, .07f, .085f, .84f), Edge = new("3f7f92");
     public static readonly Color Damaged = new("e8a33c"), Destroyed = new("d04a3c"), Warning = new("f2d02c");
     /// <summary>Weapons with no compatible ammunition aboard and bins no weapon fires, marked ⚠.</summary>
@@ -82,8 +83,9 @@ public partial class HangarLocationPanel : Control
         AcceptEvent();
     }
 
-    public void Display(OwnedMech mech, ImmutableArray<CriticalBlock> blocks, LocationMounts mounts, ImmutableHashSet<string>? purchased = null)
+    public void Display(OwnedMech mech, ImmutableArray<CriticalBlock> blocks, LocationMounts mounts, ImmutableHashSet<string>? purchased = null, bool wholesale = false)
     {
+        _wholesale = wholesale;
         _mech = mech; Blocks = blocks; Suspect = Loadout.Suspect(mech.Spec); Purchased = purchased ?? [];
         Mounts = mech.LocationIntact(Location) ? mounts : LocationMounts.None;
         var spec = mech.Spec.Locations.Single(item => item.Location == Location);
@@ -150,7 +152,15 @@ public partial class HangarLocationPanel : Control
             : AmmoBin(block) is { } bin ? $"\n{bin.Shots} {(bin.Shots == 1 ? "shot" : "shots")}" : "";
         var condition = Condition(block);
         var warning = !Suspect.Contains(id) ? "" : block.Kind == SlotKind.Ammo ? "\n⚠ No weapon uses this ammunition" : "\n⚠ No compatible ammunition installed";
-        var purchase = Purchased.Contains(id) ? $"\nPending purchase · {HangarScreen.Money(EquipmentMarket.Price(_mech.Installed.First(item => item.Id == id).StorageId))}" : "";
+        var purchase = "";
+        if (Purchased.Contains(id))
+        {
+            var storageId = _mech.Installed.First(item => item.Id == id).StorageId;
+            var count = _wholesale ? _mech.Installed.Count(item => item.StorageId == storageId && Purchased.Contains(item.Id)) : 1;
+            purchase = count > 1
+                ? $"\nWholesale · {count} for {HangarScreen.Money(EquipmentMarket.PurchaseCost(storageId, count, true))}"
+                : $"\nPending purchase · {HangarScreen.Money(EquipmentMarket.Price(storageId))}";
+        }
         var remove = !Loadout.Removable(block.Kind) ? "" : condition == ComponentCondition.Destroyed ? "\nRight-click to scrap" : "\nRight-click to remove";
         var covering = !Mounts.Covered.TryGetValue(id, out var covers) ? ""
             : string.Concat(covers.GroupBy(type => type).Select(group => $"\nCovering {MountCount(group.Key, group.Count())}"));

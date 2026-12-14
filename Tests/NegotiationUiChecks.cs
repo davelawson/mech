@@ -26,6 +26,16 @@ public partial class SmokeTests
         Check(panel.Row(NegotiationTerm.Payment)[1] == Money(offer.Payment) && panel.Row(NegotiationTerm.Payment)[2] == Money(offer.Payment)
             && panel.Row(NegotiationTerm.Payment)[4] == "—", "the table lists the initial, standing and proposed terms");
 
+        var staff = _app.State.Roster!;
+        staff.Appoint(new("advisor", "Test", "mara-vale", OfficerPost.Negotiator, ["Intelligence Network", "Read the Room"]));
+        panel.Refresh(_app.State); await Frames();
+        await Click(panel.Steppers[NegotiationTerm.Payment].Raise);
+        var terms = board.NegotiationFor(offer.Id, _app.State.Reputation);
+        var intel = MissionsPanel.OppositionDetails(offer, offer.OppositionParts[0].Name, staff);
+        Check(panel.PatienceText == $"{terms.Patience:0.##}" && panel.AcceptanceText == $"Acceptance  {(1 - terms.Assess(panel.Proposal).RefusalChance) * 100:0.##}%"
+            && intel.Contains(UnitCatalog.Spec(offer.Opposition[0].MechId).DisplayName), "negotiator reveals actual opposition, patience and live acceptance odds");
+        staff.DismissOfficer("advisor"); panel.Refresh(_app.State); await Frames();
+
         // Steps land on the 10,000 C-bill grid; Shift makes them 100,000.
         var grid = NegotiationTuning.CBillStep;
         var raised = offer.Payment / grid * grid + grid;

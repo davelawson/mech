@@ -26,16 +26,19 @@ public static class Salvage
 {
     /// <summary>Every enemy mech left on the field gives its working weapons, ammunition bins, heat sinks and jump jets in locations
     /// with structure left, one pick each; one not destroyed (disabled, ejected, headless or unarmed) can also be claimed whole,
-    /// priced by weight class. A combat vehicle gives only its working weapons and bins: the company fields no vehicles. Surrendered mechs stay with their pilots' side, and fled mechs are gone. A field the opposition
+    /// priced by weight class. Wreck Reclamation also admits destroyed mechs with a head and at least one side torso.
+    /// A combat vehicle gives only its working weapons and bins: the company fields no vehicles. Surrendered mechs stay with their pilots' side, and fled mechs are gone. A field the opposition
     /// still holds, as when a patrol extracts past mechs still fighting, gives nothing.</summary>
-    public static IReadOnlyList<SalvageOption> Pool(MissionReport report)
+    public static IReadOnlyList<SalvageOption> Pool(MissionReport report, bool reclaim = false)
     {
         var pool = new List<SalvageOption>();
         if (report.EnemyHoldsField) return pool;
         foreach (var enemy in report.Enemies.Where(item => item.Status is not (CombatStatus.Surrendered or CombatStatus.Fled or CombatStatus.Extracted or CombatStatus.Inbound)))
         {
             var spec = UnitCatalog.Spec(enemy.MechId);
-            if (enemy.Status != CombatStatus.Destroyed && !spec.IsVehicle)
+            bool Survived(MechLocation location) => enemy.Locations.Any(part => part.Location == location && part.Structure > 0);
+            var rebuild = reclaim && Survived(MechLocation.Head) && (Survived(MechLocation.LeftTorso) || Survived(MechLocation.RightTorso));
+            if (!spec.IsVehicle && (enemy.Status != CombatStatus.Destroyed || rebuild))
                 pool.Add(new(enemy.UnitId, null, spec.DisplayName, null, SalvageTuning.Picks(spec.WeightClass)));
             foreach (var item in enemy.Equipment.Where(item => item.Condition == ComponentCondition.Operational && Repairs.Storable(spec, item.Id)))
                 pool.Add(new(enemy.UnitId, item.Id, ItemName(spec, item.Id), Loadout.StorageId(spec, item.Id), 1));
@@ -47,9 +50,17 @@ public static class Salvage
         spec.Weapons.FirstOrDefault(item => item.Id == id)?.Name ?? spec.Ammo.FirstOrDefault(item => item.Id == id)?.Name
         ?? spec.Components.Single(item => item.Id == id).Name;
 
+    internal static int Cost(IEnumerable<SalvageOption> choices, bool bundle)
+    {
+        if (!bundle) return choices.Sum(item => item.Picks);
+        return choices.GroupBy(item => item.StorageId).Sum(group =>
+            group.Key is { } id && (id.StartsWith("heat-sink:", StringComparison.Ordinal) || id.StartsWith("jump-jet:", StringComparison.Ordinal))
+                ? (group.Count() + 2) / 3 : group.Sum(item => item.Picks));
+    }
+
     /// <summary>The picks a choice uses; refused unless every claim is in the pool once, no mech is taken both whole and in pieces, and
     /// the picks stay within the allotment plus the extra picks.</summary>
-    public static int Validate(IReadOnlyList<SalvageOption> pool, IReadOnlyCollection<SalvageClaim> claims, int allotment)
+    public static int Validate(IReadOnlyList<SalvageOption> pool, IReadOnlyCollection<SalvageClaim> claims, int allotment, bool bundle = false)
     {
         if (claims.Distinct().Count() != claims.Count) throw new ArgumentException("A salvage pick was claimed twice.");
         var chosen = claims.Select(claim => pool.SingleOrDefault(option => option.Claim == claim)
@@ -57,7 +68,7 @@ public static class Salvage
         var whole = chosen.Where(option => option.WholeMech).Select(option => option.UnitId).ToHashSet(StringComparer.Ordinal);
         if (chosen.Any(option => !option.WholeMech && whole.Contains(option.UnitId)))
             throw new ArgumentException("A mech claimed whole cannot also be stripped.");
-        var picks = chosen.Sum(option => option.Picks);
+        var picks = Cost(chosen, bundle);
         if (picks > allotment + SalvageTuning.ExtraPicks) throw new ArgumentException("Too many salvage picks.");
         return picks;
     }

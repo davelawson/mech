@@ -40,6 +40,10 @@ Current loadout mass changes only through refits: damage, lost items and spent a
 
 ## Hangar repairs
 
+Assembly Line discounts the quoted days for a repair or refit when the most recently ordered outstanding job uses the same chassis. The game halves the days, rounds down and keeps a one-day minimum. Cost and parts are unchanged. The duration is fixed when ordered.
+
+A destroyed enemy mech claimed through [Wreck Reclamation](settlement.md#salvage-and-insurance) adds 10,000 C-bills per rated ton to its first Repair All order. The quote lists this charge separately. The fee is due until the order starts in a bay, even if the specialist leaves. Canceling paid work and reordering never charges the fee twice. Armor repairs and refits leave the fee untouched.
+
 Two buttons in the hangar summary, beneath the condition bars, order a repair of the selected mech:
 
 - **Repair Armor** restores front and rear armor to the installed amount on every location that still has structure. A destroyed location needs **Repair All**.

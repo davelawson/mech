@@ -107,7 +107,7 @@ public sealed partial class CombatSimulation
         var component = terrain.Component(drop.Anchor);
         var random = new Random(terrainSeed ^ 0x6C8E9CF5);
         var units = friendly.Select(mech => new CombatUnit(mech.Id, mech.Spec, mech.Pilot, CombatSide.Friendly, mech.Locations, mech.Equipment,
-            mech.Ammo, Vector2.Zero, mech.Lance) { Progress = mech.Progress ?? SkillProgress.None, Systems = mech.Systems }).ToList();
+            mech.Ammo, Vector2.Zero, mech.Lance, benefits: mech.Benefits) { Progress = mech.Progress ?? SkillProgress.None, Systems = mech.Systems, FamiliarLance = mech.FamiliarLance }).ToList();
         // The garrison stands at posts spread across the zone, on ground connected to the company's; the waves wait off the field.
         var posts = new List<Vector2>();
         for (var i = 0; i < enemy.Count; i++)

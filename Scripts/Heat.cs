@@ -3,7 +3,7 @@ namespace Mech;
 public static partial class CombatRules
 {
     public const double WarmHeat = 20, HotHeat = 40, ShutdownHeat = 60;
-    public const double ColdStartHeat = 30;
+    public const double HotStartHeat = 30;
     public static double ThermodynamicsMultiplier(double heat) => 1.1 + .1 * Math.Clamp(heat / HotHeat, 0, 1);
     /// <summary>Heat spoils aim from <see cref="WarmHeat"/> and slows a mech from this; both worsen evenly up to shutdown heat.</summary>
     public const double SlowingHeat = 16;
@@ -57,7 +57,7 @@ public sealed partial class CombatUnit
     /// <summary>The battlefield's climate; tests on hand-built terrain have none and exchange no ambient heat.</summary>
     internal BiomeSpec? Climate { get; set; }
     public double CoolingEfficiency => Climate?.CoolingEfficiency ?? 1;
-    public double RestartHeat => Systems.ColdStart ? CombatRules.ColdStartHeat : CombatRules.WarmHeat;
+    public double RestartHeat => Systems.HotStart ? CombatRules.HotStartHeat : CombatRules.WarmHeat;
     public double SinkMultiplier => Systems.Thermodynamics ? CombatRules.ThermodynamicsMultiplier(Heat) : 1;
     /// <summary>Heat-sink cooling per second, after climate and company bonuses.</summary>
     public double CoolingRate => EffectiveCooling * CoolingEfficiency * SinkMultiplier / CombatRules.HeatClockSeconds;

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace Mech;
 
@@ -266,7 +267,8 @@ public sealed record AmmoCondition(string Id, int Shots);
 /// <summary>Lance is the zero-based lance the mech belongs to, or null in the reserves. Repair is its repair order, if any.</summary>
 public sealed record MechSnapshot(string Id, string DefinitionId, string? WarriorId, LocationCondition[] Locations,
     EquipmentCondition[] Equipment, AmmoCondition[] Ammo, string[]? Removed = null, InstalledItem[]? Installed = null, ArmorFit[]? Armor = null,
-    int? Lance = null, RepairOrder? Repair = null);
+    int? Lance = null, RepairOrder? Repair = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ReclamationDue = false);
 /// <summary>Deployments and Kills are the warrior's career record; saves from before it have none. Progress is the skill gain checks
 /// banked toward each skill's next level, none in saves from before skill growth. History is the service history, oldest first, and
 /// RecordsSince the date it began for a MechWarrior from a save made before histories, which has none. LastMech and LastLance are the
@@ -301,11 +303,13 @@ public sealed class OwnedMech
     /// <summary>The mech's repair order, queued or in a repair bay; the mech cannot deploy or change its loadout meanwhile.</summary>
     public RepairOrder? Repair { get; internal set; }
     public bool UnderRepair => Repair?.Started is not null;
+    /// <summary>Only destroyed enemy mechs claimed whole owe this fee, until their first paid full repair.</summary>
+    internal bool ReclamationDue { get; set; }
     internal OwnedMech(MechSnapshot save) : this(save, DraftCatalog.Mech(save.DefinitionId)) { }
     internal OwnedMech(MechSnapshot save, MechSpec definition)
     {
         if (definition.Id != save.DefinitionId) throw new ArgumentException("Definition identity does not match owned state.");
-        Id = save.Id; Definition = definition; WarriorId = save.WarriorId; Lance = save.Lance; Repair = save.Repair;
+        Id = save.Id; Definition = definition; WarriorId = save.WarriorId; Lance = save.Lance; Repair = save.Repair; ReclamationDue = save.ReclamationDue;
         Removed = (save.Removed ?? []).ToImmutableHashSet(StringComparer.Ordinal); Installed = [.. save.Installed ?? []]; Armor = [.. save.Armor ?? []];
         Spec = Loadout.Build(definition, Removed, Installed, Armor);
         Locations = Array.AsReadOnly(save.Locations.ToArray()); Equipment = Array.AsReadOnly(save.Equipment.ToArray()); Ammo = Array.AsReadOnly(save.Ammo.ToArray());
@@ -438,7 +442,7 @@ public sealed class OwnedMech
     public string Status => !Operational ? "Not operational" : Damaged ? "Operational · damaged" : "Operational";
     internal MechSnapshot Snapshot() => new(Id, Definition.Id, WarriorId, Locations.ToArray(), Equipment.ToArray(), Ammo.ToArray(),
         Removed.Count == 0 ? null : Removed.Order(StringComparer.Ordinal).ToArray(), Installed.IsEmpty ? null : Installed.ToArray(),
-        Armor.IsEmpty ? null : Armor.OrderBy(item => item.Location).ToArray(), Lance, Repair);
+        Armor.IsEmpty ? null : Armor.OrderBy(item => item.Location).ToArray(), Lance, Repair, ReclamationDue);
 }
 
 public sealed class RosterWarrior
@@ -492,6 +496,17 @@ public sealed class ForceRoster
     private readonly List<RosterWarrior> _warriors;
     private readonly List<Officer> _officers;
     public IReadOnlyList<Officer> Officers => _officers.AsReadOnly();
+    internal Specialty Benefits
+    {
+        get
+        {
+            var result = Specialty.None;
+            foreach (var officer in _officers)
+                foreach (var skill in officer.Expertise) result |= Officer.Benefit(skill);
+            return result;
+        }
+    }
+    internal bool Has(Specialty skill) => (Benefits & skill) != 0;
     /// <summary>Spare equipment, stocked once when the company forms (or when an older save first loads).</summary>
     public IReadOnlyList<StorageEntry> Storage => _storage.AsReadOnly();
     private readonly List<StorageEntry> _storage;
@@ -635,13 +650,13 @@ public sealed class ForceRoster
     }
     /// <summary>A stock mech taken as salvage joins the reserves with no pilot, in the condition it was taken, its bins full.
     /// It takes the next free mech id.</summary>
-    internal OwnedMech AddSalvagedMech(MechSpec stock, LocationCondition[] locations, EquipmentCondition[] equipment)
+    internal OwnedMech AddSalvagedMech(MechSpec stock, LocationCondition[] locations, EquipmentCondition[] equipment, bool reclaimed = false)
     {
         var mech = new OwnedMech(new(NextMechId(), stock.Id, null,
             stock.Locations.Select(loc => locations.Single(item => item.Location == loc.Location)).ToArray(),
             stock.Weapons.Select(item => item.Id).Concat(stock.Components.Select(item => item.Id)).Concat(stock.Ammo.Select(item => item.Id))
                 .Select(id => equipment.Single(item => item.Id == id)).ToArray(),
-            stock.Ammo.Select(item => new AmmoCondition(item.Id, item.Shots)).ToArray()), stock);
+            stock.Ammo.Select(item => new AmmoCondition(item.Id, item.Shots)).ToArray(), ReclamationDue: reclaimed), stock);
         _mechs.Add(mech);
         return mech;
     }

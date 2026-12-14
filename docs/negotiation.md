@@ -13,7 +13,7 @@ A negotiation ends when the leader:
 - **accepts** the standing terms, which is possible at any time, including before the first proposal; or
 - **walks away**.
 
-When the employer's patience is exhausted, the leader can no longer propose and must accept the standing terms or walk away.
+When the employer's patience is exhausted, only Last Word allows another proposal.
 
 In co-op, only the leader negotiates. The other players can follow the negotiation but cannot act in it.
 
@@ -78,7 +78,7 @@ A proposal that mixes gains and losses is judged only on its net value. For exam
 
 ## Exhaustion
 
-When remaining patience is 0 or less after a round, the employer's patience is **exhausted**. No more proposals are allowed. The leader either accepts the standing terms or walks away. The round that exhausts patience is still settled normally, so its proposal can still have been accepted.
+When remaining patience is 0 or less after a round, the employer's patience is **exhausted**. Last Word permits one final proposal per offer. Concessions and even trades are certain at zero patience. Further demands fail. The leader either accepts the standing terms or walks away. The round that exhausts patience is still settled normally, so its proposal can still have been accepted.
 
 ## Walking away
 
@@ -89,7 +89,7 @@ When the leader walks away, the offer stays on the mission offer board but can n
 A negotiation is **open** from its first proposal until it is accepted or ended. An offer that has only been viewed has no open negotiation.
 
 - **Pausing.** The leader can leave an open negotiation and return to it later the same day. Its standing terms, remaining patience and round number are kept with the offer and saved with the campaign.
-- **The day ends.** Any change of the date ends every open negotiation as if the leader had walked away. This includes waiting, travel, deployment and anything else that moves the date. The leader is warned before the date changes.
+- **The day ends.** A date change normally ends open negotiations. Cooling-Off Period protects the first eligible negotiation in board order for one night, including from daily removal. It must remain reachable and cannot be protected twice. This includes waiting, travel, deployment and anything else that moves the date. The leader is warned before the date changes.
 - **Accepting one offer** ends every other open negotiation as if the leader had walked away. Offers with no open negotiation are not affected.
 - **Several at once.** The leader can have any number of negotiations open at once, each with its own patience.
 - **An active contract.** While the force holds a contract, the leader can neither negotiate nor accept another offer. The active contract must be abandoned first. Since negotiations can only be open while no contract is held, and reputation changes only when a mission is settled, reputation never changes during an open negotiation.
@@ -100,7 +100,7 @@ Negotiating never changes reputation. Large demands, refusals, exhausting the em
 
 ## What the player knows
 
-The player always knows the standing terms, the offer's initial terms, and the result of each review. Remaining patience, the refusal chance of a proposal and its patience cost are never given as numbers. Each is described only by the band it falls in.
+The player always knows the standing terms, the offer's initial terms, and the result of each review. Normally the panel describes patience, acceptance and cost in bands. Read the Room shows remaining patience and the acceptance percentage. Counteroffer may prefill a guaranteed trade after a refusal. The leader must still propose it. The campaign saves the suggestion, overnight protection used and Last Word use.
 
 **Remaining patience**
 

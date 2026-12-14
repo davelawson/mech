@@ -10,7 +10,7 @@ Prefer engageable AI Attack target, then priority target, retained current targe
 
 Current pilot generation/skill budgets are specified in [Generated MechWarriors](../campaign/personnel.md#generated-mechwarriors); they supersede the original fixed three-skill catalog allocations.
 
-`identification radius = 1500 m × (1 + (6 − Sensors) / 4) × (0.5 + (target tonnage − 20) / 160) × signature`, reduced by the observer's [sensor damage](damage.md#critical-hits); Detailed radius is half. Clamp target mass to 20–100 t; effective Sensors extends from 2 through Untrained 7 plus stress penalties. Use continuous planar distance, boundaries included. At signature ×1, Sensors 6 identifies 20/100 t targets at 750/1,500 m; Sensors 2 at 1,500/3,000 m. Require clear terrain sight and share each side's best active observation; disabled/destroyed observers contribute none but remain observable.
+`identification radius = 1500 m × (1 + (6 − Sensors) / 4) × (0.5 + (target tonnage − 20) / 160) × signature`, reduced by the observer's [sensor damage](damage.md#critical-hits). [EMP Blast](weapons.md#weapons-specialists) halves this range during PPC interference. Detailed radius is half the resulting identification radius. Clamp target mass to 20–100 t; effective Sensors extends from 2 through Untrained 7 plus stress penalties. Use continuous planar distance, boundaries included. At signature ×1, Sensors 6 identifies 20/100 t targets at 750/1,500 m; Sensors 2 at 1,500/3,000 m. Require clear terrain sight and share each side's best active observation; disabled/destroyed observers contribute none but remain observable.
 
 **Signature** is the product of three factors of the target as it stands now ([values](../tuning/space.md#space-and-time)):
 

@@ -4,6 +4,8 @@ Behavior owner for this topic. Related: [Hangar UI](../ui/hangar.md).
 
 ## Equipment markets
 
+[Quartermasters](../../specialists.md#quartermaster) with Wholesale Agreements give 10% off each group of two or more identical items bought together for storage or in one refit. Repairs and insurance retain base prices. Speculator forecasts tomorrow’s stock from a copy of the current market using tomorrow’s rollover seed. Gold rows flag expected sellouts, assuming no more purchases.
+
 Every inhabited system has a market for mech systems: weapons, ammunition bins, single and double heat sinks, and the three jump jet classes. Engines, gyros, actuators and cockpit systems are never sold; they cannot be swapped, and they can always be repaired.
 
 **Ratings.** Each system's two ratings come from its USILR socio-industrial code in the MegaMek data (technology, industrial development, raw materials, industrial output, agriculture, graded A–F; X for uninhabited worlds, which have no market). The star map's system tooltip and route readout show them (*Regressed tech · Developing*).

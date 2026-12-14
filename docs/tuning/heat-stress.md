@@ -20,7 +20,7 @@ All units begin at zero heat with a heat limit of 20. Heat is continuous, never 
 | 40 | 56% | +2 |
 | 50 | 38% | +3 |
 
-Clamp heat penalties at their heat-60 values; only airborne mechs operate there. Cool/Warm≥20/Hot≥40 are display bands. Speed limits change without retuning acceleration/braking/turn rates. Shutdown latches until <20, or <30 with Cold Start (airborne latches on landing), stops travel/turn/fire/spotting but retains solidity, targetability, survival, orders/Follow/settings and editability. Flamer hits stack and may prolong cooling.
+Clamp heat penalties at their heat-60 values; only airborne mechs operate there. Cool/Warm≥20/Hot≥40 are display bands. Speed limits change without retuning acceleration/braking/turn rates. Shutdown latches until <20, or <30 with Hot Start (airborne latches on landing), stops travel/turn/fire/spotting but retains solidity, targetability, survival, orders/Follow/settings and editability. Flamer hits stack and may prolong cooling.
 
 Heat limit is integer 0–60 (`DefaultHeatLimit` 20, `MaxHeatLimit` 60). `HeatOrderedCandidates` orders valid, ready, enabled, hittable, economy-permitted weapons by expected range-adjusted damage/chance per heat; zero-heat first, ties by expected damage then mount order, rear included. Fire zero-heat weapons regardless of limit unless shut down; others require running heat ≤limit, then add their heat before the next check. A depleted shared bin withholds without adding heat. Held weapons stay ready. Roll in check order, using exchange-start heat for aim, applying heat after all discharges. Friendly held status Too Hot!, enemy Ready. AI adjusts limits under [tactics](tactics.md#enemy-tactics).
 

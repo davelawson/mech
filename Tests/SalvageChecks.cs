@@ -9,6 +9,7 @@ internal static class SalvageChecks
     {
         CheckPool(check);
         CheckClaims(check);
+        CheckReclamation(check);
         CheckInsurance(check);
     }
 
@@ -60,6 +61,32 @@ internal static class SalvageChecks
         };
     }
 
+    private static void CheckReclamation(Action<bool, string> check)
+    {
+        var campaign = Company(MissionTuning.MaxSalvagePicks, 0);
+        campaign.Roster!.Appoint(new("mechanic", "Test", "mara-vale", OfficerPost.Maintenance, ["Wreck Reclamation"]));
+        var result = campaign.SettleMission(Report(campaign, MissionOutcome.Success, [new("enemy-2", null)]));
+        campaign.Roster.DismissOfficer("mechanic");
+        campaign = Campaign.Restore(campaign.Snapshot() with { Cash = 10_000_000 });
+        var wreck = campaign.Roster!.Mechs.Single(mech => mech.Id == result.SalvagedMechs.Single());
+        var saved = JsonSerializer.Serialize(wreck.Snapshot());
+        check(JsonSerializer.Deserialize<MechSnapshot>(saved)!.ReclamationDue, "an unpaid reclamation fee survives a save file round trip");
+        var normal = new OwnedMech(wreck.Snapshot() with { ReclamationDue = false });
+        var fee = wreck.Definition.Tonnage * 10_000L;
+        var baseCost = Repairs.Estimate(normal, RepairScope.All, campaign.Roster.Stored)!.Cost;
+        var quote = Repairs.Estimate(wreck, RepairScope.All, campaign.Roster.Stored)!;
+        check(wreck.ReclamationDue && !wreck.Operational && quote.Cost == baseCost + fee && quote.Lines.Any(line => line.Contains("Wreck Reclamation"))
+            && Repairs.Estimate(wreck, RepairScope.Armor) is null, "only a full rebuild of the claimed wreck adds the tonnage charge, even after dismissal and reload");
+        var cash = campaign.Cash;
+        campaign.OrderRepair(wreck.Id, RepairScope.All);
+        check(campaign.Cash == cash - baseCost - fee && !wreck.ReclamationDue, "a bay collects the surcharge when work begins");
+        campaign.CancelRepair(wreck.Id);
+        campaign = Campaign.Restore(campaign.Snapshot());
+        var restarted = campaign.Roster!.Mechs.Single(mech => mech.Id == wreck.Id);
+        campaign.OrderRepair(restarted.Id, RepairScope.All);
+        check(restarted.Repair?.Cost == baseCost && campaign.Cash == cash - 2 * baseCost - fee, "a paid reclamation fee is never charged again after cancellation and reload");
+    }
+
     private static void CheckPool(Action<bool, string> check)
     {
         var campaign = Company(2, 0); var offer = campaign.Missions.Current!;
@@ -82,6 +109,11 @@ internal static class SalvageChecks
             && Repairs.Storable(disabled, option.ItemId!) && StorageCatalog.Describe(option.StorageId) is not null),
             "each working weapon, bin, heat sink or jump jet is one pick into storage");
         var destroyed = pool.Where(option => option.UnitId == "enemy-2").ToArray();
+        check(Salvage.Pool(report, reclaim: true).Any(option => option.UnitId == "enemy-2" && option.WholeMech),
+            "wreck reclamation permits a centre-torso rebuild");
+        var matching = Enumerable.Range(1, 4).Select(i => new SalvageOption($"enemy-{i}", "sink", "Heat Sink", "heat-sink:Single", 1)).ToArray();
+        check(Salvage.Validate(matching, matching.Select(item => item.Claim).ToArray(), 2, bundle: true) == 2
+            && Salvage.Cost(matching, false) == 4, "bundling prices four matching heat sinks as two picks");
         check(destroyed.Length > 0 && destroyed.All(option => !option.WholeMech), "a destroyed enemy leaves items but cannot be claimed whole");
         check(Salvage.Pool(report with { Enemies = [] }).Count == 0, "a report without enemies has nothing to salvage");
         check(Salvage.Pool(report with { EnemyHoldsField = true }).Count == 0, "a field the opposition still holds has nothing to salvage");
@@ -121,7 +153,7 @@ internal static class SalvageChecks
         var wreck = Wrecks(offer)[0];
         check(roster.Mechs.Count == mechs + 1 && claimed.Definition.Id == wreck.MechId && claimed.Lance is null && claimed.WarriorId is null
             && roster.Mechs.Select(item => item.Id).Distinct().Count() == roster.Mechs.Count, "a mech claimed whole joins the reserves with no pilot and its own id");
-        check(!claimed.LocationIntact(MechLocation.LeftLeg) && !claimed.Operational
+        check(!claimed.ReclamationDue && !claimed.LocationIntact(MechLocation.LeftLeg) && !claimed.Operational
             && claimed.Ammo.All(bin => bin.Shots == claimed.Spec.Ammo.Single(stock => stock.Id == bin.Id).Shots),
             "a salvaged mech keeps its battle damage, with its bins refilled");
         var employer = offer.Employer.Faction!.Value;

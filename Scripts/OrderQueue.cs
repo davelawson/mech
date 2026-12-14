@@ -89,10 +89,11 @@ public sealed partial class CombatSimulation
         {
             if (unit.Defeated)
             {
-                unit.PriorityTarget = unit.AttackTarget = unit.CurrentTarget = unit.CurrentRearTarget = unit.TacticalTarget = null;
+                unit.SnapTarget = unit.PriorityTarget = unit.AttackTarget = unit.CurrentTarget = unit.CurrentRearTarget = unit.TacticalTarget = null;
                 unit.QueuedOrders = [];
                 continue;
             }
+            if (Gone(unit.SnapTarget)) unit.SnapTarget = null;
             if (Gone(unit.PriorityTarget)) unit.PriorityTarget = null;
             if (Gone(unit.CurrentTarget)) unit.CurrentTarget = null;
             if (Gone(unit.CurrentRearTarget)) unit.CurrentRearTarget = null;

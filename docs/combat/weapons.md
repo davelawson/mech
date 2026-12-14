@@ -2,6 +2,18 @@
 
 Behavior owner for this topic. Related: [Weapon defaults](../tuning/weapons.md) · [Effects](../ui/battlefield-effects.md).
 
+## Weapons specialists
+
+The [specialist list](../../specialists.md#weapons-officer) gives the effects and values. Bonuses apply only to deployed company mechs. Laser falloff, LRM reach, indirect fire and SRM evasion use the same rules for previews and live shots. Walking Fire tracks misses per gun. Incendiary afterburn refreshes on each hit.
+
+- **Fire for Effect** grants +1 to hit with LRMs per ally whose most recent attack was an LRM salvo against the same target, up to +3. Each weapon discharge replaces that ally’s previous attack, even on a miss. Projectile impacts and follow-up laser burns do not count as new attacks.
+- **Capacitor Banks** increases a PPC’s next attack damage by 25% after five seconds at full charge. Cooldown time is excluded. Calculate splash from the boosted damage. Firing spends the charge even on a miss.
+- **EMP Blast** halves the target’s remaining [sensor range](targeting.md#sensors-and-pilot-budgets) during the five seconds of PPC interference. Further hits refresh the duration. Normal indirect fire rules still apply.
+- **Explosive Rounds** doubles machine-gun damage to structure at impact. Pay for armor at the usual rate, including after damage transfers to another location.
+- **Ammo Conservation** gives each ammo-fed weapon discharge a 50% chance to keep its round, hit or miss. A salvo rolls once. Empty bins still prevent firing.
+- **Concentrated Fire** applies when any surviving location has exposed structure on the facing struck. Reroll an armored location once on a hit and always use the second result. Each missile that hits qualifies independently.
+- **Snap Shot** ignores shooter movement penalties on the next shot at a newly assigned target. Switching back counts, repeating the same order does not. Opportunistic fire at other targets leaves the bonus available.
+
 ## Lasers
 
 Lasers trade high DPS and faster/smaller-class cycles for heat and split-location damage. Small/medium/large/ER large burns last one second. Damage falls linearly from full at zero range to half at maximum, rounded to 0.1 stock point; lasers take half the ordinary range penalty (PPCs do not).
@@ -42,7 +54,7 @@ A hit imposes nonstacking electro-interference on every target attack for a few 
 
 ## Ammunition
 
-Each autocannon, machine-gun burst or missile salvo spends one shot hit or miss, using stock shots/ton. Compatible intact bins pool by ammo kind; consume from the least-filled bin first, ties in catalog order. Lost/destroyed bins leave the pool.
+Without Ammo Conservation, each autocannon shot, machine-gun burst or missile salvo spends one round hit or miss, using stock shots/ton. Compatible intact bins pool by ammo kind; consume from the least-filled bin first, ties in catalog order. Lost/destroyed bins leave the pool.
 
 Empty pools prevent firing (Out of ammunition). Volley selection ignores shot counts, but weapons later in a volley whose shared pool empties are withheld, staying ready. Depletion is not physical weapon loss; losing every compatible bin is.
 

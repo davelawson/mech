@@ -86,20 +86,6 @@ Starting mechs should be deducted from a budget
 
 ### Roster Interface
 
-- Specialist staff.  These are people that add specific one-off bonuses.
-  - Diplomatic aide: grants some bonus in contract negotiation or procurement
-  - System specialist: grants some kinda bonus related to a particular family of mech systems
-  - Repair specialist: makes repair cheaper or faster
-  - Armour specialist: reduces damage taken until armour is breached on a location
-  - Cable management specialist: reduces likelihood of suffering critical hits when structure takes damage.
-  - Financial Advisor: allows unspent funds to generate a modicum of income.
-  - Doctor: reduces injury recovery time, and has a chance to recover a pilot that killed in action.
-  - Navigation expert: Increases the distance that can be jumped in a single day
-  - Munitions expert: Shot that miss don't consume munitions
-  - Laser/Ballistics/Missile specialist: somehow improves those weapons
-  - Engine enthusiast: Mech move a bit faster
-  - etc.
-
 - More service history events: top damage dealer in a mission, holding their nerve while Panicked, forcing an enemy surrender, kill milestones beyond the fifth
 
 - Name enemy MechWarriors so histories (and rivalries) can say who was killed
